@@ -1,0 +1,134 @@
+import json, subprocess, time, base64, sys, os
+from playwright.sync_api import sync_playwright
+
+# Tests automatiques de MOUNS : réponses des fournisseurs simulées, aucune vraie clé.
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PK = os.environ.get('MOUNS_PKG', '')  # copie locale de marked/DOMPurify (facultatif)
+sw = open(ROOT + '/sw.js').read()
+assert len(sw) > 500 and "addEventListener('fetch'" in sw, 'sw.js vide ou sans cache hors ligne'
+srv = subprocess.Popen([sys.executable, '-m', 'http.server', '8123', '-d', ROOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(1)
+
+APP = '<!DOCTYPE html><html><head><title>t</title></head><body><h1 id="x">KO</h1><script>localStorage.setItem("a","1");document.getElementById("x").textContent="JEU "+localStorage.getItem("a")</script></body></html>'
+t1 = "Salut **Mouns** ! Voici ton jeu :\n\n```html\n" + APP + "\n```\n"
+ev = [{"candidates": [{"content": {"parts": [{"text": t1}], "role": "model"}}]},
+      {"candidates": [{"content": {"parts": [{"text": "Amuse-toi bien."}], "role": "model"}, "finishReason": "STOP",
+                       "groundingMetadata": {"groundingChunks": [{"web": {"uri": "https://example.com/a", "title": "lemonde.fr"}}],
+                                             "searchEntryPoint": {"renderedContent": "<style>.c{color:#0f0}</style><div class=c>Suggestions Google</div>"}}}]}]
+sse = "".join("data: " + json.dumps(e) + "\r\n\r\n" for e in ev)
+png = base64.b64encode(open(ROOT + '/icon-192.png', 'rb').read()).decode()
+CORS = {'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*'}
+cap = {}
+
+def gem(route):
+    r = route.request
+    if r.method == 'OPTIONS':
+        return route.fulfill(status=204, headers=CORS)
+    if 'streamGenerateContent' in r.url:
+        bd = json.loads(r.post_data)
+        if 'tools' in bd:
+            cap['tried_tools'] = True
+            return route.fulfill(status=429, headers={**CORS, 'content-type': 'application/json'}, body='{"error":{"code":429,"message":"quota"}}')
+        cap['body'] = bd; cap['url'] = r.url
+        return route.fulfill(status=200, headers={**CORS, 'content-type': 'text/event-stream'}, body=sse)
+    if 'flash-image' in r.url:
+        return route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'},
+                             body=json.dumps({"candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "image/png", "data": png}}]}}]}))
+    route.fulfill(status=404, headers=CORS, body='{"error":{"message":"not found"}}')
+
+gcap = []
+def groq(route):
+    r = route.request
+    if r.method == 'OPTIONS':
+        return route.fulfill(status=204, headers=CORS)
+    bd = json.loads(r.post_data); gcap.append(bd)
+    if 'tools' in bd:
+        return route.fulfill(status=400, headers={**CORS, 'content-type': 'application/json'}, body='{"error":{"message":"browser_search not available"}}')
+    if not bd.get('stream'):
+        return route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps({"choices": [{"message": {"content": "a cute tiger cub, cinematic light"}}]}))
+    ch = [{"choices": [{"delta": {"content": "Turbo "}}]}, {"choices": [{"delta": {"content": "OK **rapide**"}}]}]
+    return route.fulfill(status=200, headers={**CORS, 'content-type': 'text/event-stream'}, body="".join("data: " + json.dumps(c) + "\n\n" for c in ch) + "data: [DONE]\n\n")
+pcap = []
+def pol(route):
+    r = route.request
+    if r.method == 'OPTIONS':
+        return route.fulfill(status=204, headers=CORS)
+    pcap.append((r.url, r.headers.get('authorization')))
+    return route.fulfill(status=200, headers={**CORS, 'content-type': 'image/png'}, body=open(ROOT + '/icon-192.png', 'rb').read())
+errs = []
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    ctx = b.new_context(viewport={'width': 360, 'height': 760}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    ctx.route('https://generativelanguage.googleapis.com/**', gem)
+    if PK: ctx.route('https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js', lambda r: r.fulfill(path=PK + '/marked-12.0.2/package/marked.min.js', content_type='application/javascript'))
+    if PK: ctx.route('https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js', lambda r: r.fulfill(path=PK + '/dompurify-3.1.6/package/dist/purify.min.js', content_type='application/javascript'))
+    ctx.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='text/css', body=''))
+    pg = ctx.new_page()
+    pg.on('pageerror', lambda e: errs.append('pageerror: ' + str(e)))
+    pg.on('console', lambda m: m.type == 'error' and errs.append('console: ' + m.text))
+    pg.goto('http://localhost:8123/')
+    pg.wait_for_selector('.hello')
+    pg.screenshot(path='/tmp/s1.png')
+    pg.evaluate("localStorage.setItem('mouns.settings', JSON.stringify({key:'TEST'}))")
+    pg.reload(); pg.wait_for_selector('.hello')
+    assert pg.locator('#hSetup').count() == 0, 'setup button should hide once key exists'
+    pg.click('[data-m=app]')
+    pg.fill('#inp', 'Fais-moi un jeu')
+    pg.dispatch_event('#inp', 'input')
+    pg.click('#bSend')
+    pg.wait_for_selector('.tb.run', timeout=8000)
+    body = cap['body']
+    assert cap.get('tried_tools') and 'tools' not in body and 'gemini-3.8-flash' in cap['url'], cap.get('url')
+    assert pg.locator('.hint', has_text='Recherche web désactivée').count() == 1
+    assert 'on' not in pg.get_attribute('#bWeb', 'class')
+    assert 'MOUNS' in body['system_instruction']['parts'][0]['text']
+    assert body['contents'][-1]['parts'][-1]['text'].endswith('tactile.]'), body['contents'][-1]
+    assert pg.locator('.src a').inner_text() == 'lemonde.fr'
+    pg.screenshot(path='/tmp/s2.png')
+    pg.click('.tb.run')
+    pg.wait_for_selector('#runner.open')
+    txt = pg.frame_locator('#frame').locator('#x').inner_text(timeout=5000)
+    assert txt == 'JEU 1', txt
+    pg.click('#rClose'); pg.wait_for_timeout(300)
+    assert not pg.locator('#runner.open').count(), 'runner should close'
+    pg.click('[data-m=image]')
+    pg.fill('#inp', 'un tigre'); pg.dispatch_event('#inp', 'input')
+    pg.click('#bSend')
+    pg.wait_for_selector('.media img', timeout=8000)
+    assert pg.locator('.media img').last.get_attribute('src').startswith('data:image/png')
+    pg.reload(); pg.wait_for_selector('.msg')
+    n = pg.locator('.msg').count()
+    pg.click('#bSet'); pg.wait_for_selector('#setSheet.open')
+    pg.click('#setSheet [data-close]'); pg.wait_for_timeout(300)
+    assert not pg.locator('#setSheet.open').count(), 'settings should close'
+    pg.set_viewport_size({'width': 884, 'height': 1000})
+    pg.screenshot(path='/tmp/s3.png')
+    print('messages after reload:', n)
+    ctx.route('https://api.groq.com/**', groq)
+    ctx.route('https://gen.pollinations.ai/**', pol)
+    pg.evaluate("localStorage.setItem('mouns.settings', JSON.stringify({key:'TEST',groq:'G',pol:'P',web:true,brainOn:'groq',imgDay:new Date().toDateString()}));localStorage.removeItem('mouns.chats')")
+    pg.set_viewport_size({'width': 360, 'height': 760}); pg.reload(); pg.wait_for_selector('.hello')
+    assert pg.inner_text('#modeTxt') == 'Turbo', pg.inner_text('#modeTxt')
+    pg.click('[data-m=chat]'); pg.fill('#inp', 'Salut'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
+    pg.wait_for_selector('.mact', timeout=8000)
+    body_txt = pg.inner_text('.msg.m .body')
+    assert 'Turbo OK' in body_txt and 'Recherche web indisponible' in body_txt, body_txt
+    assert gcap[-1]['model'] == 'openai/gpt-oss-120b' and gcap[-1]['reasoning_effort'] == 'low', gcap[-1]
+    pg.click('#bDeep'); pg.click('[data-m=image]'); pg.fill('#inp', 'un tigre'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
+    pg.wait_for_selector('.media img[src^="data:image/png"]', timeout=8000)
+    assert pcap and pcap[-1][1] == 'Bearer P' and 'flux.1.1-pro' in pcap[-1][0] and 'cute%20tiger' in pcap[-1][0], pcap
+    pg.screenshot(path='/tmp/s4.png')
+    pg.click('.media img'); pg.wait_for_selector('#viewer.open'); pg.click('#vwClose'); pg.wait_for_timeout(300)
+    assert not pg.locator('#viewer.open').count()
+    ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin='http://localhost:8123')
+    pg.evaluate("navigator.clipboard.writeText('gsk_NOUVELLE')")
+    pg.click('#bSet'); pg.wait_for_selector('#setSheet.open'); pg.click('#bPaste'); pg.wait_for_timeout(200)
+    assert 'Groq' in pg.inner_text('#setMsg') and json.loads(pg.evaluate("localStorage.getItem('mouns.settings')"))['groq'] == 'gsk_NOUVELLE'
+    with pg.expect_download() as d:
+        pg.click('#bExport')
+    data = json.loads(open(d.value.path(), encoding='utf-8').read())
+    assert d.value.suggested_filename.startswith('mouns-donnees-') and data['chats'] and 'groq' not in data['settings'] and 'key' not in data['settings'] and 'pol' not in data['settings']
+    b.close()
+srv.terminate()
+print('ERRORS:', errs or 'none')
+print('ALL CHECKS PASSED')

@@ -37,6 +37,7 @@ a{color:#7fe0a9}
 header{display:flex;align-items:center;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 8px 6px;border-bottom:1px solid var(--line)}
 .brand{flex:1;display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.08em;font-size:19px;overflow:hidden}
 .brand img{width:32px;height:32px;border-radius:9px}
+#betaTag{font-size:10.5px;letter-spacing:.08em;background:var(--red);color:#fff;border-radius:6px;padding:2px 6px}
 .pill{height:34px;padding:0 12px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);font-size:13px;display:flex;align-items:center;gap:6px;white-space:nowrap}
 .dot{width:8px;height:8px;border-radius:50%;background:#2fd27a}
 .pill[data-b=groq] .dot{background:#ff4d6d}.pill[data-b=local] .dot{background:#f5b700}
@@ -44,7 +45,7 @@ header{display:flex;align-items:center;gap:6px;padding:calc(6px + env(safe-area-
 </style>
 <header>
   <button class="ib" id="bMenu" aria-label="Conversations"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
-  <div class="brand"><img src="icon-192.png" alt="">MOUNS</div>
+  <div class="brand"><img src="icon-192.png" alt="">MOUNS<span id="betaTag" hidden>BÊTA</span></div>
   <button class="pill" id="bMode" aria-label="Changer de cerveau"><span class="dot"></span><span id="modeTxt">En ligne</span></button>
   <button class="ib" id="bSet" aria-label="Réglages"><svg viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button>
 </header>
@@ -195,6 +196,8 @@ footer{position:relative;border-top:1px solid var(--line);padding:8px 8px calc(8
   <p class="hint">Une IA qui tourne dans ton téléphone, sans internet. Environ 2 Go à télécharger une seule fois, en Wi-Fi. Moins forte que le mode en ligne, sans recherche web, images ni vidéos.</p>
   <button class="big ghost" id="bLocal">Télécharger le cerveau hors ligne</button>
   <p class="hint" id="localInfo"></p>
+  <button class="big ghost" id="bExport">Exporter mes données</button>
+  <p class="hint">Un fichier avec tes conversations, ta mémoire et tes réglages, sans tes clés API. Garde-le en sécurité.</p>
   <button class="big red" id="bWipe">Effacer toutes les conversations</button>
   <p class="hint">MOUNS v1.0 · © 2026 Mounir Ouali</p>
 </div></div>
@@ -781,6 +784,10 @@ $('#rSave').onclick=()=>dl(lastApp,'mouns-appli.html','text/html');
 $('#vwClose').onclick=closeL;
 $('#vwSave').onclick=()=>dl($('#vwImg').src,'mouns-image.png');
 $('#bLocal').onclick=()=>{$('#localInfo').textContent="Téléchargement… garde l'appli ouverte.";loadLocal().then(()=>{$('#localInfo').textContent='Cerveau hors ligne prêt. Touche le bouton du cerveau en haut pour basculer.'}).catch(e=>{$('#localInfo').textContent=e.message})};
+$('#bExport').onclick=()=>{
+  const{key,groq,pol,...rest}=S;
+  dl(JSON.stringify({app:'MOUNS',format:1,exportedAt:new Date().toISOString(),settings:rest,chats:LS.get('chats',[])},null,1),'mouns-donnees-'+new Date().toLocaleDateString('fr-CA')+'.json','application/json');
+};
 $('#bWipe').onclick=()=>{if(confirm('Effacer toutes les conversations ?')){chats=[];cur=newChat();LS.set('chats',[]);render();closeL()}};
 $('#bNew').onclick=()=>{if(cur.msgs.length)cur=newChat();render();closeL()};
 $('#hist').onclick=e=>{
@@ -789,6 +796,7 @@ $('#hist').onclick=e=>{
   cur=chats.find(c=>c.id===b.dataset.id)||cur;render();closeL();
 };
 
+if(location.pathname.includes('/beta/')){$('#betaTag').hidden=false;document.title='MOUNS bêta'}
 syncBrain();setMode('chat');$('#bWeb').classList.toggle('on',S.web);$('#bDeep').classList.toggle('on',S.deep);render();autosize();
 try{speechSynthesis.getVoices()}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
