@@ -156,6 +156,7 @@ footer{border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area
   <label for="sKey">Clé Google Gemini (gratuite)</label>
   <input id="sKey" type="password" autocomplete="off" spellcheck="false" placeholder="Colle ta clé ici">
   <p class="hint">Crée-la en une minute avec ton compte Google sur <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (bouton « Create API key »). Elle reste sur ton téléphone.</p>
+  <p class="hint">Gratuit : discussion, photos, documents, applis, jeux et images. Pour la recherche web Google, les images Google et les vidéos, active la facturation sur ta clé, avec une limite de dépenses.</p>
   <label for="sBrain">Puissance en ligne</label>
   <select id="sBrain"><option value="flash">Rapide (conseillé)</option><option value="pro">Maximum (plus lent, moins de messages gratuits)</option></select>
   <label for="sLang">Langue de la voix</label>
@@ -217,7 +218,7 @@ const S=Object.assign({key:'',brain:'flash',lang:'fr-FR',read:false,about:'',web
 const saveS=()=>LS.set('settings',S);
 let chats=LS.get('chats',[]).filter(c=>c&&Array.isArray(c.msgs));
 let cur=chats[0]||newChat();
-let mode='chat',pending=[],busy=false,ctrl=null,engine=null,loading=null,rec=null,vActive=false,miss=0,lastApp='',tt;
+let sentAt=0,mode='chat',pending=[],busy=false,ctrl=null,engine=null,loading=null,rec=null,vActive=false,miss=0,lastApp='',tt;
 const API='https://generativelanguage.googleapis.com/v1beta/';
 const SAFE=['HARASSMENT','HATE_SPEECH','SEXUALLY_EXPLICIT','DANGEROUS_CONTENT'].map(c=>({category:'HARM_CATEGORY_'+c,threshold:'BLOCK_ONLY_HIGH'}));
 const ICO={send:'<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',stop:'<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>'};
@@ -302,6 +303,7 @@ function fill(b,m,i){
   let h='';
   if(m.err)h+=`<p class="err">${esc(m.err).replace(/\n/g,'<br>')}</p>`;
   if(m.text)h+=md(m.text);
+  if(m.note)h+=`<p class="hint">${esc(m.note)}</p>`;
   if(m.img!==undefined)h+=m.img?`<div class="media"><img src="${esc(m.img)}" alt="Image créée par MOUNS" onerror="this.outerHTML='<p class=err>Image indisponible pour le moment, réessaie.</p>'"></div>`:'<p class="hint">Image non sauvegardée.</p>';
   if(m.video)h+=`<div class="media"><video src="${esc(m.video)}" controls playsinline loop></video></div>`;
   if(m.wait)h+=`<p class="hint typing">${esc(m.wait)}</p>`;else if(m.live)h+='<span class="typing"></span>';
@@ -384,27 +386,35 @@ function contents(n=40){
 }
 async function apiErr(r){
   let msg='';try{msg=(await r.json()).error.message||''}catch(e){}
-  const k=r.status,fr=k===429?'Limite atteinte pour ta clé gratuite. Attends une minute et réessaie.':k===400&&/api key/i.test(msg)?"Ta clé Google n'est pas valide. Vérifie-la dans les réglages.":k===403?'Ta clé Google est refusée pour ce service.':'';
-  const e=new Error((fr?fr+'\n':'')+`(${k}) ${msg}`.trim());e.status=k;return e;
+  const k=r.status,fr=k===429?'Limite gratuite de Google atteinte sur tous les modèles. Réessaie dans une minute (la limite du jour repart à zéro à 9 h).':k===400&&/api key/i.test(msg)?"Ta clé Google n'est pas valide. Vérifie-la dans les réglages.":k===403?'Ta clé Google est refusée pour ce service.':'';
+  const e=new Error(k===429?fr:((fr?fr+'\n':'')+`(${k}) ${msg}`).trim());e.status=k;return e;
 }
 async function gfetch(path,body,signal,list){
-  let last;
+  let last,dropped=false;
   for(const mdl of list){
-    const r=await fetch(`${API}models/${mdl}:${path}${path.includes('?')?'&':'?'}key=${encodeURIComponent(S.key)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});
-    if(r.ok)return[r,mdl];
-    last=await apiErr(r);if(r.status!==404)throw last;
+    for(;;){
+      const r=await fetch(`${API}models/${mdl}:${path}${path.includes('?')?'&':'?'}key=${encodeURIComponent(S.key)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});
+      if(r.ok)return[r,mdl,dropped];
+      last=await apiErr(r);
+      if(r.status===429&&body.tools){delete body.tools;dropped=true;continue}
+      break;
+    }
+    if(last.status!==404&&last.status!==429)throw last;
   }
   throw last||new Error('Aucun modèle disponible.');
 }
 function models(){
-  const fl=['gemini-flash-latest','gemini-2.5-flash','gemini-2.0-flash'],l=S.brain==='pro'?['gemini-pro-latest','gemini-2.5-pro',...fl]:fl,ok=S['ok_'+S.brain];
+  const fl=['gemini-3.8-flash','gemini-3.7-flash','gemini-3.6-flash','gemini-3.5-flash','gemini-3-flash-preview','gemini-flash-latest','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash'],
+    l=S.brain==='pro'?['gemini-3.1-pro','gemini-3.1-pro-preview','gemini-pro-latest',...fl]:fl,ok=S.okDay===new Date().toDateString()&&S['ok_'+S.brain];
   return ok&&l.includes(ok)?[ok,...l.filter(x=>x!==ok)]:l;
 }
 async function askGemini(a,upd,signal){
   const body={system_instruction:{parts:[{text:sys()}]},contents:contents(),safetySettings:SAFE,generationConfig:{temperature:.8}};
   if(S.web)body.tools=[{google_search:{}}];
-  const[r,mdl]=await gfetch('streamGenerateContent?alt=sse',body,signal,models());
-  if(S['ok_'+S.brain]!==mdl){S['ok_'+S.brain]=mdl;saveS()}
+  const[r,mdl,dropped]=await gfetch('streamGenerateContent?alt=sse',body,signal,models());
+  S['ok_'+S.brain]=mdl;S.okDay=new Date().toDateString();
+  if(dropped){S.web=false;$('#bWeb').classList.remove('on');a.note="Recherche web désactivée : Google la réserve aux clés avec facturation. Réactive « Recherche web » si tu actives la facturation."}
+  saveS();
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='',gm=null,block='';
   for(;;){
     const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
@@ -415,6 +425,7 @@ async function askGemini(a,upd,signal){
       if(j.promptFeedback&&j.promptFeedback.blockReason)block=j.promptFeedback.blockReason;
       const c=j.candidates&&j.candidates[0];if(!c)continue;
       for(const p of (c.content&&c.content.parts)||[])if(p.text&&!p.thought)a.text+=p.text;
+      if(a.text)a.wait='';
       if(c.groundingMetadata)gm=c.groundingMetadata;
       if(/SAFETY|PROHIBITED|BLOCKLIST|SPII/.test(c.finishReason||''))block=c.finishReason;
       upd();
@@ -428,17 +439,18 @@ async function askGemini(a,upd,signal){
   if(!a.text)a.err=block?`Google a bloqué cette réponse (${block}). Reformule ta demande.`:'Pas de réponse. Réessaie.';
 }
 async function genImage(prompt){
-  if(S.key){try{
-    const[r]=await gfetch('generateContent',{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}},undefined,['gemini-2.5-flash-image','gemini-2.0-flash-preview-image-generation']);
+  const day=new Date().toDateString();
+  if(S.key&&S.imgDay!==day){try{
+    const[r]=await gfetch('generateContent',{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}},undefined,['gemini-3.1-flash-image','gemini-3.1-flash-lite-image','gemini-2.5-flash-image']);
     const j=await r.json(),p=((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).find(p=>p.inlineData||p.inline_data);
     if(p){const d=p.inlineData||p.inline_data;return `data:${d.mimeType||d.mime_type||'image/png'};base64,${d.data}`}
-  }catch(e){}}
+  }catch(e){S.imgDay=day;saveS()}}
   return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random()*1e9)}`;
 }
 async function genVideo(prompt,signal){
   if(!S.key)throw new Error('Ajoute ta clé Google dans les réglages.');
   let r;
-  try{[r]=await gfetch('predictLongRunning',{instances:[{prompt}],parameters:{aspectRatio:'9:16'}},signal,['veo-3.1-fast-generate-preview','veo-3.1-generate-preview','veo-3.0-fast-generate-001','veo-3.0-generate-001'])}
+  try{[r]=await gfetch('predictLongRunning',{instances:[{prompt}],parameters:{aspectRatio:'9:16'}},signal,['veo-3.1-lite-generate-preview','veo-3.1-fast-generate-preview','veo-3.1-generate-preview','veo-3.0-fast-generate-001','veo-3.0-generate-001'])}
   catch(e){if(e.name==='AbortError')throw e;throw new Error('La vidéo demande une clé Google avec la facturation activée (Veo).\n'+e.message)}
   let op=await r.json();const t0=Date.now();
   while(!op.done){
@@ -468,11 +480,11 @@ async function askLocal(a,upd){
   const e=await loadLocal();
   const msgs=[{role:'system',content:sys(true)},...contents(8).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')}))];
   const st=await e.chat.completions.create({messages:msgs,stream:true,temperature:.7});
-  for await(const ch of st){a.text+=(ch.choices[0]&&ch.choices[0].delta&&ch.choices[0].delta.content)||'';upd()}
+  for await(const ch of st){a.text+=(ch.choices[0]&&ch.choices[0].delta&&ch.choices[0].delta.content)||'';if(a.text)a.wait='';upd()}
 }
 
 async function send(text,opts={}){
-  if(busy){stop();return}
+  if(busy){if(Date.now()-sentAt>900)stop();return}
   text=(text??inp.value).trim();
   if(!text&&!pending.length)return;
   const m0=opts.voice?'voice':mode;
@@ -481,7 +493,7 @@ async function send(text,opts={}){
   if(!opts.voice)inp.value='';
   const u={role:'user',text:text||'Regarde ce fichier.',mode:m0,files:pending};pending=[];renderFiles();autosize();
   if(!cur.msgs.length)cur.title=(text||u.files[0].name).slice(0,50);
-  cur.msgs.push(u);cur.t=Date.now();chats=[cur,...chats.filter(c=>c!==cur)];
+  sentAt=Date.now();cur.msgs.push(u);cur.t=Date.now();chats=[cur,...chats.filter(c=>c!==cur)];
   await respond(opts);
 }
 async function respond(opts={}){
@@ -493,8 +505,7 @@ async function respond(opts={}){
   try{
     if(m0==='image'){a.wait='Je dessine ton image…';upd();a.img=await genImage(u.text)}
     else if(m0==='video'){a.wait='Je tourne ta vidéo… (1 à 3 minutes)';upd();a.video=await genVideo(u.text,ctrl.signal)}
-    else if(S.brainOn==='local')await askLocal(a,upd);
-    else await askGemini(a,upd,ctrl.signal);
+    else{a.wait='Je réfléchis…';upd();if(S.brainOn==='local')await askLocal(a,upd);else await askGemini(a,upd,ctrl.signal)}
   }catch(e){if(e.name==='AbortError')a.text+=(a.text?'\n\n':'')+'_(arrêté)_';else a.err=e.message||String(e)}
   delete a.live;delete a.wait;busy=false;ctrl=null;
   fill(el,a,cur.msgs.indexOf(a));syncBtns();saveChats();scrollEnd();

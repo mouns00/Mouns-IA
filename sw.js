@@ -1,4 +1,4 @@
-const C = 'mouns-v1';
+const C = 'mouns-v2';
 const SHELL = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
 self.addEventListener('install', e => {
@@ -19,7 +19,7 @@ self.addEventListener('fetch', e => {
   const u = new URL(req.url);
   if (u.origin === location.origin) {
     // L'appli : d'abord le réseau (mises à jour), sinon la copie hors ligne.
-    e.respondWith(fetch(req).then(r => { keep(req, r.clone()); return r; }).catch(() => caches.match(req, { ignoreSearch: true })));
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => { keep(req, r.clone()); return r; }).catch(() => caches.match(req, { ignoreSearch: true })));
   } else if (/^(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(u.hostname)) {
     // Bibliothèques et police : copie locale d'abord.
     e.respondWith(caches.match(req).then(m => m || fetch(req).then(r => { keep(req, r.clone()); return r; })));
