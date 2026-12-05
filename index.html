@@ -175,6 +175,8 @@ footer{position:relative;border-top:1px solid var(--line);padding:8px 8px calc(8
 <div class="sheet" id="setSheet"><div class="panel">
   <div class="ph"><h2>Réglages</h2><button class="ib" data-close aria-label="Fermer">✕</button></div>
   <p class="hint err" id="setMsg" hidden></p>
+  <button class="big red" id="bPaste">Coller ma clé</button>
+  <p class="hint">Copie ta clé sur le site, reviens ici et touche ce bouton : MOUNS la range toute seule au bon endroit.</p>
   <label for="sGroq">1. Clé Groq : mode Turbo ultra rapide (gratuite)</label>
   <input id="sGroq" type="password" autocomplete="off" spellcheck="false" placeholder="Colle ta clé Groq ici (gsk_…)">
   <p class="hint">Sur <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>, connecte-toi avec Google puis touche « Create API Key ». Réponses en une à deux secondes.</p>
@@ -717,7 +719,7 @@ function speak(t,after){
 // --- Réglages et cerveaux ---
 function openSettings(msg){
   $('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sRead').checked=S.read;$('#sAbout').value=S.about;
-  $('#setMsg').textContent=msg||'';$('#setMsg').hidden=!msg;
+  $('#setMsg').className='hint err';$('#setMsg').textContent=msg||'';$('#setMsg').hidden=!msg;
   $('#localInfo').textContent=engine?'Cerveau hors ligne prêt.':S.localReady?'Déjà téléchargé : il se recharge en quelques secondes.':'';
   openL('#setSheet');
 }
@@ -742,6 +744,13 @@ for(const id of ['sKey','sGroq','sPol','sLang','sRead','sAbout'])$('#'+id).addEv
   if(!had&&S.groq)S.brainOn='groq';
   saveS();syncBrain();if(!cur.msgs.length)render();
 });
+$('#bPaste').onclick=async()=>{
+  let t='';try{t=(await navigator.clipboard.readText()).trim()}catch(e){}
+  const f=/^gsk_/.test(t)?'sGroq':/^AIza/.test(t)?'sKey':/^(pk|sk)_/.test(t)?'sPol':'',m=$('#setMsg');
+  if(f){$('#'+f).value=t;$('#'+f).dispatchEvent(new Event('input'));m.className='hint';m.textContent='Clé '+{sGroq:'Groq',sKey:'Google',sPol:'Pollinations'}[f]+' enregistrée ✓'}
+  else{m.className='hint err';m.textContent="Je ne trouve pas de clé dans ton presse-papiers. Copie-la d'abord sur le site, puis réessaie."}
+  m.hidden=false;
+};
 $('#bSend').onclick=()=>send();
 $('#bSet').onclick=()=>openSettings();
 $('#bMenu').onclick=()=>{showHist();openL('#histSheet')};
