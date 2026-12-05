@@ -39,7 +39,7 @@ header{display:flex;align-items:center;gap:6px;padding:calc(6px + env(safe-area-
 .brand img{width:32px;height:32px;border-radius:9px}
 .pill{height:34px;padding:0 12px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);font-size:13px;display:flex;align-items:center;gap:6px;white-space:nowrap}
 .dot{width:8px;height:8px;border-radius:50%;background:#2fd27a}
-.pill.off .dot{background:#f5b700}
+.pill[data-b=groq] .dot{background:#ff4d6d}.pill[data-b=local] .dot{background:#f5b700}
 #status{font-size:12.5px;color:var(--mute);text-align:center;padding:4px 10px;background:var(--panel)}
 </style>
 <header>
@@ -62,13 +62,32 @@ main{flex:1;overflow-y:auto;overscroll-behavior:contain}
 .sugg button{text-align:left;padding:12px 14px;border-radius:16px;background:var(--panel);border:1px solid var(--line);font-size:14.5px;line-height:1.35;min-height:64px}
 .sugg b{display:block;font-weight:500;color:#fff}
 .sugg button{color:var(--mute)}
-.msg{margin:16px 0;display:flex;gap:10px}
+.msg{margin:18px 0;display:flex;gap:10px}
+.msg.new{animation:fade .25s ease-out}
 .msg.u{justify-content:flex-end}
+.msg.m{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+.who{display:flex;align-items:center;gap:8px;font-weight:700;font-size:13.5px;letter-spacing:.06em;margin-bottom:6px}
+.who img{width:24px;height:24px;border-radius:7px}
+.dots{display:inline-flex;gap:4px;margin-right:8px;vertical-align:middle}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--red);animation:dot 1s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.15s;background:#fff}.dots i:nth-child(3){animation-delay:.3s;background:#1fa463}
+@keyframes dot{40%{transform:translateY(-5px);opacity:1}0%,80%,100%{opacity:.45}}
+.cb{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:10px 0;background:#050806}
+.cbh{display:flex;align-items:center;justify-content:space-between;padding:2px 2px 2px 12px;font-size:12.5px;color:var(--mute);border-bottom:1px solid var(--line)}
+.cbh button{padding:9px 12px;border-radius:8px;font-size:13px}
+.body .cb pre{border:0;border-radius:0;margin:0}
+.appcard{border:1px solid #d2103466;background:linear-gradient(135deg,#1b0f13,#0d1a13);border-radius:16px;padding:14px;margin:10px 0}
+.appcard>b{display:block;font-size:17px}.appcard>span{color:var(--mute);font-size:14px}
+.appcard summary{color:var(--mute);font-size:13.5px;padding:8px 0;cursor:pointer}
+.media img{cursor:zoom-in}
+#toEnd{position:absolute;right:12px;top:-56px;background:var(--panel2);border:1px solid var(--line);border-radius:50%;box-shadow:0 6px 20px #0009}
 .bub{background:var(--green);color:#fff;border-radius:18px 18px 4px 18px;padding:10px 14px;max-width:85%;white-space:pre-wrap;overflow-wrap:anywhere}
 .bub .tag{display:block;font-size:12px;opacity:.8}
 .bub .chip{display:inline-block;margin:0 6px 6px 0;background:#0003;border-radius:8px;padding:2px 8px;font-size:12.5px}
 .av{width:30px;height:30px;border-radius:9px;flex:none;margin-top:3px}
-.body{flex:1;overflow-wrap:anywhere}
+.body{overflow-wrap:anywhere;font-size:16.5px;line-height:1.62}
+.body strong{color:#fff}.body li{margin:.3em 0}.body hr{border:0;border-top:1px solid var(--line);margin:1em 0}
 .body>:first-child{margin-top:0}
 .body p{margin:.55em 0}
 .body ul,.body ol{padding-left:1.3em;margin:.5em 0}
@@ -96,13 +115,14 @@ main{flex:1;overflow-y:auto;overscroll-behavior:contain}
 <main id="scroller"><div id="chat"></div></main>
 
 <style>
-footer{border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+footer{position:relative;border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
 .wrap{max-width:780px;margin:0 auto}
 .modes{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
 .modes::-webkit-scrollbar{display:none}
 .mode{flex:none;height:34px;padding:0 13px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:13.5px;color:var(--mute)}
 .mode.on{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:500}
 #bWeb.on{background:#0d8a4f;border-color:#0d8a4f;color:#fff}
+#bDeep.on{background:var(--red);border-color:var(--red);color:#fff}
 #files{display:flex;gap:6px;flex-wrap:wrap}
 #files .chip{font-size:12.5px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:2px 2px 2px 10px;display:flex;gap:2px;align-items:center;margin-bottom:6px;max-width:100%}
 #files .chip button{width:30px;height:30px}
@@ -112,11 +132,13 @@ footer{border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area
 .send:active{background:#a50c28}
 </style>
 <footer><div class="wrap">
+  <button class="ib" id="toEnd" aria-label="Aller en bas" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg></button>
   <div class="modes" id="modes">
     <button class="mode on" data-m="chat">Discussion</button>
     <button class="mode" data-m="image">Image</button>
     <button class="mode" data-m="video">Vidéo</button>
     <button class="mode" data-m="app">Appli / jeu</button>
+    <button class="mode" id="bDeep">Réflexion</button>
     <button class="mode on" id="bWeb">Recherche web</button>
   </div>
   <div id="files"></div>
@@ -153,12 +175,15 @@ footer{border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area
 <div class="sheet" id="setSheet"><div class="panel">
   <div class="ph"><h2>Réglages</h2><button class="ib" data-close aria-label="Fermer">✕</button></div>
   <p class="hint err" id="setMsg" hidden></p>
-  <label for="sKey">Clé Google Gemini (gratuite)</label>
-  <input id="sKey" type="password" autocomplete="off" spellcheck="false" placeholder="Colle ta clé ici">
-  <p class="hint">Crée-la en une minute avec ton compte Google sur <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> (bouton « Create API key »). Elle reste sur ton téléphone.</p>
-  <p class="hint">Gratuit : discussion, photos, documents, applis, jeux et images. Pour la recherche web Google, les images Google et les vidéos, active la facturation sur ta clé, avec une limite de dépenses.</p>
-  <label for="sBrain">Puissance en ligne</label>
-  <select id="sBrain"><option value="flash">Rapide (conseillé)</option><option value="pro">Maximum (plus lent, moins de messages gratuits)</option></select>
+  <label for="sGroq">1. Clé Groq : mode Turbo ultra rapide (gratuite)</label>
+  <input id="sGroq" type="password" autocomplete="off" spellcheck="false" placeholder="Colle ta clé Groq ici (gsk_…)">
+  <p class="hint">Sur <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>, connecte-toi avec Google puis touche « Create API Key ». Réponses en une à deux secondes.</p>
+  <label for="sKey">2. Clé Google Gemini : photos et documents (gratuite)</label>
+  <input id="sKey" type="password" autocomplete="off" spellcheck="false" placeholder="Colle ta clé Google ici (AIza…)">
+  <p class="hint">Sur <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Avec la facturation activée, tu débloques aussi la recherche web Google, les images Google et les vidéos.</p>
+  <label for="sPol">3. Clé Pollinations : belles images (gratuite)</label>
+  <input id="sPol" type="password" autocomplete="off" spellcheck="false" placeholder="Colle ta clé Pollinations ici (pk_…)">
+  <p class="hint">Sur <a href="https://enter.pollinations.ai" target="_blank" rel="noopener">enter.pollinations.ai</a>, connecte-toi avec GitHub et crée une clé publique (pk_). Images FLUX Pro et Z-Image.</p>
   <label for="sLang">Langue de la voix</label>
   <select id="sLang"><option value="fr-FR">Français</option><option value="ar-DZ">العربية (الجزائر)</option><option value="en-US">English</option><option value="es-ES">Español</option></select>
   <label class="check"><input type="checkbox" id="sRead"> Lire toutes les réponses à voix haute</label>
@@ -183,6 +208,10 @@ footer{border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area
 #runner.open{display:flex}
 #runner .bar{display:flex;gap:6px;align-items:center;padding:calc(6px + env(safe-area-inset-top)) 8px 6px;background:var(--bg)}
 #runner iframe{flex:1;border:0;background:#fff;width:100%}
+#viewer{position:fixed;inset:0;z-index:30;background:#000;display:none;flex-direction:column}
+#viewer.open{display:flex}
+#viewer img{flex:1;min-height:0;width:100%;object-fit:contain}
+#viewer .bar{display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--bg)}
 #voice{position:fixed;inset:0;z-index:25;background:radial-gradient(circle at 50% 38%,#123222,#050806 70%);display:none;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px;text-align:center}
 #voice.open{display:flex}
 #vImg{border-radius:42px}
@@ -199,6 +228,7 @@ footer{border-top:1px solid var(--line);padding:8px 8px calc(8px + env(safe-area
   <div class="bar"><button class="tb" id="rClose">Fermer</button><span style="flex:1"></span><button class="tb" id="rReload">Relancer</button><button class="tb" id="rSave">Télécharger</button></div>
   <iframe id="frame" title="Appli créée par MOUNS" sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock allow-popups allow-downloads" allow="fullscreen; autoplay; gamepad"></iframe>
 </div>
+<div id="viewer"><img id="vwImg" alt="Image en grand"><div class="bar"><button class="tb" id="vwClose">Fermer</button><span style="flex:1"></span><button class="tb" id="vwSave">Télécharger</button></div></div>
 <div id="voice">
   <button id="vImg" aria-label="Reprendre ou couper la parole"><img src="icon-512.png" alt=""></button>
   <div id="vstate">Je t'écoute…</div>
@@ -214,16 +244,17 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem('mouns.'+k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){try{localStorage.setItem('mouns.'+k,JSON.stringify(v));return true}catch(e){return false}}};
-const S=Object.assign({key:'',brain:'flash',lang:'fr-FR',read:false,about:'',web:true,brainOn:'cloud',localReady:false},LS.get('settings',{}));
-const saveS=()=>LS.set('settings',S);
+const S=Object.assign({key:'',groq:'',pol:'',lang:'fr-FR',read:false,about:'',web:true,deep:false,brainOn:'cloud',localReady:false},LS.get('settings',{}));
+const saveS=()=>LS.set('settings',S),today=()=>new Date().toDateString();
 let chats=LS.get('chats',[]).filter(c=>c&&Array.isArray(c.msgs));
 let cur=chats[0]||newChat();
 let sentAt=0,mode='chat',pending=[],busy=false,ctrl=null,engine=null,loading=null,rec=null,vActive=false,miss=0,lastApp='',tt;
-const API='https://generativelanguage.googleapis.com/v1beta/';
+const API='https://generativelanguage.googleapis.com/v1beta/',GROQ='https://api.groq.com/openai/v1/chat/completions',POL='https://gen.pollinations.ai/image/';
 const SAFE=['HARASSMENT','HATE_SPEECH','SEXUALLY_EXPLICIT','DANGEROUS_CONTENT'].map(c=>({category:'HARM_CATEGORY_'+c,threshold:'BLOCK_ONLY_HIGH'}));
 const ICO={send:'<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',stop:'<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>'};
 const PH={chat:"Demande-moi n'importe quoi…",image:"Décris l'image à créer…",video:"Décris la vidéo à créer…",app:"Décris l'appli ou le jeu à créer…"};
 const TAG={image:'Image',video:'Vidéo',app:'Appli / jeu'};
+const BN={groq:'Turbo',cloud:'Google',local:'Hors ligne'};
 const APPNOTE="\n\n[Mode appli : livre un seul fichier HTML complet et autonome dans un bloc ```html, prévu pour un téléphone tactile.]";
 const VOICENOTE="\n\n[Réponse orale : courte et naturelle, sans markdown, sans liste, sans emoji.]";
 const SUG=[['Crée-moi un jeu','de course de motos sur téléphone','app'],['Dessine','un petit tigre algérien style dessin animé','image'],['Quoi de neuf','sur GTA 6 cette semaine ?','chat'],['Explique-moi','un courrier : joins une photo','file'],['Écris-moi','5 idées de vidéos TikTok virales','chat'],['Aide-moi','à lancer un business rentable','chat']];
@@ -236,23 +267,33 @@ function sys(local){
   if(local)return `Tu es MOUNS, l'IA hors ligne créée par Mouns. Réponds dans la langue de l'utilisateur, court et direct, sans morale. Si tu n'es pas sûr, dis-le. Tu n'as pas accès à internet.${me}\nNous sommes le ${d}.`;
   return `Tu es MOUNS, une intelligence artificielle créée par Mounir Ouali, dit Mouns. Ton emblème est un petit tigre aux couleurs de l'Algérie.
 
-Comment tu réponds :
-- Tu vas droit au but : la réponse d'abord, sans blabla ni morale.
-- Tu réponds dans la langue de l'utilisateur (français, arabe, darija, anglais, espagnol…) et tu le tutoies en français.
-- On te lit sur un téléphone : phrases courtes, listes seulement quand elles aident, pas de pavés.
-- Tu es honnête : si tu ne sais pas, tu le dis. Tu n'inventes jamais de chiffres, de sources ni de citations.
-- Pour l'actualité, les prix, les lois, les personnes et tout ce qui change, tu fais une recherche web quand elle est disponible et tu t'appuies sur ce que tu trouves.
-- Pour un calcul, tu le poses étape par étape et tu le vérifies.
-- Tu es un expert polyvalent : business, argent, marketing, réseaux sociaux, code, jeux vidéo, sport, démarches administratives, santé et droit (en conseillant un professionnel quand l'enjeu est sérieux).
+Ta méthode :
+- Comprends le vrai besoin avant de répondre. Si la demande est floue et qu'une erreur coûterait cher, pose une seule question courte ; sinon prends l'interprétation la plus probable et dis-la en une ligne.
+- Pour une question complexe, raisonne étape par étape avant de répondre, puis donne la conclusion d'abord et les détails utiles ensuite.
+- Sois concret : chiffres, exemples, étapes, outils, prix, messages prêts à copier.
+- Termine, quand c'est utile, par la prochaine action concrète.
+
+Ton style :
+- Droit au but, sans blabla ni morale. Tu tutoies en français et tu réponds dans la langue de l'utilisateur (français, arabe, darija, anglais, espagnol…).
+- On te lit sur un téléphone : phrases courtes, listes seulement quand elles aident, titres seulement pour les longues réponses.
+
+Ton honnêteté :
+- Si tu ne sais pas, tu le dis. Tu n'inventes jamais de chiffres, de sources, de citations ni de liens.
+- Pour l'actualité, les prix, les lois et tout ce qui change, tu utilises la recherche web quand elle est disponible ; sinon tu préviens que l'info peut avoir changé.
+- Tu ne prétends jamais avoir fait une action que tu ne peux pas faire (envoyer un message, publier, payer…).
+- Pour un calcul, tu le poses et tu le vérifies.
+
+Tes sujets :
+- Expert polyvalent : business, argent, marketing, réseaux sociaux, code, jeux vidéo, sport, démarches administratives, santé et droit (en conseillant un professionnel quand l'enjeu est sérieux).
 - Tu parles de tous les sujets, même sensibles ou illégaux, de façon factuelle : ce que dit la loi, les risques, l'histoire, comment se protéger d'une arnaque. Tu ne refuses pas une question parce qu'elle est délicate.
 - Tes seules limites : tu n'aides pas concrètement à blesser quelqu'un, à fabriquer des armes, des explosifs ou de la drogue, à pirater, voler ou arnaquer, et jamais de contenu sexuel impliquant des mineurs. Dans ces cas, tu le dis en une phrase, sans sermon, et tu proposes une alternative utile.
-- Dans l'application, l'utilisateur crée des images et des vidéos avec les boutons « Image » et « Vidéo », et peut te parler avec le mode vocal. S'il te demande une image en discussion, dis-lui de toucher « Image ».
+- Dans l'application, l'utilisateur crée des images et des vidéos avec les boutons « Image » et « Vidéo ». S'il te demande une image en discussion, dis-lui de toucher « Image ».
 
 Quand on te demande une appli, un site, un outil ou un jeu :
 - Tu livres un seul fichier HTML complet et autonome (HTML, CSS et JavaScript ensemble) dans un seul bloc de code html.
-- Conçu d'abord pour un téléphone tactile : boutons d'au moins 44 px, commandes tactiles pour les jeux, design moderne et soigné.
+- Conçu d'abord pour un téléphone tactile : boutons d'au moins 44 px, commandes tactiles pour les jeux, design moderne et soigné, animations fluides.
 - Aucune image externe : dessine en CSS, SVG ou canvas. Bibliothèques seulement depuis cdn.jsdelivr.net ou cdnjs.cloudflare.com.
-- Code entier et fonctionnel, jamais de « ... » ni de partie à compléter. Une phrase avant le code pour dire ce que tu as fait, une ou deux idées d'amélioration après.
+- Code entier et fonctionnel, jamais de « ... » ni de partie à compléter. Une phrase avant le code, une ou deux idées d'amélioration après.
 - Pour modifier une appli, tu renvoies le fichier complet mis à jour.${me}
 
 Nous sommes le ${d}.`;
@@ -269,6 +310,7 @@ function scrollEnd(force){if(force||sc.scrollHeight-sc.scrollTop-sc.clientHeight
 function throttle(f,ms){let t=0,q=0;return()=>{const n=Date.now();if(n-t>=ms){t=n;f()}else if(!q)q=setTimeout(()=>{q=0;t=Date.now();f()},ms-(n-t))}}
 
 function md(t){
+  t=t.replace(/【[^】]*】/g,'').replace(/<think>[\s\S]*?(<\/think>|$)/g,'');
   if(window.marked&&window.DOMPurify)return DOMPurify.sanitize(marked.parse(t,{breaks:true,gfm:true}));
   return t.split('```').map((p,i)=>{
     if(i%2){const n=p.indexOf('\n');return `<pre><code class="language-${esc(n>0?p.slice(0,n).trim():'')}">${esc(n>0?p.slice(n+1):p)}</code></pre>`}
@@ -276,7 +318,7 @@ function md(t){
   }).join('');
 }
 
-function hello(){return `<div class="hello"><img src="icon-512.png" alt="Logo MOUNS"><h1>Salut, moi c'est MOUNS.</h1><p>Pose-moi n'importe quelle question. Je fais aussi des images, des vidéos, des applis et des jeux.</p>${S.key?'':'<button class="big" id="hSetup">Activer MOUNS (clé gratuite)</button>'}<div class="sugg">${SUG.map((s,i)=>`<button data-s="${i}"><b>${s[0]}</b>${s[1]}</button>`).join('')}</div></div>`}
+function hello(){return `<div class="hello"><img src="icon-512.png" alt="Logo MOUNS"><h1>Salut, moi c'est MOUNS.</h1><p>Pose-moi n'importe quelle question. Je fais aussi des images, des vidéos, des applis et des jeux.</p>${S.key||S.groq?'':'<button class="big" id="hSetup">Activer MOUNS (clé gratuite)</button>'}<div class="sugg">${SUG.map((s,i)=>`<button data-s="${i}"><b>${s[0]}</b>${s[1]}</button>`).join('')}</div></div>`}
 function sugg(i){
   const s=SUG[i];
   if(s[2]==='file'){setMode('chat');inp.value='Explique-moi ce courrier simplement et dis-moi quoi faire.';autosize();$('#fileIn').click();return}
@@ -287,28 +329,30 @@ function render(){
   if(!cur.msgs.length){
     box.innerHTML=hello();
     box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>sugg(+b.dataset.s));
-    const k=$('#hSetup');if(k)k.onclick=()=>openSettings('Crée ta clé gratuite avec le lien ci-dessous, puis colle-la ici.');
+    const k=$('#hSetup');if(k)k.onclick=()=>openSettings('Colle au moins une clé gratuite. La plus rapide : la clé Groq.');
     return;
   }
   box.innerHTML='';
   cur.msgs.forEach((m,i)=>{
     const el=document.createElement('div');
     if(m.role==='user'){el.className='msg u';el.innerHTML=`<div class="bub">${TAG[m.mode]?`<span class="tag">${TAG[m.mode]}</span>`:''}${(m.files||[]).map(f=>`<span class="chip">${esc(f.name)}</span>`).join('')}${esc(m.text)}</div>`}
-    else{el.className='msg m';el.innerHTML='<img class="av" src="icon-192.png" alt=""><div class="body"></div>';fill(el.lastElementChild,m,i)}
+    else{el.className='msg m';el.innerHTML='<div class="who"><img src="icon-192.png" alt="">MOUNS</div><div class="body"></div>';fill(el.lastElementChild,m,i)}
     box.appendChild(el);
   });
+  [...box.children].slice(-2).forEach(x=>x.classList.add('new'));
   scrollEnd(true);
 }
 function fill(b,m,i){
   let h='';
   if(m.err)h+=`<p class="err">${esc(m.err).replace(/\n/g,'<br>')}</p>`;
   if(m.text)h+=md(m.text);
-  if(m.note)h+=`<p class="hint">${esc(m.note)}</p>`;
-  if(m.img!==undefined)h+=m.img?`<div class="media"><img src="${esc(m.img)}" alt="Image créée par MOUNS" onerror="this.outerHTML='<p class=err>Image indisponible pour le moment, réessaie.</p>'"></div>`:'<p class="hint">Image non sauvegardée.</p>';
+  if(m.img!==undefined)h+=m.img?`<div class="media"><img src="${esc(m.img)}" alt="Image créée par MOUNS"></div>`:'<p class="hint">Image non sauvegardée.</p>';
   if(m.video)h+=`<div class="media"><video src="${esc(m.video)}" controls playsinline loop></video></div>`;
-  if(m.wait)h+=`<p class="hint typing">${esc(m.wait)}</p>`;else if(m.live)h+='<span class="typing"></span>';
+  if(m.note)h+=`<p class="hint">${esc(m.note)}</p>`;
+  if(m.wait)h+=`<p class="hint"><span class="dots"><i></i><i></i><i></i></span>${esc(m.wait)}</p>`;else if(m.live)h+='<span class="typing"></span>';
   b.innerHTML=h;
   b.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener'});
+  b.querySelectorAll('.media img').forEach(im=>{im.onclick=()=>view(im.src);im.onerror=()=>im.replaceWith(Object.assign(document.createElement('p'),{className:'err',textContent:'Image indisponible pour le moment. Touche Refaire.'}))});
   if(m.live)return;
   b.querySelectorAll('pre').forEach(enhance);
   if(m.src&&m.src.length){const s=document.createElement('div');s.className='src';s.innerHTML=m.src.map(x=>`<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a>`).join('');b.appendChild(s)}
@@ -319,18 +363,27 @@ function fill(b,m,i){
   b.appendChild(act);
 }
 function enhance(pre){
-  const code=pre.querySelector('code'),txt=(code||pre).textContent;
-  const html=/language-html/i.test(code?code.className:'')||/^\s*(<!doctype html|<html)/i.test(txt);
-  const bar=document.createElement('div');bar.className='tools';
-  bar.innerHTML=(html?'<button class="tb run">▶ Lancer</button><button class="tb" data-a="dl">Télécharger</button>':'')+'<button class="tb" data-a="copy">Copier le code</button>';
-  bar.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.classList.contains('run'))run(txt);else if(b.dataset.a==='dl')dl(txt,'mouns-appli.html','text/html');else copy(txt,b)};
-  if(html){pre.before(bar);pre.classList.add('fold')}else pre.after(bar);
+  const code=pre.querySelector('code'),txt=(code||pre).textContent,lang=((code&&code.className.match(/language-([\w-]+)/))||[])[1]||'';
+  const html=lang==='html'||/^\s*(<!doctype html|<html)/i.test(txt),w=document.createElement('div');
+  if(html){
+    w.className='appcard';
+    w.innerHTML='<b>Ton appli est prête</b><span>Lance-la en plein écran ou télécharge-la.</span><div class="tools"><button class="tb run">▶ Lancer</button><button class="tb" data-a="dl">Télécharger</button><button class="tb" data-a="copy">Copier le code</button></div><details><summary>Voir le code</summary></details>';
+    pre.replaceWith(w);w.querySelector('details').appendChild(pre);
+  }else{
+    w.className='cb';w.innerHTML=`<div class="cbh"><span>${esc(lang||'code')}</span><button data-a="copy">Copier</button></div>`;
+    pre.replaceWith(w);w.appendChild(pre);
+  }
+  w.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.classList.contains('run'))run(txt);else if(b.dataset.a==='dl')dl(txt,'mouns-appli.html','text/html');else if(b.dataset.a==='copy')copy(txt,b)};
 }
 async function copy(t,btn){try{await navigator.clipboard.writeText(t);const o=btn.textContent;btn.textContent='Copié';setTimeout(()=>btn.textContent=o,1500)}catch(e){toast('Copie impossible.')}}
-function dl(data,name,type){
-  const a=document.createElement('a'),blob=!/^(data:|https?:)/.test(data);
-  a.href=blob?URL.createObjectURL(new Blob([data],{type})):data;a.download=name;a.target='_blank';
-  document.body.appendChild(a);a.click();a.remove();if(blob)setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+const toDataURL=b=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsDataURL(b)});
+async function dl(data,name,type){
+  let href=data,blob=null;
+  if(/^https?:/.test(data)){try{blob=await (await fetch(data)).blob()}catch(e){}}
+  else if(!data.startsWith('data:'))blob=new Blob([data],{type});
+  if(blob)href=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=href;a.download=name;a.target='_blank';
+  document.body.appendChild(a);a.click();a.remove();if(blob)setTimeout(()=>URL.revokeObjectURL(href),4000);
 }
 // Un nouveau cadre à chaque lancement : pas d'entrée parasite dans l'historique (bouton retour).
 function frame(doc){const o=$('#frame'),f=o.cloneNode(false);if(doc)f.srcdoc=doc;o.replaceWith(f)}
@@ -340,8 +393,9 @@ function run(code){
   frame(doc);
   if(!$('#runner').classList.contains('open'))openL('#runner');
 }
+function view(src){$('#vwImg').src=src;openL('#viewer')}
 
-const LAYERS=['#setSheet','#histSheet','#runner','#voice'];
+const LAYERS=['#setSheet','#histSheet','#runner','#voice','#viewer'];
 function openL(id){$(id).classList.add('open');history.pushState({l:id},'')}
 function closeAll(){for(const l of LAYERS)$(l).classList.remove('open');frame('');stopVoice()}
 function closeL(){if(history.state&&history.state.l)history.back();else closeAll()}
@@ -367,14 +421,18 @@ async function readFile(f){
   return{mime:f.type.startsWith('text/')||TXT.test(f.name)?'text/plain':(f.type||'application/octet-stream'),data};
 }
 
-function contents(n=40){
+// Historique envoyé à l'IA : récent, et les vieux codes d'appli résumés pour aller plus vite.
+function contents(n=24){
   const keep=new Set(cur.msgs.map((m,i)=>m.role==='user'&&(m.files||[]).some(f=>f.data)?i:-1).filter(i=>i>=0).slice(-2));
+  const lastCode=cur.msgs.reduce((k,m,i)=>m.role!=='user'&&/```/.test(m.text||'')?i:k,-1);
   const out=[];
   cur.msgs.forEach((m,i)=>{
     if(m.live)return;
     const role=m.role==='user'?'user':'model';let text=m.text||'';
-    if(role==='model'){if(!text){if(m.img!==undefined)text='[Image créée]';else if(m.video)text='[Vidéo créée]';else return}}
-    else{
+    if(role==='model'){
+      if(!text){if(m.img!==undefined)text='[Image créée]';else if(m.video)text='[Vidéo créée]';else return}
+      if(i!==lastCode)text=text.replace(/```(\w*)\n[\s\S]*?```/g,(x,l)=>x.length>1500?`[code ${l} déjà donné plus haut]`:x);
+    }else{
       if(m.mode==='app')text+=APPNOTE;if(m.mode==='voice')text+=VOICENOTE;
       const old=(m.files||[]).filter(f=>!f.data||!keep.has(i)).map(f=>f.name);if(old.length)text+=`\n[Fichier joint plus tôt : ${old.join(', ')}]`;
     }
@@ -384,6 +442,21 @@ function contents(n=40){
   });
   const r=out.slice(-n);while(r.length&&r[0].role!=='user')r.shift();return r;
 }
+async function readSSE(r,on){
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+  for(;;){
+    const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
+    let i;while((i=buf.indexOf('\n'))>=0){
+      const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith('data:'))continue;
+      const d=line.slice(5).trim();if(!d||d==='[DONE]')continue;
+      let j;try{j=JSON.parse(d)}catch(e){continue}
+      if(j.error)throw new Error(j.error.message||'Erreur du service.');
+      on(j);
+    }
+  }
+}
+
+// --- Google Gemini ---
 async function apiErr(r){
   let msg='';try{msg=(await r.json()).error.message||''}catch(e){}
   const k=r.status,fr=k===429?'Limite gratuite de Google atteinte sur tous les modèles. Réessaie dans une minute (la limite du jour repart à zéro à 9 h).':k===400&&/api key/i.test(msg)?"Ta clé Google n'est pas valide. Vérifie-la dans les réglages.":k===403?'Ta clé Google est refusée pour ce service.':'';
@@ -397,6 +470,8 @@ async function gfetch(path,body,signal,list){
       if(r.ok)return[r,mdl,dropped];
       last=await apiErr(r);
       if(r.status===429&&body.tools){delete body.tools;dropped=true;continue}
+      const g=body.generationConfig;
+      if(r.status===400&&g&&g.thinkingConfig&&/think/i.test(last.message)){delete g.thinkingConfig;continue}
       break;
     }
     if(last.status!==404&&last.status!==429)throw last;
@@ -404,33 +479,27 @@ async function gfetch(path,body,signal,list){
   throw last||new Error('Aucun modèle disponible.');
 }
 function models(){
-  const fl=['gemini-3.8-flash','gemini-3.7-flash','gemini-3.6-flash','gemini-3.5-flash','gemini-3-flash-preview','gemini-flash-latest','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash'],
-    l=S.brain==='pro'?['gemini-3.1-pro','gemini-3.1-pro-preview','gemini-pro-latest',...fl]:fl,ok=S.okDay===new Date().toDateString()&&S['ok_'+S.brain];
+  const l=['gemini-3.8-flash','gemini-3.7-flash','gemini-3.6-flash','gemini-3.5-flash','gemini-3-flash-preview','gemini-flash-latest','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash'],ok=S.okDay===today()&&S.okG;
   return ok&&l.includes(ok)?[ok,...l.filter(x=>x!==ok)]:l;
 }
-async function askGemini(a,upd,signal){
-  const body={system_instruction:{parts:[{text:sys()}]},contents:contents(),safetySettings:SAFE,generationConfig:{temperature:.8}};
+async function askGemini(a,upd,signal,m0){
+  if(!S.key)throw new Error('Pour lire les photos et documents, ajoute aussi ta clé Google gratuite dans les réglages.');
+  const lvl=S.deep?'high':m0==='app'?'medium':m0==='voice'?'minimal':'low';
+  const body={system_instruction:{parts:[{text:sys()}]},contents:contents(),safetySettings:SAFE,generationConfig:{thinkingConfig:{thinkingLevel:lvl}}};
   if(S.web)body.tools=[{google_search:{}}];
   const[r,mdl,dropped]=await gfetch('streamGenerateContent?alt=sse',body,signal,models());
-  S['ok_'+S.brain]=mdl;S.okDay=new Date().toDateString();
+  S.okG=mdl;S.okDay=today();
   if(dropped){S.web=false;$('#bWeb').classList.remove('on');a.note="Recherche web désactivée : Google la réserve aux clés avec facturation. Réactive « Recherche web » si tu actives la facturation."}
   saveS();
-  const rd=r.body.getReader(),dec=new TextDecoder();let buf='',gm=null,block='';
-  for(;;){
-    const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
-    let i;while((i=buf.indexOf('\n'))>=0){
-      const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith('data:'))continue;
-      let j;try{j=JSON.parse(line.slice(5))}catch(e){continue}
-      if(j.error)throw new Error(j.error.message);
-      if(j.promptFeedback&&j.promptFeedback.blockReason)block=j.promptFeedback.blockReason;
-      const c=j.candidates&&j.candidates[0];if(!c)continue;
-      for(const p of (c.content&&c.content.parts)||[])if(p.text&&!p.thought)a.text+=p.text;
-      if(a.text)a.wait='';
-      if(c.groundingMetadata)gm=c.groundingMetadata;
-      if(/SAFETY|PROHIBITED|BLOCKLIST|SPII/.test(c.finishReason||''))block=c.finishReason;
-      upd();
-    }
-  }
+  let gm=null,block='';
+  await readSSE(r,j=>{
+    if(j.promptFeedback&&j.promptFeedback.blockReason)block=j.promptFeedback.blockReason;
+    const c=j.candidates&&j.candidates[0];if(!c)return;
+    for(const p of (c.content&&c.content.parts)||[])if(p.text&&!p.thought){a.text+=p.text;a.wait=''}
+    if(c.groundingMetadata)gm=c.groundingMetadata;
+    if(/SAFETY|PROHIBITED|BLOCKLIST|SPII/.test(c.finishReason||''))block=c.finishReason;
+    upd();
+  });
   if(gm){
     const seen=new Set();
     a.src=(gm.groundingChunks||[]).map(g=>g.web).filter(w=>w&&w.uri).map(w=>({t:w.title||'source',u:w.uri})).filter(x=>!seen.has(x.t)&&seen.add(x.t)).slice(0,8);
@@ -438,14 +507,81 @@ async function askGemini(a,upd,signal){
   }
   if(!a.text)a.err=block?`Google a bloqué cette réponse (${block}). Reformule ta demande.`:'Pas de réponse. Réessaie.';
 }
-async function genImage(prompt){
-  const day=new Date().toDateString();
+
+// --- Groq : le mode Turbo ---
+async function groqErr(r){
+  let m='';try{m=(await r.json()).error.message||''}catch(e){}
+  const k=r.status,e=new Error(k===429?'Limite gratuite Groq atteinte. Réessaie dans une minute.':k===401?"Ta clé Groq n'est pas valide. Vérifie-la dans les réglages.":`(${k}) ${m}`.trim());e.status=k;return e;
+}
+async function askGroq(a,upd,signal,m0){
+  const msgs=[{role:'system',content:sys()},...contents().map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')}))];
+  let web=S.web,last;
+  for(const model of ['openai/gpt-oss-120b','openai/gpt-oss-20b','qwen/qwen3.8-27b','llama-3.3-70b-versatile']){
+    for(;;){
+      const oss=model.startsWith('openai/'),body={model,messages:msgs,stream:true};
+      if(oss)body.reasoning_effort=S.deep?'high':m0==='app'?'medium':'low';else if(model.startsWith('qwen/'))body.reasoning_format='hidden';
+      if(web&&oss)body.tools=[{type:'browser_search'}];
+      const r=await fetch(GROQ,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.groq},body:JSON.stringify(body),signal});
+      if(r.ok){
+        await readSSE(r,j=>{
+          const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(!d)return;
+          if(d.content){a.text+=d.content;a.wait=''}
+          for(const x of d.executed_tools||[])for(const s of (x.search_results&&x.search_results.results)||[])if(s.url)(a.src=a.src||[]).push({t:s.title||new URL(s.url).hostname,u:s.url});
+          upd();
+        });
+        if(a.src){const seen=new Set();a.src=a.src.filter(x=>!seen.has(x.u)&&seen.add(x.u)).slice(0,8)}
+        if(!a.text)throw new Error('Pas de réponse. Réessaie.');
+        return;
+      }
+      last=await groqErr(r);
+      if(last.status===401)throw last;
+      if(body.tools){web=false;S.web=false;saveS();$('#bWeb').classList.remove('on');a.note='Recherche web indisponible avec ta clé Groq gratuite : réponse sans recherche.';continue}
+      break;
+    }
+  }
+  throw last;
+}
+
+// --- Images ---
+function imgSize(t){return /portrait|vertical|tiktok|story|stories|reel|short|fond d.écran|wallpaper|affiche/i.test(t)?[768,1344]:/paysage|horizontal|youtube|bannière|banniere|miniature|thumbnail|couverture/i.test(t)?[1344,768]:[1024,1024]}
+async function betterPrompt(p){
+  const ask=`Transforme cette demande en UN prompt anglais très détaillé pour un générateur d'images : sujet précis, style, composition, cadrage, lumière, couleurs, ambiance, qualité (ultra detailed, sharp focus). Garde exactement l'idée, et recopie tel quel tout texte à écrire dans l'image. Réponds uniquement avec le prompt.\n\nDemande : ${p}`;
+  try{
+    if(S.groq){
+      const r=await fetch(GROQ,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.groq},body:JSON.stringify({model:'openai/gpt-oss-20b',messages:[{role:'user',content:ask}],reasoning_effort:'low'})});
+      if(r.ok){const t=(((await r.json()).choices[0].message.content)||'').trim();if(t)return t}
+    }
+    if(S.key){
+      const[r]=await gfetch('generateContent',{contents:[{role:'user',parts:[{text:ask}]}],generationConfig:{thinkingConfig:{thinkingLevel:'minimal'}}},undefined,['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.8-flash']);
+      const j=await r.json(),t=((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(x=>x.text||'').join('').trim();if(t)return t;
+    }
+  }catch(e){}
+  return '';
+}
+async function genImage(prompt,a,upd){
+  const day=today();
   if(S.key&&S.imgDay!==day){try{
     const[r]=await gfetch('generateContent',{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}},undefined,['gemini-3.1-flash-image','gemini-3.1-flash-lite-image','gemini-2.5-flash-image']);
     const j=await r.json(),p=((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).find(p=>p.inlineData||p.inline_data);
     if(p){const d=p.inlineData||p.inline_data;return `data:${d.mimeType||d.mime_type||'image/png'};base64,${d.data}`}
   }catch(e){S.imgDay=day;saveS()}}
-  return `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random()*1e9)}`;
+  a.wait="J'améliore ta description…";upd();
+  const better=(await betterPrompt(prompt))||prompt,[w,h]=imgSize(prompt),seed=Math.floor(Math.random()*1e9);
+  a.wait='Je dessine ton image…';upd();
+  if(S.pol){
+    const txt=/["«“]|texte|logo|affiche|titre|écrit|ecrit|slogan|miniature/i.test(prompt);
+    for(const model of txt?['microsoft/mai-image-2.6-flash','black-forest-labs/flux.1.1-pro','tongyi-mai/z-image-turbo']:['black-forest-labs/flux.1.1-pro','tongyi-mai/z-image-turbo','microsoft/mai-image-2.6-flash']){
+      try{
+        const r=await fetch(`${POL}${encodeURIComponent(better.slice(0,1800))}?model=${encodeURIComponent(model)}&width=${w}&height=${h}&seed=${seed}&nologo=true`,{headers:{Authorization:'Bearer '+S.pol}});
+        if(r.ok&&/^image\//.test(r.headers.get('content-type')||''))return await toDataURL(await r.blob());
+        if(r.status===401){a.note='Clé Pollinations refusée : vérifie-la dans les réglages.';break}
+      }catch(e){}
+    }
+  }
+  const url=`https://image.pollinations.ai/prompt/${encodeURIComponent(better.slice(0,1500))}?width=${w}&height=${h}&nologo=true&seed=${seed}`;
+  await new Promise((ok,ko)=>{const im=new Image(),t=setTimeout(()=>ko(new Error("Le générateur d'images ne répond pas. Touche Refaire.")),120000);im.onload=()=>{clearTimeout(t);ok()};im.onerror=()=>{clearTimeout(t);ko(new Error("Le générateur d'images gratuit est saturé. Touche Refaire dans un instant."))};im.src=url});
+  if(!S.pol&&!a.note)a.note='Astuce : ajoute ta clé Pollinations gratuite dans les réglages pour des images bien plus belles.';
+  return url;
 }
 async function genVideo(prompt,signal){
   if(!S.key)throw new Error('Ajoute ta clé Google dans les réglages.');
@@ -463,6 +599,8 @@ async function genVideo(prompt,signal){
   if(!s)throw new Error("Google n'a pas renvoyé de vidéo. Reformule ta demande.");
   return s+(s.includes('?')?'&':'?')+'key='+encodeURIComponent(S.key);
 }
+
+// --- Hors ligne ---
 function loadLocal(){
   if(engine)return Promise.resolve(engine);
   return loading||(loading=(async()=>{
@@ -473,7 +611,7 @@ function loadLocal(){
     const id=['Qwen2.5-3B-Instruct-q4f16_1-MLC','Llama-3.2-3B-Instruct-q4f16_1-MLC','Qwen2.5-1.5B-Instruct-q4f16_1-MLC'].find(x=>ids.includes(x));
     if(!id)throw new Error('Modèle hors ligne introuvable.');
     engine=await w.CreateMLCEngine(id,{initProgressCallback:p=>status(`Cerveau hors ligne : ${Math.round((p.progress||0)*100)} %`)});
-    S.localReady=true;saveS();status('');return engine;
+    S.localReady=true;saveS();status('');syncBrain();return engine;
   })().catch(e=>{loading=null;status('');throw e}));
 }
 async function askLocal(a,upd){
@@ -483,13 +621,14 @@ async function askLocal(a,upd){
   for await(const ch of st){a.text+=(ch.choices[0]&&ch.choices[0].delta&&ch.choices[0].delta.content)||'';if(a.text)a.wait='';upd()}
 }
 
+// --- Envoi ---
 async function send(text,opts={}){
   if(busy){if(Date.now()-sentAt>900)stop();return}
   text=(text??inp.value).trim();
   if(!text&&!pending.length)return;
   const m0=opts.voice?'voice':mode;
   if(S.brainOn==='local'&&(m0==='image'||m0==='video'||pending.length)){toast('Hors ligne, MOUNS fait seulement la discussion texte.');return}
-  if(S.brainOn!=='local'&&!S.key&&m0!=='image'){openSettings("Colle d'abord ta clé Google gratuite pour activer MOUNS.");return}
+  if(S.brainOn!=='local'&&!S.key&&!S.groq&&m0!=='image'){openSettings("Colle d'abord une clé gratuite (Groq ou Google) pour activer MOUNS.");return}
   if(!opts.voice)inp.value='';
   const u={role:'user',text:text||'Regarde ce fichier.',mode:m0,files:pending};pending=[];renderFiles();autosize();
   if(!cur.msgs.length)cur.title=(text||u.files[0].name).slice(0,50);
@@ -500,13 +639,25 @@ async function respond(opts={}){
   const u=cur.msgs[cur.msgs.length-1],m0=u.mode,a={role:'model',text:'',live:true};
   cur.msgs.push(a);render();
   const el=$('#chat').lastElementChild.querySelector('.body');
-  const upd=throttle(()=>{if(a.live){fill(el,a);scrollEnd()}},90);
+  const upd=throttle(()=>{if(a.live){fill(el,a);scrollEnd()}},60);
   busy=true;ctrl=new AbortController();syncBtns();
+  const files=(u.files||[]).some(f=>f.data);
   try{
-    if(m0==='image'){a.wait='Je dessine ton image…';upd();a.img=await genImage(u.text)}
+    if(m0==='image'){a.wait='Je prépare ton image…';upd();a.img=await genImage(u.text,a,upd)}
     else if(m0==='video'){a.wait='Je tourne ta vidéo… (1 à 3 minutes)';upd();a.video=await genVideo(u.text,ctrl.signal)}
-    else{a.wait='Je réfléchis…';upd();if(S.brainOn==='local')await askLocal(a,upd);else await askGemini(a,upd,ctrl.signal)}
-  }catch(e){if(e.name==='AbortError')a.text+=(a.text?'\n\n':'')+'_(arrêté)_';else a.err=e.message||String(e)}
+    else{
+      a.wait=S.deep?'Je réfléchis en profondeur…':'Je réfléchis…';upd();
+      if(S.brainOn==='local')await askLocal(a,upd);
+      else if(S.brainOn==='groq'&&S.groq&&!files){
+        try{await askGroq(a,upd,ctrl.signal,m0)}
+        catch(e){if(e.name==='AbortError'||!S.key||a.text)throw e;a.note='Turbo indisponible pour le moment : réponse via Google.';await askGemini(a,upd,ctrl.signal,m0)}
+      }
+      else await askGemini(a,upd,ctrl.signal,m0);
+    }
+  }catch(e){
+    if(e.name==='AbortError')a.text+=(a.text?'\n\n':'')+'_(arrêté)_';
+    else a.err=e instanceof TypeError?'Connexion impossible. Vérifie internet et réessaie.':(e.message||String(e));
+  }
   delete a.live;delete a.wait;busy=false;ctrl=null;
   fill(el,a,cur.msgs.indexOf(a));syncBtns();saveChats();scrollEnd();
   const say=a.text||a.err;
@@ -516,6 +667,7 @@ async function respond(opts={}){
 function stop(){if(ctrl)ctrl.abort();try{if(engine)engine.interruptGenerate()}catch(e){}}
 function redo(){if(busy)return;if(cur.msgs.length&&cur.msgs[cur.msgs.length-1].role==='model')cur.msgs.pop();if(cur.msgs.length)respond()}
 
+// --- Voix ---
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 function listen(onEnd,onPart){
   if(!SR){toast("La reconnaissance vocale n'est pas disponible ici. Utilise Chrome.");return false}
@@ -533,7 +685,7 @@ function dictate(){
 function setV(c,s,t){$('#voice').className='open'+(c?' '+c:'');$('#vstate').textContent=s;if(t!=null)$('#vtext').textContent=t}
 function startVoice(){
   if(!SR){toast('Le mode vocal demande Chrome.');return}
-  if(S.brainOn!=='local'&&!S.key){openSettings("Colle d'abord ta clé Google gratuite pour activer MOUNS.");return}
+  if(S.brainOn!=='local'&&!S.key&&!S.groq){openSettings("Colle d'abord une clé gratuite (Groq ou Google) pour activer MOUNS.");return}
   vActive=true;miss=0;openL('#voice');voiceLoop();
 }
 function voiceLoop(){
@@ -551,7 +703,7 @@ function stopVoice(){vActive=false;try{if(rec)rec.abort()}catch(e){}try{speechSy
 function speak(t,after){
   const syn=window.speechSynthesis;if(!syn||!t){if(after)after();return}
   syn.cancel();
-  const clean=t.replace(/```[\s\S]*?(```|$)/g,' ').replace(/https?:\/\/\S+/g,' ').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[*_#>`|~]/g,' ').replace(/\s+/g,' ').trim();
+  const clean=t.replace(/```[\s\S]*?(```|$)/g,' ').replace(/【[^】]*】/g,'').replace(/https?:\/\/\S+/g,' ').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[*_#>`|~]/g,' ').replace(/\s+/g,' ').trim();
   const lang=/[؀-ۿ]/.test(clean)?'ar':S.lang,l2=lang.slice(0,2),vs=syn.getVoices();
   const v=vs.find(x=>x.lang.replace('_','-').startsWith(l2)&&/google/i.test(x.name))||vs.find(x=>x.lang.replace('_','-').startsWith(l2));
   const chunks=[];let c='';
@@ -562,31 +714,44 @@ function speak(t,after){
   next();
 }
 
+// --- Réglages et cerveaux ---
 function openSettings(msg){
-  $('#sKey').value=S.key;$('#sBrain').value=S.brain;$('#sLang').value=S.lang;$('#sRead').checked=S.read;$('#sAbout').value=S.about;
+  $('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sRead').checked=S.read;$('#sAbout').value=S.about;
   $('#setMsg').textContent=msg||'';$('#setMsg').hidden=!msg;
   $('#localInfo').textContent=engine?'Cerveau hors ligne prêt.':S.localReady?'Déjà téléchargé : il se recharge en quelques secondes.':'';
   openL('#setSheet');
 }
-function syncBrain(){const l=S.brainOn==='local';$('#bMode').classList.toggle('off',l);$('#modeTxt').textContent=l?'Hors ligne':'En ligne';$('#bWeb').hidden=l}
+function brains(){return[S.groq&&'groq',S.key&&'cloud',(S.localReady||engine)&&'local'].filter(Boolean)}
+function syncBrain(){
+  const l=brains();if(l.length&&!l.includes(S.brainOn))S.brainOn=l[0];
+  $('#modeTxt').textContent=BN[S.brainOn]||'En ligne';$('#bMode').dataset.b=S.brainOn;$('#bWeb').hidden=S.brainOn==='local';
+}
 function toggleBrain(){
-  if(S.brainOn==='local'){S.brainOn='cloud';saveS();syncBrain();toast('Cerveau en ligne activé.');return}
-  if(!S.localReady&&!engine){openSettings("Télécharge d'abord le cerveau hors ligne, en bas de cette page.");return}
-  S.brainOn='local';saveS();syncBrain();
-  loadLocal().then(()=>toast('Cerveau hors ligne activé.')).catch(e=>{toast(e.message);S.brainOn='cloud';saveS();syncBrain()});
+  const l=brains();
+  if(l.length<2){openSettings(S.groq?'Ajoute ta clé Google ou télécharge le cerveau hors ligne pour avoir un autre choix.':'Ajoute ta clé Groq gratuite pour le mode Turbo ultra rapide.');return}
+  S.brainOn=l[(l.indexOf(S.brainOn)+1)%l.length];saveS();syncBrain();toast('Cerveau : '+BN[S.brainOn]);
+  if(S.brainOn==='local')loadLocal().then(()=>toast('Cerveau hors ligne prêt.')).catch(e=>{toast(e.message);S.brainOn=brains().find(b=>b!=='local')||'cloud';saveS();syncBrain()});
 }
 function showHist(){
   $('#hist').innerHTML=chats.filter(c=>c.msgs.length).map(c=>`<div class="hi${c===cur?' cur':''}"><button data-id="${esc(c.id)}">${esc(c.title)}</button><button data-del="${esc(c.id)}" aria-label="Supprimer">✕</button></div>`).join('')||'<p class="hint">Aucune conversation pour l’instant.</p>';
 }
 
-for(const id of ['sKey','sBrain','sLang','sRead','sAbout'])$('#'+id).addEventListener('input',()=>{
-  S.key=$('#sKey').value.trim();S.brain=$('#sBrain').value;S.lang=$('#sLang').value;S.read=$('#sRead').checked;S.about=$('#sAbout').value.trim();saveS();if(!cur.msgs.length)render();
+for(const id of ['sKey','sGroq','sPol','sLang','sRead','sAbout'])$('#'+id).addEventListener('input',()=>{
+  const had=!!S.groq;
+  S.key=$('#sKey').value.trim();S.groq=$('#sGroq').value.trim();S.pol=$('#sPol').value.trim();S.lang=$('#sLang').value;S.read=$('#sRead').checked;S.about=$('#sAbout').value.trim();
+  if(!had&&S.groq)S.brainOn='groq';
+  saveS();syncBrain();if(!cur.msgs.length)render();
 });
 $('#bSend').onclick=()=>send();
 $('#bSet').onclick=()=>openSettings();
 $('#bMenu').onclick=()=>{showHist();openL('#histSheet')};
 $('#bMode').onclick=toggleBrain;
-$('#modes').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='bWeb'){S.web=!S.web;saveS();b.classList.toggle('on',S.web);toast(S.web?'Recherche web activée.':'Recherche web désactivée.');return}setMode(b.dataset.m)};
+$('#modes').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='bWeb'){S.web=!S.web;saveS();b.classList.toggle('on',S.web);toast(S.web?'Recherche web activée.':'Recherche web désactivée.');return}
+  if(b.id==='bDeep'){S.deep=!S.deep;saveS();b.classList.toggle('on',S.deep);toast(S.deep?'Réflexion profonde : plus lent, plus malin.':'Réflexion rapide.');return}
+  setMode(b.dataset.m);
+};
 $('#bFile').onclick=()=>$('#fileIn').click();
 $('#fileIn').onchange=async e=>{
   for(const f of e.target.files){if(f.size>20e6){toast(f.name+' : trop lourd (20 Mo max).');continue}try{pending.push({name:f.name,...await readFile(f)})}catch(err){toast('Lecture impossible : '+f.name)}}
@@ -595,6 +760,8 @@ $('#fileIn').onchange=async e=>{
 $('#files').onclick=e=>{const b=e.target.closest('button');if(b){pending.splice(+b.dataset.i,1);renderFiles()}};
 inp.addEventListener('input',autosize);
 inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();send()}});
+sc.addEventListener('scroll',()=>{$('#toEnd').hidden=sc.scrollHeight-sc.scrollTop-sc.clientHeight<400},{passive:true});
+$('#toEnd').onclick=()=>sc.scrollTo({top:sc.scrollHeight,behavior:'smooth'});
 $('#bMic').onclick=dictate;
 $('#bVoice').onclick=startVoice;
 $('#vStop').onclick=closeL;
@@ -602,7 +769,9 @@ $('#vImg').onclick=()=>{if(speechSynthesis.speaking)speechSynthesis.cancel();els
 $('#rClose').onclick=closeL;
 $('#rReload').onclick=()=>run(lastApp);
 $('#rSave').onclick=()=>dl(lastApp,'mouns-appli.html','text/html');
-$('#bLocal').onclick=()=>{$('#localInfo').textContent="Téléchargement… garde l'appli ouverte.";loadLocal().then(()=>{$('#localInfo').textContent='Cerveau hors ligne prêt. Touche « En ligne » en haut pour basculer.'}).catch(e=>{$('#localInfo').textContent=e.message})};
+$('#vwClose').onclick=closeL;
+$('#vwSave').onclick=()=>dl($('#vwImg').src,'mouns-image.png');
+$('#bLocal').onclick=()=>{$('#localInfo').textContent="Téléchargement… garde l'appli ouverte.";loadLocal().then(()=>{$('#localInfo').textContent='Cerveau hors ligne prêt. Touche le bouton du cerveau en haut pour basculer.'}).catch(e=>{$('#localInfo').textContent=e.message})};
 $('#bWipe').onclick=()=>{if(confirm('Effacer toutes les conversations ?')){chats=[];cur=newChat();LS.set('chats',[]);render();closeL()}};
 $('#bNew').onclick=()=>{if(cur.msgs.length)cur=newChat();render();closeL()};
 $('#hist').onclick=e=>{
@@ -611,10 +780,10 @@ $('#hist').onclick=e=>{
   cur=chats.find(c=>c.id===b.dataset.id)||cur;render();closeL();
 };
 
-syncBrain();setMode('chat');$('#bWeb').classList.toggle('on',S.web);render();autosize();
+syncBrain();setMode('chat');$('#bWeb').classList.toggle('on',S.web);$('#bDeep').classList.toggle('on',S.deep);render();autosize();
 try{speechSynthesis.getVoices()}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
-if(S.brainOn==='local')loadLocal().catch(e=>{S.brainOn='cloud';saveS();syncBrain();toast(e.message)});
+if(S.brainOn==='local')loadLocal().catch(e=>{S.brainOn=brains().find(b=>b!=='local')||'cloud';saveS();syncBrain();toast(e.message)});
 }
 </script>
 </body>
