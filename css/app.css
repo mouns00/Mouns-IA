@@ -268,7 +268,7 @@ a.big.apk{display:flex;align-items:center;justify-content:center;text-decoration
 header{justify-content:space-between;border-bottom:0;background:transparent;backdrop-filter:none}
 #bMode{margin:0 auto;background:transparent;border:0;font-size:15px;gap:7px;padding:0 10px}
 #bMode b{font-weight:800;letter-spacing:.05em}
-#betaTag{font-size:10px;font-weight:700;color:var(--red);border:1px solid var(--red);border-radius:6px;padding:0 4px}
+#betaTag{background:transparent;font-size:10px;font-weight:700;color:var(--red);border:1px solid var(--red);border-radius:6px;padding:0 4px}
 #bMenu{position:relative}#menuDot{position:absolute;top:9px;right:9px;width:9px;height:9px;border-radius:50%;background:var(--red)}
 .hello{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:44vh;padding:3vh 8px 14px}
 .hello>img{width:56px;height:56px;border-radius:16px;box-shadow:none}
@@ -310,3 +310,11 @@ footer{border-top:0;background:transparent}
 #gvBar span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #mVoiceBtn.on{background:var(--green);color:#fff;border-radius:50%}
 .mm .b a{color:inherit;text-decoration:underline;word-break:break-all}
+/* v2.15 : vraies photos */
+.pics{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:440px;margin:8px 0}
+.pics figure{margin:0;min-width:0}
+.pics figure:first-child{grid-column:1/-1}
+.pics img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px;display:block;background:var(--panel2);cursor:zoom-in}
+.pics figure:first-child img{aspect-ratio:auto;max-height:440px;object-fit:contain}
+.pics figcaption{font-size:11px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pics figcaption a{color:var(--mute)}

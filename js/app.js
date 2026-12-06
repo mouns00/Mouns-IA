@@ -49,7 +49,7 @@ Tes sujets :
 - Expert polyvalent : business, argent, marketing, réseaux sociaux, code, jeux vidéo, sport, démarches administratives, santé et droit (en conseillant un professionnel quand l'enjeu est sérieux).
 - Tu parles de tous les sujets, même sensibles ou illégaux, de façon factuelle : ce que dit la loi, les risques, l'histoire, comment se protéger d'une arnaque. Tu ne refuses pas une question parce qu'elle est délicate.
 - Tes seules limites : tu n'aides pas concrètement à blesser quelqu'un, à fabriquer des armes, des explosifs ou de la drogue, à pirater, voler ou arnaquer, et jamais de contenu sexuel impliquant des mineurs. Dans ces cas, tu le dis en une phrase, sans sermon, et tu proposes une alternative utile.
-- Dans l'application, l'utilisateur crée des images et des vidéos avec les boutons « Image » et « Vidéo ». S'il te demande une image en discussion, dis-lui de toucher « Image ».
+- Dans l'application, une demande d'image (« génère / trouve / montre-moi une image ou une photo de… ») passe toute seule en mode Image ; les vidéos se font avec le bouton « Vidéo ». Pour montrer une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos quand tu l'as : jamais d'image inventée à la place du vrai.
 
 Quand on te demande une appli, un site, un outil ou un jeu :
 - Tu livres un seul fichier HTML complet et autonome (HTML, CSS et JavaScript ensemble) dans un seul bloc de code html.
@@ -83,7 +83,7 @@ function md(t){
 
 function hello(){
   const n=papDue(),nm=((MEM.map(m=>m.t).join(' ')+' '+(S.about||'')).match(/(?:[Pp]rénom\s*:?\s*|m'appelle\s+)([A-ZÀ-Ý][a-zà-ÿ-]{1,20})/)||[])[1];
-  return `<div class="hello"><img src="icon-192.png" alt=""><h1>${nm?'Bonjour '+esc(nm):'Bonjour'}</h1><p>Comment je peux t'aider ?</p>${S.key||S.groq||S.pol?'':'<button class="boost" id="hSetup">⚡ Booster MOUNS gratuitement</button>'}${n?`<button class="alert" id="hPapio">📁 ${n} papier${n>1?'s':''} à renouveler</button>`:''}</div><div class="sugg">${SUG.slice(0,4).map((x,i)=>`<button data-s="${i}"><b>${x[0]}</b>${x[1]}</button>`).join('')}</div>`;
+  return `<div class="hello"><img src="icon-192.png" alt=""><h1>${nm?'Bonjour '+esc(nm):'Bonjour'}</h1><p>Comment je peux t'aider ?</p>${S.key||S.groq||hasPol()?'':'<button class="boost" id="hSetup">⚡ Booster MOUNS gratuitement</button>'}${n?`<button class="alert" id="hPapio">📁 ${n} papier${n>1?'s':''} à renouveler</button>`:''}</div><div class="sugg">${SUG.slice(0,4).map((x,i)=>`<button data-s="${i}"><b>${x[0]}</b>${x[1]}</button>`).join('')}</div>`;
 }
 function sugg(i){
   const s=SUG[i];
@@ -116,12 +116,15 @@ function fill(b,m,i){
   if(m.text)h+=md(m.text);
   if(m.img!==undefined)h+=m.img?`<div class="media"><img src="${esc(m.img)}" alt="Image créée par MOUNS"></div>`:'<p class="hint">Image non sauvegardée.</p>';
   if(m.video)h+=`<div class="media"><video src="${esc(m.video)}" controls playsinline loop></video></div>`;
+  if(m.pics&&m.pics.length)h+=`<div class="pics">${m.pics.map(p=>`<figure><img src="${esc(p.src)}" data-alt="${esc(p.alt||'')}" alt="${esc(p.t)}" loading="lazy" referrerpolicy="no-referrer"><figcaption><a href="${esc(p.page)}">${esc(p.credit)}</a></figcaption></figure>`).join('')}</div>`;
+  if(m.after)h+=md(m.after);
   if(m.note)h+=`<p class="hint">${esc(m.note)}</p>`;
   if(m.mem)h+=`<p class="memc">🧠 Retenu : ${m.mem.map(esc).join(' · ')}</p>`;
   if(m.memOff)h+=`<p class="memc">🧠 Oublié : ${m.memOff.map(esc).join(' · ')}</p>`;
   if(m.wait)h+=`<p class="hint"><span class="dots"><i></i><i></i><i></i></span>${esc(m.wait)}</p>`;else if(m.live)h+='<span class="typing"></span>';
   b.innerHTML=h;
   b.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener'});
+  b.querySelectorAll('.pics img').forEach(im=>{im.onclick=()=>view(im.src);im.onerror=()=>{const x=im.dataset.alt;if(x&&im.src!==x)im.src=x;else im.parentElement.remove()}});
   b.querySelectorAll('.media img').forEach(im=>{im.onclick=()=>view(im.src);im.onerror=()=>im.replaceWith(Object.assign(document.createElement('p'),{className:'err',textContent:'Image indisponible pour le moment. Touche Refaire.'}))});
   if(m.live)return;
   b.querySelectorAll('pre').forEach(enhance);
@@ -378,12 +381,49 @@ async function askFree(a,upd,signal){
   }
 }
 // --- Recherche faite par MOUNS lui-même : outils gratuits, sans clé (OpenStreetMap, sites web, Wikipédia, Open-Meteo, actualités) ---
-const RSYS="\n\nRECHERCHE : tu as des outils (chercher_lieu, lire_page, wikipedia, meteo, actualites). Pour toute info réelle ou récente (horaires, adresse, téléphone, prix, météo, actualité, vérification), utilise-les toi-même avant de répondre ; ne demande jamais à l'utilisateur de vérifier à ta place. Pour un lieu : chercher_lieu, puis lire_page sur son site s'il en a un. Donne toutes les infos trouvées (adresse, horaires, téléphone, site, prix), clairement. Si un détail reste introuvable, dis précisément ce que tu as vérifié et donne le moyen le plus direct de l'obtenir (le numéro trouvé, par exemple).";
-const ASKWEB=/\b(horaires?|ouvert|ouverture|fermé|fermeture|adresse|t[ée]l[ée]phone|num[ée]ro|o[uù] (se trouve|est|sont)|pr[eè]s d|autour d|itin[ée]raire|m[ée]t[ée]o|temps qu.il fait|pleuvoir|pluie|actualit[ée]s?|news|aujourd.hui|ce soir|demain|ce week-?end|cette semaine|derni[eè]re?s?|r[ée]cents?|prix|tarifs?|co[uû]te|v[ée]rifie|cherche|trouve|recherche|r[ée]sultats?|scores?|matchs?|programme|restaurants?|fermes?|mus[ée]es?|magasins?|boutiques?|parcs?|zoo|piscines?|cin[ée]ma|qui est)\b/i;
+const RSYS="\n\nRECHERCHE : tu as des outils (chercher_lieu, lire_page, wikipedia, meteo, actualites, photos). Pour toute info réelle ou récente (horaires, adresse, téléphone, prix, météo, actualité, vérification), utilise-les toi-même avant de répondre ; ne demande jamais à l'utilisateur de vérifier à ta place. Pour un lieu : chercher_lieu, puis lire_page sur son site s'il en a un. Donne toutes les infos trouvées (adresse, horaires, téléphone, site, prix), clairement. Si un détail reste introuvable, dis précisément ce que tu as vérifié et donne le moyen le plus direct de l'obtenir (le numéro trouvé, par exemple). Pour voir une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos : les photos trouvées sont montrées avec ta réponse, ne recopie pas leurs liens.";
+const ASKWEB=/(?<![\p{L}\d])(horaires?|ouvert|ouvre|ouverture|ferm[ée]e?s?|fermeture|adresse|t[ée]l[ée]phone|num[ée]ro|o[uù] (se trouve|est|sont|trouver|acheter|manger|dormir)|pr[eè]s d|autour d|[àa] c[ôo]t[ée] d|itin[ée]raire|trajet|m[ée]t[ée]o|quel temps|temps (qu.il fait|fait-il|va-t-il faire|pr[ée]vu)|pleuvoir|pleut|pluie|neige|temp[ée]ratures?|canicule|actualit[ée]s?|news|infos? du jour|aujourd.hui|ce soir|demain|hier|ce week-?end|cette semaine|ce mois|en ce moment|actuel(le)?s?|actuellement|en direct|en temps r[ée]el|derni[eè]re?s?|r[ée]cente?s?|nouveaut[ée]s?|sortie|prix|tarifs?|co[uû]tent?|promos?|promotions?|v[ée]rifie|cherche|trouve|recherche|renseigne|r[ée]sultats?|scores?|matchs?|classement|programme|[ée]v[èée]nements?|concerts?|spectacles?|festivals?|agenda|restaurants?|restos?|caf[ée]s?|bars?|h[ôo]tels?|fermes?|mus[ée]es?|magasins?|boutiques?|supermarch[ée]s?|pharmacies?|m[ée]decins?|dentistes?|h[ôo]pital|urgences?|garages?|coiffeurs?|boulangeries?|parcs?|zoo|piscines?|cin[ée]mas?|plages?|gare|a[ée]roport|bus|trains?|tgv|tram|vols?|trafic|bouchons?|gr[eè]ves?|qui est|c.est qui|[àa] quelle heure|quand (ouvre|ferme|commence|sort|a lieu|est|joue)|bourse|cours d|taux|bitcoin|euros?|dollars?|[ée]lections?|sondages?|pr[ée]sident|ministres?|loi|d[ée]cret|population|distance|wikip[ée]dia|photos?|images?|[àa] quoi (il |elle |ils |elles |[çc]a )?ressemblen?t?|visages? d[eu]s?|montre(-moi)?)(?![\p{L}\d])|https?:\/\//iu;
+// Filet de sécurité : si un cerveau répond qu'il ne peut pas chercher, MOUNS fait la recherche lui-même.
+const NOWEB=/(n.ai pas (d.)?acc[eè]s|pas acc[eè]s (à|a) (internet|la m[ée]t[ée]o|des donn[ée]es|aux? (infos|informations|donn[ée]es))|en temps r[ée]el|ne (peux|suis) pas (en mesure de )?(consulter|v[ée]rifier|naviguer|chercher|acc[ée]der|me connecter|voir)|ne dispose pas d|mes (connaissances|donn[ée]es) (s.arr[eê]tent|datent|ne sont pas)|date de (coupure|mise à jour)|v[ée]rifie[rz]? (toi-m[eê]me|sur|aupr[eè]s)|consulte[rz]? (le site|un site|une appli|google|m[ée]t[ée]o)|cherche[rz]? .{0,20}(sur google|dans ton appli))/i;
 const fn=(name,description,props)=>({type:'function',function:{name,description,parameters:{type:'object',properties:Object.fromEntries(Object.entries(props).map(([k,v])=>[k,{type:'string',description:v}])),required:[Object.keys(props)[0]]}}});
-const TOOLS=[fn('chercher_lieu',"Trouve un lieu, commerce, restaurant, ferme, musée, administration… : adresse, horaires d'ouverture, téléphone, site web (OpenStreetMap).",{nom:'Nom du lieu',ville:'Ville ou région'}),fn('lire_page',"Lit le texte d'une page web : site officiel trouvé, article, page d'horaires…",{url:'Adresse complète https://…'}),fn('wikipedia','Cherche dans Wikipédia : personnes, lieux, histoire, sciences, œuvres…',{recherche:'Sujet à chercher'}),fn('meteo','Météo actuelle et des prochains jours pour une ville.',{ville:'Ville'}),fn('actualites',"Articles de presse récents (7 jours) sur un sujet : actualité, sport, sorties, prix…",{sujet:'Sujet en quelques mots'})];
-const STEP={chercher_lieu:'🔎 Je cherche le lieu…',lire_page:'📄 Je lis le site…',wikipedia:'📚 Je consulte Wikipédia…',meteo:'🌤️ Je regarde la météo…',actualites:'📰 Je lis les actualités…'};
+const TOOLS=[fn('chercher_lieu',"Trouve un lieu, commerce, restaurant, ferme, musée, administration… : adresse, horaires d'ouverture, téléphone, site web (OpenStreetMap).",{nom:'Nom du lieu',ville:'Ville ou région'}),fn('lire_page',"Lit le texte d'une page web : site officiel trouvé, article, page d'horaires…",{url:'Adresse complète https://…'}),fn('wikipedia','Cherche dans Wikipédia : personnes, lieux, histoire, sciences, œuvres…',{recherche:'Sujet à chercher'}),fn('meteo','Météo actuelle et des prochains jours pour une ville.',{ville:'Ville'}),fn('actualites',"Articles de presse récents (7 jours) sur un sujet : actualité, sport, sorties, prix…",{sujet:'Sujet en quelques mots'}),fn('photos',"Trouve de VRAIES photos (Wikipédia et Wikimedia Commons) d'une personne réelle, d'un lieu, d'un monument, d'un animal ou d'un objet qui existe. Donne le nom exact et complet (ex. « Tupac Shakur » pour 2pac).",{sujet:'Nom exact du sujet'})];
+const STEP={chercher_lieu:'🔎 Je cherche le lieu…',lire_page:'📄 Je lis le site…',wikipedia:'📚 Je consulte Wikipédia…',meteo:'🌤️ Je regarde la météo…',actualites:'📰 Je lis les actualités…',photos:'📷 Je cherche de vraies photos…'};
 const WMO=c=>c===0?'ciel dégagé':c<=3?'partiellement nuageux':c<=48?'brouillard':c<=57?'bruine':c<=67?'pluie':c<=77?'neige':c<=82?'averses':c<=86?'averses de neige':'orages';
+// --- Vraies photos : photo principale de l'article Wikipédia, puis Wikimedia Commons et Openverse (libres de droits, auteur et licence affichés) ---
+const gimg=q=>'https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q);
+const plainTxt=t=>String(t||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
+const who=t=>plainTxt(t).replace(/\([^)]*\)|https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim().slice(0,50);
+const normTxt=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+async function realPhotos(q,n=6){
+  q=String(q||'').trim();if(!q)return[];
+  const j=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
+  const II='prop=imageinfo&iiprop=url|mime|size|extmetadata&iiurlwidth=960&iiextmetadatafilter=Artist|LicenseShortName|ObjectName';
+  const pick=pages=>Object.values(pages||{}).sort((x,y)=>(x.index||0)-(y.index||0)).map(p=>{
+    const i=(p.imageinfo||[])[0];if(!i||!/^image\/(jpeg|png|webp|gif)$/.test(i.mime||'')||Math.min(i.width||0,i.height||0)<150)return null;
+    const e=i.extmetadata||{},v=k=>plainTxt(e[k]&&e[k].value).slice(0,80);
+    return{t:v('ObjectName')||String(p.title||'').replace(/^[^:]+:/,'').replace(/\.[a-z0-9]+$/i,''),src:i.thumburl||i.url,page:i.descriptionurl||i.url,credit:[who(e.Artist&&e.Artist.value),v('LicenseShortName')].filter(Boolean).join(' · ')||'Wikimedia Commons'};
+  }).filter(Boolean);
+  const lead=async w=>{
+    const d=await j(`https://${w}.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=1&gsrsearch=${encodeURIComponent(q)}&prop=pageimages&piprop=name`);
+    const pg=d.query&&Object.values(d.query.pages)[0];if(!pg||!pg.pageimage)return[];
+    const f=await j(`https://${w}.wikipedia.org/w/api.php?action=query&format=json&origin=*&titles=${encodeURIComponent('File:'+pg.pageimage)}&${II}`);
+    return pick(f.query&&f.query.pages);
+  };
+  const words=normTxt(q).split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!/^(des|les|une|the|and|photos?|images?|vraies?|vrai|reelles?)$/.test(w));
+  const commons=async()=>{
+    const d=await j(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=15&gsrsearch=${encodeURIComponent(q+' filetype:bitmap')}&${II}`);
+    return pick(d.query&&d.query.pages).filter(p=>words.some(w=>normTxt(p.t+' '+p.page).includes(w)));
+  };
+  const lic=r=>{const l=String(r.license||'').toLowerCase();return l==='cc0'?'CC0':l==='pdm'?'Domaine public':l?('CC '+l.toUpperCase()+' '+(r.license_version||'')).trim():''};
+  const openverse=async()=>{
+    const d=await j(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=12&mature=false&license_type=commercial`);
+    return(d.results||[]).map(r=>({t:plainTxt(r.title).slice(0,80),src:r.thumbnail||r.url,alt:r.url,page:r.foreign_landing_url||r.url,credit:[who(r.creator),lic(r)].filter(Boolean).join(' · ')||'Openverse'})).filter(p=>p.src&&p.page&&words.some(w=>normTxt(p.t).includes(w)));
+  };
+  const out=[],seen=new Set(),key=p=>normTxt(p.t).replace(/\.[a-z0-9]+$/,'').replace(/[^a-z0-9]/g,'');
+  for(const r of await Promise.allSettled([lead('fr'),lead('en'),commons(),openverse()]))
+    if(r.status==='fulfilled')for(const p of r.value)if(!seen.has(p.page)&&!seen.has(key(p))){seen.add(p.page);seen.add(key(p));out.push(p)}
+  return out.slice(0,n);
+}
 async function runTool(n,x,src){
   const j=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
   try{
@@ -414,6 +454,12 @@ async function runTool(n,x,src){
       src.push({t:'Open-Meteo',u:'https://open-meteo.com/'});
       return JSON.stringify({lieu:[c.name,c.admin1,c.country].filter(Boolean).join(', '),maintenant:{...w.current,ciel:WMO(w.current.weather_code)},jours:w.daily.time.map((d,i)=>({jour:d,ciel:WMO(w.daily.weather_code[i]),min:w.daily.temperature_2m_min[i],max:w.daily.temperature_2m_max[i],risque_pluie:w.daily.precipitation_probability_max[i]+' %'}))});
     }
+    if(n==='photos'){
+      const l=await realPhotos(x.sujet);
+      if(!l.length)return `Aucune photo libre de droits trouvée pour « ${x.sujet} ». Donne ce lien vers ses vraies photos : ${gimg(x.sujet||'')}`;
+      l.forEach(p=>src.push({...p,pic:1}));
+      return `${l.length} vraies photos trouvées : ${l.map(p=>p.t).join(' ; ')}. Plus de photos : ${gimg(x.sujet||'')}`;
+    }
     if(n==='actualites'){
       const d=await j(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent((x.sujet||'')+' sourcelang:french')}&mode=artlist&format=json&maxrecords=8&sort=datedesc&timespan=7d`),a=(d.articles||[]).slice(0,8);
       if(!a.length)return 'Aucun article récent trouvé.';
@@ -426,9 +472,10 @@ async function runTool(n,x,src){
 // Conversation avec outils (format OpenAI) : le modèle cherche lui-même, puis répond.
 async function toolChat([url,h,model],msgs,signal,onStep,src){
   for(let i=0;i<5;i++){
-    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({model,messages:msgs,tools:TOOLS,tool_choice:i<4?'auto':'none',...(url===FREE?{seed:Math.floor(Math.random()*1e9)}:{})}),signal});
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({model,messages:msgs,tools:TOOLS,tool_choice:i<4?'auto':'none',max_tokens:3000,...(url===FREE?{seed:Math.floor(Math.random()*1e9)}:{})}),signal});
     if(!r.ok){const e=new Error(`Recherche impossible (${r.status}).`);e.status=r.status;throw e}
     const m=(await r.json()).choices[0].message||{};
+    if(POLBROKE.test(m.content||''))throw brokeErr();
     if(m.tool_calls&&m.tool_calls.length){
       msgs.push({role:'assistant',content:m.content||'',tool_calls:m.tool_calls});
       for(const c of m.tool_calls.slice(0,4)){
@@ -442,10 +489,21 @@ async function toolChat([url,h,model],msgs,signal,onStep,src){
   }
   return '';
 }
-const researcher=()=>S.pol?[POLC,{Authorization:'Bearer '+S.pol},'openai/gpt-6.2-sol']:S.groq?[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b']:[FREE,{},'openai-fast'];
+const researchers=()=>[hasPol()&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-6.2-sol'],S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],[FREE,{},'openai-fast']].filter(Boolean);
 const uniqSrc=l=>l.filter((x,i)=>l.findIndex(y=>y.u===x.u)===i).slice(0,6);
 // --- Génie : les meilleurs modèles via Pollinations (OpenAI-compatible) ---
 const POLC='https://gen.pollinations.ai/v1/chat/completions';
+// Serveur MOUNS (Cloudflare) : s'il est configuré, tout le monde a le Génie, les belles images et la voix naturelle sans rien faire.
+const SERVER_DEFAULT=window.MOUNS_NO_SERVER?'':'https://mouns.tupacshadow01.workers.dev';
+const srv=()=>String(S.server||SERVER_DEFAULT).replace(/\/+$/,'');
+const hasPol=()=>!!(S.pol||srv());
+const polURL=p=>(S.pol?'https://gen.pollinations.ai':srv())+p;
+const polH=()=>S.pol?{Authorization:'Bearer '+S.pol}:{};
+// Pollinations refuse une demande si le solde ne couvre pas la plus longue réponse possible : MOUNS borne toujours la longueur.
+const POLMAX=m0=>m0==='app'?8000:S.deep?6000:3000;
+// Solde Pollinations trop bas : ce refus arrive parfois comme une réponse normale. MOUNS le reconnaît et passe au cerveau suivant.
+const POLBROKE=/^\s*This request needs about \$|more than your (pollen )?balance/i;
+const brokeErr=()=>{const e=new Error('Crédits Pollinations épuisés pour le moment.');e.status=402;return e};
 const POLM=m0=>m0==='app'?['openai/gpt-6.2-sol','moonshotai/kimi-k3','openai/gpt-5.6-sol']:['openai/gpt-6.2-sol','openai/gpt-5.6-sol','moonshotai/kimi-k3'];
 function toOA(parts){
   const out=parts.map(p=>p.inline_data?(p.inline_data.mime_type.startsWith('image/')?{type:'image_url',image_url:{url:`data:${p.inline_data.mime_type};base64,${p.inline_data.data}`}}:p.inline_data.mime_type==='application/pdf'?{type:'file',file:{file_data:`data:application/pdf;base64,${p.inline_data.data}`,filename:'document.pdf'}}:{type:'text',text:'[fichier joint non lisible ici]'}):{type:'text',text:p.text||''});
@@ -456,12 +514,15 @@ async function askPol(a,upd,signal,m0){
   const msgs=[{role:'system',content:sys()},...contents().map(c=>({role:c.role==='model'?'assistant':'user',content:c.role==='model'?c.parts.map(p=>p.text||'').join('\n'):toOA(c.parts)}))];
   let last;
   for(const model of POLM(m0)){
-    const body={model,messages:msgs,stream:true,reasoning_effort:S.deep?'high':(m0==='app'||((cur.msgs.filter(x=>x.role==='user').pop()||{}).text||'').length>160)?'medium':'low'};
-    const r=await fetch(POLC,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.pol},body:JSON.stringify(body),signal});
+    const body={model,messages:msgs,stream:true,max_tokens:POLMAX(m0),reasoning_effort:S.deep?'high':(m0==='app'||((cur.msgs.filter(x=>x.role==='user').pop()||{}).text||'').length>160)?'medium':'low'};
+    const r=await fetch(polURL('/v1/chat/completions'),{method:'POST',headers:{'Content-Type':'application/json',...polH()},body:JSON.stringify(body),signal});
     if(r.ok){
-      await readSSE(r,j=>{const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(d&&d.content){a.text+=d.content;a.wait=''}upd()});
-      if(!a.text)throw new Error('Pas de réponse du Génie.');
-      a.model=model;return;
+      const pre=a.text;let t='',ok=null;
+      await readSSE(r,j=>{const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(d&&d.content){t+=d.content;if(ok===null&&t.length>=60)ok=!POLBROKE.test(t);if(ok){a.text=pre+t;a.wait=''}}upd()});
+      if(ok===null)ok=!POLBROKE.test(t);
+      if(!ok){last=brokeErr();continue}
+      if(!t)throw new Error('Pas de réponse du Génie.');
+      a.text=pre+t;a.model=model;return;
     }
     last=await polErr(r);if(last.status===401||last.status===402)throw last;
   }
@@ -489,6 +550,7 @@ async function polCallback(){
 }
 function polInfo(){
   const el=$('#polInfo'),b=$('#bPolConnect');if(!el)return;
+  if(!S.pol&&srv()){el.textContent='MOUNS est déjà connecté automatiquement (serveur MOUNS) : rien à faire. Tu peux aussi brancher ton propre compte.'}
   if(S.pol){b.textContent='Reconnecter Pollinations';el.textContent='Connecté'+(S.polExp?` jusqu'au ${new Date(S.polExp).toLocaleDateString('fr-FR')}`:'')+'. Connexion plafonnée (petit budget de dépense). Les crédits gratuits du jour suffisent pour commencer.'}
 }
 // --- Images ---
@@ -507,7 +569,19 @@ async function betterPrompt(p){
   }catch(e){}
   return '';
 }
-async function genImage(prompt,a,upd){
+// Avant de dessiner, MOUNS décide : vraie photo (personne réelle, lieu ou objet qui existe) ou création ?
+async function imagePlan(p){
+  const ask=`Demande d'image : « ${p} »\n\nRéponds uniquement avec un objet JSON :\n{"reel": true si la personne veut voir une vraie personne qui existe ou a existé (célébrité, artiste, sportif, personnage historique…) sans demander de dessin ni de style artistique, OU une vraie photo d'un lieu, monument, animal, objet ou œuvre réels (« vraie photo », « photo réelle », « trouve », « montre-moi ») ; false pour une création : scène imaginée, dessin, cartoon, manga, peinture, logo, affiche, montage, sujet général (« un fennec », « une voiture rouge »),\n"sujet": nom exact et complet du sujet réel à chercher dans Wikipédia (ex. « Tupac Shakur » pour 2pac), sinon "",\n"personne": true si le sujet est une personne réelle,\n"prompt": un prompt anglais très détaillé pour un générateur d'images (sujet précis, style, composition, cadrage, lumière, couleurs, ambiance, qualité), qui garde exactement l'idée et recopie tel quel tout texte à écrire dans l'image}`;
+  const hint=/(vraies? photos?|photos? r[ée]elles?|images? r[ée]elles?|le vrai|la vraie|en vrai|trouve|cherche|montre)/i.test(p);
+  try{
+    const v=jsonOf(await quickAI('Tu réponds uniquement avec un objet JSON valide, sans texte autour.',ask));
+    const subject=String(v.sujet||'').trim().slice(0,80);
+    return{real:!!(v.reel||hint)&&!!subject,subject,person:!!v.personne&&!!subject,prompt:String(v.prompt||'').trim().slice(0,1800)};
+  }catch(e){}
+  const subject=p.replace(/(g[ée]n[èe]re|trouve|cherche|montre|donne|envoie)(-moi| moi)?|\b(une?|des|les?|la|de|du|d'|d’)\b|vraies?|r[ée]elles?|images?|photos?/gi,' ').replace(/\s+/g,' ').trim();
+  return{real:hint&&!!subject,subject:subject||p,person:false,prompt:''};
+}
+async function genImage(prompt,a,upd,better0){
   const day=today();
   if(S.key&&S.imgDay!==day){try{
     const[r]=await gfetch('generateContent',{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}},undefined,['gemini-3.1-flash-image','gemini-3.1-flash-lite-image','gemini-2.5-flash-image']);
@@ -515,15 +589,16 @@ async function genImage(prompt,a,upd){
     if(p){const d=p.inlineData||p.inline_data;return `data:${d.mimeType||d.mime_type||'image/png'};base64,${d.data}`}
   }catch(e){S.imgDay=day;saveS()}}
   a.wait="J'améliore ta description…";upd();
-  const better=(await betterPrompt(prompt))||prompt,[w,h]=imgSize(prompt),seed=Math.floor(Math.random()*1e9);
+  const better=better0||(await betterPrompt(prompt))||prompt,[w,h]=imgSize(prompt),seed=Math.floor(Math.random()*1e9);
   a.wait='Je dessine ton image…';upd();
-  if(S.pol){
+  if(hasPol()){
+    // Serveur MOUNS (payé par le solde de Mouns) : Z-Image d'abord, 7 fois moins cher que Flux pro et de très bonne qualité.
     const txt=/["«“]|texte|logo|affiche|titre|écrit|ecrit|slogan|miniature/i.test(prompt);
-    for(const model of txt?['black-forest-labs/flux.2-flex','microsoft/mai-image-2.6-flash','black-forest-labs/flux.1.1-pro']:['black-forest-labs/flux.1.1-pro','tongyi-mai/z-image-turbo','microsoft/mai-image-2.6-flash']){
+    for(const model of txt?['black-forest-labs/flux.2-flex','microsoft/mai-image-2.6-flash','black-forest-labs/flux.1.1-pro']:S.pol?['black-forest-labs/flux.1.1-pro','tongyi-mai/z-image-turbo','microsoft/mai-image-2.6-flash']:['tongyi-mai/z-image-turbo','black-forest-labs/flux.1.1-pro','microsoft/mai-image-2.6-flash']){
       try{
-        const r=await fetch(`${POL}${encodeURIComponent(better.slice(0,1800))}?model=${encodeURIComponent(model)}&width=${w}&height=${h}&seed=${seed}&nologo=true`,{headers:{Authorization:'Bearer '+S.pol}});
+        const r=await fetch(polURL('/image/'+encodeURIComponent(better.slice(0,1800)))+`?model=${encodeURIComponent(model)}&width=${w}&height=${h}&seed=${seed}&nologo=true`,{headers:polH()});
         if(r.ok&&/^image\//.test(r.headers.get('content-type')||''))return await toDataURL(await r.blob());
-        if(r.status===401){a.note='Connexion Pollinations expirée : reconnecte-toi dans les réglages.';break}
+        if(r.status===401&&S.pol){a.note='Connexion Pollinations expirée : reconnecte-toi dans les réglages.';break}
       }catch(e){}
     }
   }
@@ -531,7 +606,7 @@ async function genImage(prompt,a,upd){
   // Mode gratuit : 1 image toutes les 45 s. On lit la vraie réponse (plus d'image « Busy » affichée), et on patiente si besoin.
   for(let k=0;k<3;k++){
     let r;try{r=await fetch(url)}catch(e){throw new Error("Le générateur d'images gratuit ne répond pas. Touche Refaire.")}
-    if(r.ok&&/^image\//.test(r.headers.get('content-type')||'')){if(!S.pol&&!a.note)a.note='Astuce : touche « Connecter Pollinations » dans les Réglages (gratuit) : images plus belles et sans attente.';return await toDataURL(await r.blob())}
+    if(r.ok&&/^image\//.test(r.headers.get('content-type')||'')){if(!hasPol()&&!a.note)a.note='Astuce : touche « Connecter Pollinations » dans les Réglages (gratuit) : images plus belles et sans attente.';return await toDataURL(await r.blob())}
     if(k===2)break;
     const wait=Math.min(60,Math.max(1,+r.headers.get('retry-after')||(r.status===402||r.status===429?45:8)));
     for(let n=wait;n>0;n--){a.wait=`Mode gratuit : une image toutes les 45 secondes. Je patiente ${n} s…`;upd();await new Promise(ok=>setTimeout(ok,1000))}
@@ -586,11 +661,13 @@ async function askLocal(a,upd){
 }
 
 // --- Envoi ---
+// « Génère / trouve / montre-moi une image ou une photo de… » : MOUNS passe tout seul en mode Image pour ce message.
+const IMGASK=/^\s*(peux-tu |tu peux |stp |svp )?(g[ée]n[èe]re|cr[ée]e|dessine|fais|fait|imagine|trouve|cherche|montre|donne|envoie)(-moi| moi)? (une?|des|la|les|l'|l’|deux|trois|quelques) ?(vraies? |belles? |petites? )?(images?|photos?|dessins?|illustrations?|portraits?|logos?|affiches?|fonds? d.[ée]cran|wallpapers?)(?![\p{L}\d])/iu;
 async function send(text,opts={}){
   if(busy){if(Date.now()-sentAt>900)stop();return}
   text=(text??inp.value).trim();
   if(!text&&!pending.length)return;
-  const m0=opts.voice?'voice':mode;
+  const m0=opts.voice?'voice':mode==='chat'&&!pending.length&&IMGASK.test(text)?'image':mode;
   if(S.brainOn==='local'&&(m0==='image'||m0==='video'||pending.length)){toast('Hors ligne, MOUNS fait seulement la discussion texte.');return}
   if(!opts.voice)inp.value='';
   const u={role:'user',text:text||'Regarde ce fichier.',mode:m0,files:pending};pending=[];renderFiles();autosize();
@@ -602,22 +679,38 @@ async function respond(opts={}){
   const u=cur.msgs[cur.msgs.length-1],m0=u.mode,a={role:'model',text:'',live:true};
   cur.msgs.push(a);render();
   const el=$('#chat').lastElementChild.querySelector('.body');
-  const sp=(opts.voice&&vActive)||(S.read&&m0!=='image'&&m0!=='video')?speaker(opts.after):null;let sv=false;
+  let sp=(opts.voice&&vActive)||(S.read&&m0!=='image'&&m0!=='video')?speaker(opts.after):null,sv=false;
   const upd=throttle(()=>{if(a.live){fill(el,a);scrollEnd()}if(sp&&a.text&&sp.feed(a.text)&&!sv){sv=true;if(opts.voice&&vActive)setV('speak','Je te réponds…','')}},60);
   busy=true;ctrl=new AbortController();syncBtns();wake(true);
   const files=(u.files||[]).some(f=>f.data);
   try{
-    if(m0==='image'){a.wait='Je prépare ton image…';upd();a.img=await genImage(u.text,a,upd)}
+    if(m0==='image'){
+      a.wait='Je prépare ton image…';upd();
+      const plan=await imagePlan(u.text);
+      if(plan.real){
+        a.wait='📷 Je cherche de vraies photos…';upd();
+        const sj=plan.subject,pics=await realPhotos(sj),more=`[Voir plus de vraies photos sur Google Images](${gimg(sj)})`,create=`Si tu veux plutôt une création, précise le style (ex. « dessin de ${sj} style manga »).`;
+        if(pics.length){a.pics=pics;a.text=`📷 **${sj}** : de vraies photos (Wikipédia, Wikimedia Commons, Openverse). Touche une photo pour l'agrandir.`;a.after=`${more}\n\n${create}`}
+        else a.text=`Je n'ai pas trouvé de photo libre de droits à afficher ici pour **${sj}**.${plan.person?" Une image inventée par l'IA ne lui ressemblerait pas.":''} Ses vraies photos :\n\n${more}\n\n${create}`;
+      }
+      if(!a.text){a.img=await genImage(u.text,a,upd,plan.prompt);if(plan.person&&!a.note)a.note=`Image inventée par l'IA : elle ne reproduit pas le vrai visage de ${plan.subject}. Pour ses vraies photos, demande « vraies photos de ${plan.subject} ».`}
+    }
     else if(m0==='video'){a.wait='Je tourne ta vidéo… (1 à 3 minutes)';upd();a.video=await genVideo(u.text,ctrl.signal)}
     else{
       a.wait=S.deep?'Je réfléchis en profondeur…':'Je réfléchis…';upd();
       const fresh=S.groq&&S.web&&!files&&m0==='chat'&&/\b(aujourd'hui|actualités?|news|derni(er|ère|ers|ères)|récents?|cette semaine|en ce moment|prix|cours|météo|scores?|résultats?)\b/i.test(u.text||'');
-      const usePol=S.pol&&S.brainOn!=='local'&&!fresh&&(S.brainOn==='pol'||m0==='app'||S.deep||(files&&!S.key));
-      const off=!navigator.onLine;
-      if(S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&ASKWEB.test(u.text||'')){
-        const src=[],pr=researcher(),msgs=[{role:'system',content:sys()+RSYS},...contents(12).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))];
+      const usePol=hasPol()&&S.brainOn!=='local'&&!fresh&&(S.brainOn==='pol'||m0==='app'||S.deep||(files&&!S.key));
+      const off=!navigator.onLine;let researched=false;
+      const research=async()=>{
+        researched=true;const base=[{role:'system',content:sys()+RSYS},...contents(12).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))];
         a.wait='🔎 Je cherche…';upd();
-        try{a.text=await toolChat(pr,msgs,ctrl.signal,s=>{a.wait=s;upd()},src);if(a.text){a.model=pr[2];if(src.length)a.src=uniqSrc(src)}}catch(e){if(e.name==='AbortError')throw e}
+        for(const pr of researchers()){
+          const src=[];
+          try{const t=await toolChat(pr,base.slice(),ctrl.signal,s=>{a.wait=s;upd()},src);if(t){a.text=t;a.model=pr[2];const pics=src.filter(x=>x.pic),l=uniqSrc(src.filter(x=>!x.pic));if(l.length)a.src=l;if(pics.length)a.pics=pics.slice(0,6);return}}catch(e){if(e.name==='AbortError')throw e}
+        }
+      };
+      if(S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&ASKWEB.test(u.text||'')){
+        await research();
       }
       if(off&&S.brainOn!=='local'&&!S.localReady)throw new Error("Pas d'internet. Pour parler à MOUNS sans connexion, télécharge une fois le cerveau hors ligne dans les Réglages (avec le Wi-Fi).");
       if(a.text){}
@@ -625,7 +718,7 @@ async function respond(opts={}){
       else{
         // Chaîne de secours : si un cerveau est surchargé ou en panne, MOUNS passe tout seul au suivant.
         const first=usePol?'pol':(S.brainOn==='groq'||fresh)&&S.groq&&!files?'groq':S.brainOn==='cloud'&&!S.key?'free':S.brainOn;
-        const can={pol:!!S.pol,cloud:!!S.key,groq:!!S.groq&&!files,free:true},ASK={pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
+        const can={pol:hasPol(),cloud:!!S.key,groq:!!S.groq&&!files,free:true},ASK={pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
         const chain=[first,'pol','cloud','groq','free'].filter((b,k,l)=>l.indexOf(b)===k&&can[b]);
         for(let k=0;k<chain.length;k++){
           try{await ASK[chain[k]](a,upd,ctrl.signal,m0);break}
@@ -633,6 +726,10 @@ async function respond(opts={}){
             if(e.name==='AbortError'||a.text||k===chain.length-1)throw friendly(e);
             a.note=`${BN[chain[k]]} est occupé en ce moment : réponse via ${BN[chain[k+1]]}.`;a.wait='Je réfléchis…';upd();
           }
+        }
+        if(!researched&&S.web&&!files&&(m0==='chat'||m0==='voice')&&NOWEB.test(a.text||'')){
+          const old={text:a.text,model:a.model};if(sp){stopSpeak();sp=null}
+          a.text='';await research();if(!a.text)Object.assign(a,old);
         }
       }
     }
@@ -700,9 +797,9 @@ function cleanSpeech(t){return String(t||'').replace(/```[\s\S]*?(```|$)/g,' ').
 // Parole en continu : MOUNS parle dès la première phrase ; la suite se prépare pendant qu'il parle.
 function speaker(after){
   stopSpeak();
-  const tok=speakTok,q=[],v=S.voice||'fr-FR-Soleil',nat=!!S.pol&&v!=='browser',voice=S.lang==='fr-FR'?v:({'en-US':'en-US-Olivia','es-ES':'es-ES-Marta'})[S.lang]||v;
+  const tok=speakTok,q=[],v=S.voice||'fr-FR-Soleil',nat=hasPol()&&v!=='browser',voice=S.lang==='fr-FR'?v:({'en-US':'en-US-Olivia','es-ES':'es-ES-Marta'})[S.lang]||v;
   let raw=0,done=false,run=false;
-  const get=x=>fetch('https://gen.pollinations.ai/v1/audio/speech',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.pol},body:JSON.stringify({model:'microsoft/mai-voice-2.1',input:x,voice,response_format:'mp3'})}).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()});
+  const get=x=>fetch(polURL('/v1/audio/speech'),{method:'POST',headers:{'Content-Type':'application/json',...polH()},body:JSON.stringify({model:'microsoft/mai-voice-2.1',input:x,voice,response_format:'mp3'})}).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()});
   const push=t=>{const it={t};if(nat&&!/[؀-ۿ]/.test(t)){it.p=get(t);it.p.catch(()=>{})}q.push(it)};
   async function pump(){
     if(run)return;run=true;
@@ -742,7 +839,7 @@ function openSettings(msg){
   $('#localInfo').textContent=engine?'Cerveau hors ligne prêt.':S.localReady?'Déjà téléchargé : il se recharge en quelques secondes.':'';
   ($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)('#setSheet');
 }
-function brains(){const b=[S.pol&&'pol',S.groq&&'groq',S.key&&'cloud'].filter(Boolean);if(!b.length)b.push('free');if(S.localReady||engine)b.push('local');return b}
+function brains(){const b=[hasPol()&&'pol',S.groq&&'groq',S.key&&'cloud'].filter(Boolean);if(!b.length)b.push('free');if(S.localReady||engine)b.push('local');return b}
 function syncBrain(){
   const l=brains();if(l.length&&!l.includes(S.brainOn))S.brainOn=l[0];
   $('#modeTxt').textContent=BN[S.brainOn]||'En ligne';$('#bMode').dataset.b=S.brainOn;$('#bWeb').hidden=S.brainOn==='local'||S.brainOn==='free';
@@ -903,10 +1000,10 @@ async function msgSend(room,text,ai,x={}){
 // Le plus rapide d'abord : Groq, puis Pollinations (modèle rapide), puis le mode gratuit, puis Google.
 async function quickAI(sysTxt,user){
   const msgs=[{role:'system',content:sysTxt},{role:'user',content:user}];
-  const oa=async(url,h,b)=>{try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({...b,messages:msgs})});return r.ok?(((await r.json()).choices[0].message.content)||'').trim():''}catch(e){return''}};
+  const oa=async(url,h,b)=>{try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({...b,messages:msgs})});if(!r.ok)return'';const c=(((await r.json()).choices[0].message.content)||'').trim();return POLBROKE.test(c)?'':c}catch(e){return''}};
   let t='';
   if(S.groq)t=await oa(GROQ,{Authorization:'Bearer '+S.groq},{model:'openai/gpt-oss-120b',reasoning_effort:'low'});
-  if(!t&&S.pol)t=await oa(POLC,{Authorization:'Bearer '+S.pol},{model:'openai/gpt-5.4-nano',reasoning_effort:'low'});
+  if(!t&&hasPol())t=await oa(polURL('/v1/chat/completions'),polH(),{model:'openai/gpt-5.4-nano',reasoning_effort:'low',max_tokens:1500});
   if(!t)t=await oa(FREE,{},{model:'openai-fast',seed:Math.floor(Math.random()*1e9)});
   if(!t&&S.key){try{const[r]=await gfetch('generateContent',{system_instruction:{parts:[{text:sysTxt}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{thinkingConfig:{thinkingLevel:'low'}}},undefined,models());const j=await r.json();t=((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(x=>x.text||'').join('').trim()}catch(e){}}
   if(t)return t;
@@ -916,8 +1013,8 @@ const mWait=new Set();
 // En groupe, MOUNS fait ses recherches lui-même (outils gratuits), du plus rapide au plus fiable.
 async function groupAI(user){
   const base=[{role:'system',content:GROUP_SYS+RSYS},{role:'user',content:user}];
-  for(const pr of [S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],S.pol&&[POLC,{Authorization:'Bearer '+S.pol},'openai/gpt-5.4-nano'],[FREE,{},'openai-fast']].filter(Boolean)){
-    const src=[];try{const t=await toolChat(pr,base.slice(),null,null,src);if(t){const l=uniqSrc(src).slice(0,3);return t+(l.length?'\n\nSources : '+l.map(x=>x.u).join(' · '):'')}}catch(e){}
+  for(const pr of [S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],hasPol()&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-5.4-nano'],[FREE,{},'openai-fast']].filter(Boolean)){
+    const src=[];try{const t=await toolChat(pr,base.slice(),null,null,src);if(t){const l=uniqSrc(src.map(x=>x.pic?{t:x.t,u:x.page}:x)).slice(0,3);return t+(l.length?'\n\nSources : '+l.map(x=>x.u).join(' · '):'')}}catch(e){}
   }
   return quickAI(GROUP_SYS,user);
 }
@@ -1130,10 +1227,10 @@ const PAP_SYS='Tu lis la photo d\'un papier (document officiel, contrat, facture
 const jsonOf=t=>{const m=String(t).match(/\{[\s\S]*\}/);return JSON.parse(m?m[0]:t)};
 async function visionAI(prompt,f){
   const parts=[{text:prompt},{inline_data:{mime_type:f.mime,data:f.data}}];
-  if(S.pol){
-    const r=await fetch(POLC,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.pol},body:JSON.stringify({model:'openai/gpt-6.2-sol',reasoning_effort:'low',messages:[{role:'user',content:toOA(parts)}]})});
-    if(r.ok)return(await r.json()).choices[0].message.content||'';
-    if(!S.key)throw await polErr(r);
+  if(hasPol()){
+    const r=await fetch(polURL('/v1/chat/completions'),{method:'POST',headers:{'Content-Type':'application/json',...polH()},body:JSON.stringify({model:'openai/gpt-6.2-sol',reasoning_effort:'low',max_tokens:2000,messages:[{role:'user',content:toOA(parts)}]})});
+    if(r.ok){const c=(await r.json()).choices[0].message.content||'';if(!POLBROKE.test(c))return c;if(!S.key)throw brokeErr()}
+    else if(!S.key)throw await polErr(r);
   }
   if(S.key){
     const[r]=await gfetch('generateContent',{contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json',thinkingConfig:{thinkingLevel:'low'}}},undefined,models());

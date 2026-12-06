@@ -1,5 +1,20 @@
 # Journal des versions de MOUNS
 
+## 2.15 bêta (serveur MOUNS branché)
+- Serveur MOUNS en ligne (mouns.tupacshadow01.workers.dev) et branché par défaut : Génie, belles images et voix naturelle pour tous, sans clé ni compte. Vérifié en vrai sur la bêta : discussion, 4 cerveaux texte, images, voix française, tous OK.
+- Recherche automatique déclenchée beaucoup plus souvent (« quel temps fait-il », « en ce moment », lieux, transports, événements, prix, liens…), et correction des mots accentués (« fermé »…) qui passaient à côté.
+- Filet de sécurité : si un cerveau répond qu'il n'a pas accès à internet, MOUNS fait la recherche lui-même et remplace ce refus.
+- Solde Pollinations protégé : chaque demande a une longueur maximale (sans elle, Pollinations exigeait jusqu'à 0,37 $ de réserve et refusait). Si le solde est trop bas, ce refus n'est plus jamais affiché : MOUNS passe tout seul au cerveau suivant (mode gratuit), recherche comprise.
+- Vraies photos : pour une vraie personne (« génère une image de 2pac »), un lieu ou un objet réel, MOUNS montre de vraies photos (photo principale de Wikipédia, puis Wikimedia Commons et Openverse : libres de droits, auteur et licence affichés) avec un lien « Voir plus de vraies photos » sur Google Images, au lieu d'inventer un faux. Si aucune photo libre n'est trouvée, MOUNS n'invente rien : il donne le lien vers les vraies photos. En discussion, « montre-moi… » ou « à quoi ressemble… » affiche aussi une galerie. Une image demandée en discussion (« génère / trouve / montre-moi une image de… ») passe toute seule en mode Image.
+- Images créées : la demande est d'abord transformée en description anglaise détaillée pour tout le monde (avant : seulement avec une clé Groq ou Google). Si l'image inventée montre une vraie personne, MOUNS prévient qu'elle ne reproduit pas son vrai visage.
+- Images du serveur MOUNS : Z-Image d'abord (0,004 pollen l'image au lieu de 0,03 pour Flux pro).
+- Étiquette BÊTA de l'en-tête lisible (elle était rouge sur rouge).
+- Données envoyées aux services tiers documentées (README) et note de confidentialité des Réglages à jour.
+
+## 2.14 bêta (serveur MOUNS prêt)
+- Serveur MOUNS (dossier server/, Cloudflare Worker) : relaie vers Pollinations avec la clé de Mouns rangée dans Cloudflare, réservé à l'appli, modèles gratuits seulement, 30 demandes par minute et par appareil. Testé sans Cloudflare (server/test-worker.mjs).
+- L'appli sait utiliser ce serveur : dès que son adresse est renseignée, tout le monde a le Génie, les belles images et la voix naturelle sans rien faire. Le compte Pollinations personnel reste possible et passe en premier.
+
 ## 2.13 (6 décembre 2026, validée par Mouns : images gratuites fiables, chaîne de secours, Papio testé)
 - Plus d'image « Busy right now » ou « Free limit reached » : MOUNS lit la vraie réponse du service gratuit, patiente le temps demandé (compte à rebours affiché) puis montre la vraie image.
 - Si le service gratuit reste saturé, MOUNS le dit clairement et propose « Connecter Pollinations » (gratuit, sans attente).
