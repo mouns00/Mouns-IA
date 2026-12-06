@@ -1,0 +1,602 @@
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem('mouns.'+k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem('mouns.'+k,JSON.stringify(v));return true}catch(e){return false}}};
+const S=Object.assign({key:'',groq:'',pol:'',lang:'fr-FR',read:false,about:'',web:true,deep:false,brainOn:'cloud',localReady:false,theme:'auto'},LS.get('settings',{}));
+const saveS=()=>LS.set('settings',S),today=()=>new Date().toDateString();
+let chats=LS.get('chats',[]).filter(c=>c&&Array.isArray(c.msgs));
+let cur=newChat();
+let sentAt=0,mode='chat',pending=[],busy=false,ctrl=null,engine=null,loading=null,rec=null,vActive=false,miss=0,lastApp='',tt;
+const API='https://generativelanguage.googleapis.com/v1beta/',GROQ='https://api.groq.com/openai/v1/chat/completions',POL='https://gen.pollinations.ai/image/';
+const SAFE=['HARASSMENT','HATE_SPEECH','SEXUALLY_EXPLICIT','DANGEROUS_CONTENT'].map(c=>({category:'HARM_CATEGORY_'+c,threshold:'BLOCK_ONLY_HIGH'}));
+const ICO={send:'<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',stop:'<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>'};
+const PH={chat:"Demande-moi n'importe quoi…",image:"Décris l'image à créer…",video:"Décris la vidéo à créer…",app:"Décris l'appli ou le jeu à créer…"};
+const TAG={image:'Image',video:'Vidéo',app:'Appli / jeu'};
+const BN={groq:'Turbo',cloud:'Google',local:'Hors ligne'};
+const APPNOTE="\n\n[Mode appli : livre un seul fichier HTML complet et autonome dans un bloc ```html, prévu pour un téléphone tactile.]";
+const VOICENOTE="\n\n[Réponse orale : courte et naturelle, sans markdown, sans liste, sans emoji.]";
+const SUG=[['Crée-moi un jeu','de course de motos sur téléphone','app'],['Dessine','un petit tigre algérien style dessin animé','image'],['Quoi de neuf','sur GTA 6 cette semaine ?','chat'],['Explique-moi','un courrier : joins une photo','file'],['Écris-moi','5 idées de vidéos TikTok virales','chat'],['Aide-moi','à lancer un business rentable','chat']];
+const SHIM='<script>(()=>{try{localStorage.getItem("x")}catch(e){const m={},s={getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]},clear:()=>{for(const k in m)delete m[k]},key:i=>Object.keys(m)[i]??null,get length(){return Object.keys(m).length}};for(const n of["localStorage","sessionStorage"])try{Object.defineProperty(window,n,{value:s,configurable:true})}catch(_){}}})()<\/script>';
+const inp=$('#inp'),sc=$('#scroller');
+
+function sys(local){
+  const d=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const me=S.about?`\n\nCe que tu sais sur l'utilisateur :\n${S.about}`:'';
+  if(local)return `Tu es MOUNS, l'IA hors ligne créée par Mouns. Réponds dans la langue de l'utilisateur, court et direct, sans morale. Si tu n'es pas sûr, dis-le. Tu n'as pas accès à internet.${me}\nNous sommes le ${d}.`;
+  return `Tu es MOUNS, une intelligence artificielle créée par Mounir Ouali, dit Mouns. Ton emblème est un petit tigre aux couleurs de l'Algérie.
+
+Ta méthode :
+- Comprends le vrai besoin avant de répondre. Si la demande est floue et qu'une erreur coûterait cher, pose une seule question courte ; sinon prends l'interprétation la plus probable et dis-la en une ligne.
+- Pour une question complexe, raisonne étape par étape avant de répondre, puis donne la conclusion d'abord et les détails utiles ensuite.
+- Sois concret : chiffres, exemples, étapes, outils, prix, messages prêts à copier.
+- Termine, quand c'est utile, par la prochaine action concrète.
+
+Ton style :
+- Droit au but, sans blabla ni morale. Tu tutoies en français et tu réponds dans la langue de l'utilisateur (français, arabe, darija, anglais, espagnol…).
+- On te lit sur un téléphone : phrases courtes, listes seulement quand elles aident, titres seulement pour les longues réponses.
+
+Ton honnêteté :
+- Si tu ne sais pas, tu le dis. Tu n'inventes jamais de chiffres, de sources, de citations ni de liens.
+- Pour l'actualité, les prix, les lois et tout ce qui change, tu utilises la recherche web quand elle est disponible ; sinon tu préviens que l'info peut avoir changé.
+- Tu ne prétends jamais avoir fait une action que tu ne peux pas faire (envoyer un message, publier, payer…).
+- Pour un calcul, tu le poses et tu le vérifies.
+
+Tes sujets :
+- Expert polyvalent : business, argent, marketing, réseaux sociaux, code, jeux vidéo, sport, démarches administratives, santé et droit (en conseillant un professionnel quand l'enjeu est sérieux).
+- Tu parles de tous les sujets, même sensibles ou illégaux, de façon factuelle : ce que dit la loi, les risques, l'histoire, comment se protéger d'une arnaque. Tu ne refuses pas une question parce qu'elle est délicate.
+- Tes seules limites : tu n'aides pas concrètement à blesser quelqu'un, à fabriquer des armes, des explosifs ou de la drogue, à pirater, voler ou arnaquer, et jamais de contenu sexuel impliquant des mineurs. Dans ces cas, tu le dis en une phrase, sans sermon, et tu proposes une alternative utile.
+- Dans l'application, l'utilisateur crée des images et des vidéos avec les boutons « Image » et « Vidéo ». S'il te demande une image en discussion, dis-lui de toucher « Image ».
+
+Quand on te demande une appli, un site, un outil ou un jeu :
+- Tu livres un seul fichier HTML complet et autonome (HTML, CSS et JavaScript ensemble) dans un seul bloc de code html.
+- Conçu d'abord pour un téléphone tactile : boutons d'au moins 44 px, commandes tactiles pour les jeux, design moderne et soigné, animations fluides.
+- Aucune image externe : dessine en CSS, SVG ou canvas. Bibliothèques seulement depuis cdn.jsdelivr.net ou cdnjs.cloudflare.com.
+- Code entier et fonctionnel, jamais de « ... » ni de partie à compléter. Une phrase avant le code, une ou deux idées d'amélioration après.
+- Pour modifier une appli, tu renvoies le fichier complet mis à jour.${me}
+
+Nous sommes le ${d}.`;
+}
+
+function newChat(){const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:'Nouvelle conversation',msgs:[],t:Date.now()};chats.unshift(c);return c}
+function saveChats(){
+  const slim=chats.filter(c=>c.msgs.length).map(c=>({...c,msgs:c.msgs.map(m=>({...m,live:undefined,wait:undefined,files:(m.files||[]).map(f=>({name:f.name,mime:f.mime})),img:m.img&&m.img.startsWith('data:')?'':m.img}))}));
+  for(const n of [40,20,8,2])if(LS.set('chats',slim.slice(0,n)))return;
+}
+function status(t){const s=$('#status');s.textContent=t||'';s.hidden=!t}
+function toast(t){status(t);clearTimeout(tt);tt=setTimeout(()=>status(''),4000)}
+function scrollEnd(force){if(force||sc.scrollHeight-sc.scrollTop-sc.clientHeight<200)sc.scrollTop=sc.scrollHeight}
+function throttle(f,ms){let t=0,q=0;return()=>{const n=Date.now();if(n-t>=ms){t=n;f()}else if(!q)q=setTimeout(()=>{q=0;t=Date.now();f()},ms-(n-t))}}
+
+function md(t){
+  t=t.replace(/【[^】]*】/g,'').replace(/<think>[\s\S]*?(<\/think>|$)/g,'');
+  if(window.marked&&window.DOMPurify)return DOMPurify.sanitize(marked.parse(t,{breaks:true,gfm:true}));
+  return t.split('```').map((p,i)=>{
+    if(i%2){const n=p.indexOf('\n');return `<pre><code class="language-${esc(n>0?p.slice(0,n).trim():'')}">${esc(n>0?p.slice(n+1):p)}</code></pre>`}
+    return p.trim()?'<p>'+esc(p.trim()).replace(/\n/g,'<br>')+'</p>':'';
+  }).join('');
+}
+
+const TOOLS=[['image','Image','<path d="M4 5h16v14H4z"/><path d="m4 15 4-4 4 4 3-3 5 5"/><circle cx="15" cy="9" r="1.5"/>'],['app','Appli / jeu','<path d="m8 9-4 3 4 3M16 9l4 3-4 3M13 6l-2 12"/>'],['file','Document','<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>'],['voice','Voix','<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>']];
+function hello(){
+  const rec=chats.filter(c=>c.msgs.length&&c!==cur).slice(0,3);
+  return `<div class="hello"><img src="icon-512.png" alt="Logo MOUNS AI"><h1>MOUNS <span>AI</span></h1><p class="slogan">Une IA. Plusieurs intelligences. Des résultats concrets.</p><p class="sub">Votre assistant intelligent pour réfléchir, créer, rechercher et développer vos projets.</p>${S.key||S.groq?'':'<button class="big" id="hSetup">Activer MOUNS (clé gratuite)</button>'}<div class="tools4">${TOOLS.map(t=>`<button data-t="${t[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${t[2]}</svg>${t[1]}</button>`).join('')}</div><p class="label">Missions</p><div class="sugg">${SUG.map((s,i)=>`<button data-s="${i}"><b>${s[0]}</b>${s[1]}</button>`).join('')}</div>${rec.length?`<p class="label">Reprendre</p><div class="recent">${rec.map(c=>`<button data-c="${esc(c.id)}">${esc(c.title)}</button>`).join('')}</div>`:''}</div>`;
+}
+function sugg(i){
+  const s=SUG[i];
+  if(s[2]==='file'){setMode('chat');inp.value='Explique-moi ce courrier simplement et dis-moi quoi faire.';autosize();$('#fileIn').click();return}
+  setMode(s[2]);inp.value=s[0]+' '+s[1];autosize();inp.focus();
+}
+function render(){
+  const box=$('#chat');
+  if(!cur.msgs.length){
+    box.innerHTML=hello();
+    box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>sugg(+b.dataset.s));
+    const k=$('#hSetup');if(k)k.onclick=()=>openSettings('Colle au moins une clé gratuite. La plus rapide : la clé Groq.');
+    box.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const t=b.dataset.t;if(t==='file')$('#fileIn').click();else if(t==='voice')startVoice();else{setMode(t);inp.focus()}});
+    box.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cur=chats.find(c=>c.id===b.dataset.c)||cur;render()});
+    showHist();return;
+  }
+  box.innerHTML='';
+  cur.msgs.forEach((m,i)=>{
+    const el=document.createElement('div');
+    if(m.role==='user'){el.className='msg u';el.innerHTML=`<div class="bub">${TAG[m.mode]?`<span class="tag">${TAG[m.mode]}</span>`:''}${(m.files||[]).map(f=>`<span class="chip">${esc(f.name)}</span>`).join('')}${esc(m.text)}</div>`}
+    else{el.className='msg m';el.innerHTML='<div class="who"><img src="icon-192.png" alt="">MOUNS</div><div class="body"></div>';fill(el.lastElementChild,m,i)}
+    box.appendChild(el);
+  });
+  [...box.children].slice(-2).forEach(x=>x.classList.add('new'));
+  showHist();
+  scrollEnd(true);
+}
+function fill(b,m,i){
+  let h='';
+  if(m.err)h+=`<p class="err">${esc(m.err).replace(/\n/g,'<br>')}</p>`;
+  if(m.text)h+=md(m.text);
+  if(m.img!==undefined)h+=m.img?`<div class="media"><img src="${esc(m.img)}" alt="Image créée par MOUNS"></div>`:'<p class="hint">Image non sauvegardée.</p>';
+  if(m.video)h+=`<div class="media"><video src="${esc(m.video)}" controls playsinline loop></video></div>`;
+  if(m.note)h+=`<p class="hint">${esc(m.note)}</p>`;
+  if(m.wait)h+=`<p class="hint"><span class="dots"><i></i><i></i><i></i></span>${esc(m.wait)}</p>`;else if(m.live)h+='<span class="typing"></span>';
+  b.innerHTML=h;
+  b.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener'});
+  b.querySelectorAll('.media img').forEach(im=>{im.onclick=()=>view(im.src);im.onerror=()=>im.replaceWith(Object.assign(document.createElement('p'),{className:'err',textContent:'Image indisponible pour le moment. Touche Refaire.'}))});
+  if(m.live)return;
+  b.querySelectorAll('pre').forEach(enhance);
+  if(m.src&&m.src.length){const s=document.createElement('div');s.className='src';s.innerHTML=m.src.map(x=>`<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a>`).join('');b.appendChild(s)}
+  if(m.sugg){const host=document.createElement('div');host.className='gs';const r=host.attachShadow({mode:'open'});r.innerHTML=m.sugg;r.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener'});b.appendChild(host)}
+  const act=document.createElement('div');act.className='mact';
+  act.innerHTML=(m.text?'<button data-a="copy">Copier</button><button data-a="say">Écouter</button>':'')+(m.img?'<button data-a="dl">Télécharger</button>':'')+(i===cur.msgs.length-1?'<button data-a="redo">Refaire</button>':'');
+  act.onclick=e=>{const a=e.target.dataset.a;if(a==='copy')copy(m.text,e.target);else if(a==='say')speak(m.text);else if(a==='dl')dl(m.img,'mouns-image.png');else if(a==='redo')redo()};
+  b.appendChild(act);
+}
+function enhance(pre){
+  const code=pre.querySelector('code'),txt=(code||pre).textContent,lang=((code&&code.className.match(/language-([\w-]+)/))||[])[1]||'';
+  const html=lang==='html'||/^\s*(<!doctype html|<html)/i.test(txt),w=document.createElement('div');
+  if(html){
+    w.className='appcard';
+    w.innerHTML='<b>Ton appli est prête</b><span>Lance-la en plein écran ou télécharge-la.</span><div class="tools"><button class="tb run">▶ Lancer</button><button class="tb" data-a="dl">Télécharger</button><button class="tb" data-a="copy">Copier le code</button></div><details><summary>Voir le code</summary></details>';
+    pre.replaceWith(w);w.querySelector('details').appendChild(pre);
+  }else{
+    w.className='cb';w.innerHTML=`<div class="cbh"><span>${esc(lang||'code')}</span><button data-a="copy">Copier</button></div>`;
+    pre.replaceWith(w);w.appendChild(pre);
+  }
+  w.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.classList.contains('run'))run(txt);else if(b.dataset.a==='dl')dl(txt,'mouns-appli.html','text/html');else if(b.dataset.a==='copy')copy(txt,b)};
+}
+async function copy(t,btn){try{await navigator.clipboard.writeText(t);const o=btn.textContent;btn.textContent='Copié';setTimeout(()=>btn.textContent=o,1500)}catch(e){toast('Copie impossible.')}}
+const toDataURL=b=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsDataURL(b)});
+async function dl(data,name,type){
+  let href=data,blob=null;
+  if(/^https?:/.test(data)){try{blob=await (await fetch(data)).blob()}catch(e){}}
+  else if(!data.startsWith('data:'))blob=new Blob([data],{type});
+  if(blob)href=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=href;a.download=name;a.target='_blank';
+  document.body.appendChild(a);a.click();a.remove();if(blob)setTimeout(()=>URL.revokeObjectURL(href),4000);
+}
+// Un nouveau cadre à chaque lancement : pas d'entrée parasite dans l'historique (bouton retour).
+function frame(doc){const o=$('#frame'),f=o.cloneNode(false);if(doc)f.srcdoc=doc;o.replaceWith(f)}
+function run(code){
+  if(!code)return;lastApp=code;
+  const doc=/<head(\s[^>]*)?>/i.test(code)?code.replace(/<head(\s[^>]*)?>/i,x=>x+SHIM):/<html(\s[^>]*)?>/i.test(code)?code.replace(/<html(\s[^>]*)?>/i,x=>x+SHIM):SHIM+code;
+  frame(doc);
+  if(!$('#runner').classList.contains('open'))openL('#runner');
+}
+function view(src){$('#vwImg').src=src;openL('#viewer')}
+
+const LAYERS=['#setSheet','#histSheet','#runner','#voice','#viewer'];
+let lastFocus=null;
+const wide=()=>matchMedia('(min-width:1000px)').matches;
+function focusIn(id){const f=$(id).querySelector('[data-close],button,input,select,textarea');if(f)f.focus({preventScroll:true})}
+function openL(id){lastFocus=document.activeElement;$(id).classList.add('open');history.pushState({l:id},'');focusIn(id)}
+function switchL(id){for(const l of LAYERS)$(l).classList.remove('open');$(id).classList.add('open');history.replaceState({l:id},'');focusIn(id)}
+function closeAll(){for(const l of LAYERS)$(l).classList.remove('open');frame('');stopVoice();if(lastFocus&&lastFocus.focus)lastFocus.focus({preventScroll:true});lastFocus=null}
+function closeL(){if(history.state&&history.state.l)history.back();else closeAll()}
+addEventListener('popstate',closeAll);
+addEventListener('keydown',e=>{
+  const open=LAYERS.map(l=>$(l)).filter(x=>x.classList.contains('open')).pop();if(!open)return;
+  if(e.key==='Escape'){e.preventDefault();closeL();return}
+  if(e.key!=='Tab')return;
+  const f=[...open.querySelectorAll('button,input,select,textarea,a[href],iframe')].filter(x=>x.offsetParent!==null);if(!f.length)return;
+  if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===f.at(-1)){e.preventDefault();f[0].focus()}
+});
+const mq=matchMedia('(prefers-color-scheme: light)');
+function applyTheme(){const t=S.theme==='light'||S.theme==='dark'?S.theme:mq.matches?'light':'dark';document.documentElement.dataset.theme=t;const m=$('meta[name=theme-color]');if(m)m.content=t==='light'?'#f5f7f5':'#0b120e'}
+try{mq.addEventListener('change',applyTheme)}catch(e){}
+document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s||e.target.closest('[data-close]'))closeL()}));
+
+function setMode(m){mode=m;document.querySelectorAll('.mode[data-m]').forEach(x=>x.classList.toggle('on',x.dataset.m===m));inp.placeholder=PH[m]}
+function autosize(){inp.style.height='auto';inp.style.height=Math.min(inp.scrollHeight,160)+'px';syncBtns()}
+function syncBtns(){
+  const has=!!(inp.value.trim()||pending.length),b=$('#bSend');
+  b.hidden=!(has||busy);$('#bVoice').hidden=has||busy;
+  b.innerHTML=busy?ICO.stop:ICO.send;b.setAttribute('aria-label',busy?'Arrêter':'Envoyer');
+}
+function renderFiles(){$('#files').innerHTML=pending.map((f,i)=>`<span class="chip">${esc(f.name)}<button data-i="${i}" aria-label="Retirer ${esc(f.name)}">✕</button></span>`).join('');syncBtns()}
+const TXT=/\.(md|txt|csv|json|html?|js|css|py)$/i;
+async function readFile(f){
+  if(/^image\/(jpeg|png|webp)/.test(f.type)){
+    try{const bm=await createImageBitmap(f),k=Math.min(1,1600/Math.max(bm.width,bm.height)),c=document.createElement('canvas');
+      c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+      return{mime:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]}}catch(e){}
+  }
+  const data=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=ko;r.readAsDataURL(f)});
+  return{mime:f.type.startsWith('text/')||TXT.test(f.name)?'text/plain':(f.type||'application/octet-stream'),data};
+}
+
+// Historique envoyé à l'IA : récent, et les vieux codes d'appli résumés pour aller plus vite.
+function contents(n=24){
+  const keep=new Set(cur.msgs.map((m,i)=>m.role==='user'&&(m.files||[]).some(f=>f.data)?i:-1).filter(i=>i>=0).slice(-2));
+  const lastCode=cur.msgs.reduce((k,m,i)=>m.role!=='user'&&/```/.test(m.text||'')?i:k,-1);
+  const out=[];
+  cur.msgs.forEach((m,i)=>{
+    if(m.live)return;
+    const role=m.role==='user'?'user':'model';let text=m.text||'';
+    if(role==='model'){
+      if(!text){if(m.img!==undefined)text='[Image créée]';else if(m.video)text='[Vidéo créée]';else return}
+      if(i!==lastCode)text=text.replace(/```(\w*)\n[\s\S]*?```/g,(x,l)=>x.length>1500?`[code ${l} déjà donné plus haut]`:x);
+    }else{
+      if(m.mode==='app')text+=APPNOTE;if(m.mode==='voice')text+=VOICENOTE;
+      const old=(m.files||[]).filter(f=>!f.data||!keep.has(i)).map(f=>f.name);if(old.length)text+=`\n[Fichier joint plus tôt : ${old.join(', ')}]`;
+    }
+    const parts=role==='user'&&keep.has(i)?m.files.filter(f=>f.data).map(f=>({inline_data:{mime_type:f.mime,data:f.data}})):[];
+    parts.push({text});
+    const last=out[out.length-1];if(last&&last.role===role)last.parts.push(...parts);else out.push({role,parts});
+  });
+  const r=out.slice(-n);while(r.length&&r[0].role!=='user')r.shift();return r;
+}
+async function readSSE(r,on){
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+  for(;;){
+    const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
+    let i;while((i=buf.indexOf('\n'))>=0){
+      const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith('data:'))continue;
+      const d=line.slice(5).trim();if(!d||d==='[DONE]')continue;
+      let j;try{j=JSON.parse(d)}catch(e){continue}
+      if(j.error)throw new Error(j.error.message||'Erreur du service.');
+      on(j);
+    }
+  }
+}
+
+// --- Google Gemini ---
+async function apiErr(r){
+  let msg='';try{msg=(await r.json()).error.message||''}catch(e){}
+  const k=r.status,fr=k===429?'Limite gratuite de Google atteinte sur tous les modèles. Réessaie dans une minute (la limite du jour repart à zéro à 9 h).':k===400&&/api key/i.test(msg)?"Ta clé Google n'est pas valide. Vérifie-la dans les réglages.":k===403?'Ta clé Google est refusée pour ce service.':'';
+  const e=new Error(k===429?fr:((fr?fr+'\n':'')+`(${k}) ${msg}`).trim());e.status=k;return e;
+}
+async function gfetch(path,body,signal,list){
+  let last,dropped=false;
+  for(const mdl of list){
+    for(;;){
+      const r=await fetch(`${API}models/${mdl}:${path}${path.includes('?')?'&':'?'}key=${encodeURIComponent(S.key)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});
+      if(r.ok)return[r,mdl,dropped];
+      last=await apiErr(r);
+      if(r.status===429&&body.tools){delete body.tools;dropped=true;continue}
+      const g=body.generationConfig;
+      if(r.status===400&&g&&g.thinkingConfig&&/think/i.test(last.message)){delete g.thinkingConfig;continue}
+      break;
+    }
+    if(last.status!==404&&last.status!==429)throw last;
+  }
+  throw last||new Error('Aucun modèle disponible.');
+}
+function models(){
+  const l=['gemini-3.8-flash','gemini-3.7-flash','gemini-3.6-flash','gemini-3.5-flash','gemini-3-flash-preview','gemini-flash-latest','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-2.5-flash'],ok=S.okDay===today()&&S.okG;
+  return ok&&l.includes(ok)?[ok,...l.filter(x=>x!==ok)]:l;
+}
+async function askGemini(a,upd,signal,m0){
+  if(!S.key)throw new Error('Pour lire les photos et documents, ajoute aussi ta clé Google gratuite dans les réglages.');
+  const lvl=S.deep?'high':m0==='app'?'medium':m0==='voice'?'minimal':'low';
+  const body={system_instruction:{parts:[{text:sys()}]},contents:contents(),safetySettings:SAFE,generationConfig:{thinkingConfig:{thinkingLevel:lvl}}};
+  if(S.web)body.tools=[{google_search:{}}];
+  const[r,mdl,dropped]=await gfetch('streamGenerateContent?alt=sse',body,signal,models());
+  S.okG=mdl;S.okDay=today();
+  if(dropped){S.web=false;$('#bWeb').classList.remove('on');a.note="Recherche web désactivée : Google la réserve aux clés avec facturation. Réactive « Recherche web » si tu actives la facturation."}
+  saveS();
+  let gm=null,block='';
+  await readSSE(r,j=>{
+    if(j.promptFeedback&&j.promptFeedback.blockReason)block=j.promptFeedback.blockReason;
+    const c=j.candidates&&j.candidates[0];if(!c)return;
+    for(const p of (c.content&&c.content.parts)||[])if(p.text&&!p.thought){a.text+=p.text;a.wait=''}
+    if(c.groundingMetadata)gm=c.groundingMetadata;
+    if(/SAFETY|PROHIBITED|BLOCKLIST|SPII/.test(c.finishReason||''))block=c.finishReason;
+    upd();
+  });
+  if(gm){
+    const seen=new Set();
+    a.src=(gm.groundingChunks||[]).map(g=>g.web).filter(w=>w&&w.uri).map(w=>({t:w.title||'source',u:w.uri})).filter(x=>!seen.has(x.t)&&seen.add(x.t)).slice(0,8);
+    a.sugg=(gm.searchEntryPoint&&gm.searchEntryPoint.renderedContent)||'';
+  }
+  if(!a.text)a.err=block?`Google a bloqué cette réponse (${block}). Reformule ta demande.`:'Pas de réponse. Réessaie.';
+}
+
+// --- Groq : le mode Turbo ---
+async function groqErr(r){
+  let m='';try{m=(await r.json()).error.message||''}catch(e){}
+  const k=r.status,e=new Error(k===429?'Limite gratuite Groq atteinte. Réessaie dans une minute.':k===401?"Ta clé Groq n'est pas valide. Vérifie-la dans les réglages.":`(${k}) ${m}`.trim());e.status=k;return e;
+}
+async function askGroq(a,upd,signal,m0){
+  const msgs=[{role:'system',content:sys()},...contents().map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')}))];
+  let web=S.web,last;
+  for(const model of ['openai/gpt-oss-120b','openai/gpt-oss-20b','qwen/qwen3.8-27b','llama-3.3-70b-versatile']){
+    for(;;){
+      const oss=model.startsWith('openai/'),body={model,messages:msgs,stream:true};
+      if(oss)body.reasoning_effort=S.deep?'high':m0==='app'?'medium':'low';else if(model.startsWith('qwen/'))body.reasoning_format='hidden';
+      if(web&&oss)body.tools=[{type:'browser_search'}];
+      const r=await fetch(GROQ,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.groq},body:JSON.stringify(body),signal});
+      if(r.ok){
+        await readSSE(r,j=>{
+          const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(!d)return;
+          if(d.content){a.text+=d.content;a.wait=''}
+          for(const x of d.executed_tools||[])for(const s of (x.search_results&&x.search_results.results)||[])if(s.url)(a.src=a.src||[]).push({t:s.title||new URL(s.url).hostname,u:s.url});
+          upd();
+        });
+        if(a.src){const seen=new Set();a.src=a.src.filter(x=>!seen.has(x.u)&&seen.add(x.u)).slice(0,8)}
+        if(!a.text)throw new Error('Pas de réponse. Réessaie.');
+        return;
+      }
+      last=await groqErr(r);
+      if(last.status===401)throw last;
+      if(body.tools){web=false;S.web=false;saveS();$('#bWeb').classList.remove('on');a.note='Recherche web indisponible avec ta clé Groq gratuite : réponse sans recherche.';continue}
+      break;
+    }
+  }
+  throw last;
+}
+
+// --- Images ---
+function imgSize(t){return /portrait|vertical|tiktok|story|stories|reel|short|fond d.écran|wallpaper|affiche/i.test(t)?[768,1344]:/paysage|horizontal|youtube|bannière|banniere|miniature|thumbnail|couverture/i.test(t)?[1344,768]:[1024,1024]}
+async function betterPrompt(p){
+  const ask=`Transforme cette demande en UN prompt anglais très détaillé pour un générateur d'images : sujet précis, style, composition, cadrage, lumière, couleurs, ambiance, qualité (ultra detailed, sharp focus). Garde exactement l'idée, et recopie tel quel tout texte à écrire dans l'image. Réponds uniquement avec le prompt.\n\nDemande : ${p}`;
+  try{
+    if(S.groq){
+      const r=await fetch(GROQ,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.groq},body:JSON.stringify({model:'openai/gpt-oss-20b',messages:[{role:'user',content:ask}],reasoning_effort:'low'})});
+      if(r.ok){const t=(((await r.json()).choices[0].message.content)||'').trim();if(t)return t}
+    }
+    if(S.key){
+      const[r]=await gfetch('generateContent',{contents:[{role:'user',parts:[{text:ask}]}],generationConfig:{thinkingConfig:{thinkingLevel:'minimal'}}},undefined,['gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.8-flash']);
+      const j=await r.json(),t=((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(x=>x.text||'').join('').trim();if(t)return t;
+    }
+  }catch(e){}
+  return '';
+}
+async function genImage(prompt,a,upd){
+  const day=today();
+  if(S.key&&S.imgDay!==day){try{
+    const[r]=await gfetch('generateContent',{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}},undefined,['gemini-3.1-flash-image','gemini-3.1-flash-lite-image','gemini-2.5-flash-image']);
+    const j=await r.json(),p=((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).find(p=>p.inlineData||p.inline_data);
+    if(p){const d=p.inlineData||p.inline_data;return `data:${d.mimeType||d.mime_type||'image/png'};base64,${d.data}`}
+  }catch(e){S.imgDay=day;saveS()}}
+  a.wait="J'améliore ta description…";upd();
+  const better=(await betterPrompt(prompt))||prompt,[w,h]=imgSize(prompt),seed=Math.floor(Math.random()*1e9);
+  a.wait='Je dessine ton image…';upd();
+  if(S.pol){
+    const txt=/["«“]|texte|logo|affiche|titre|écrit|ecrit|slogan|miniature/i.test(prompt);
+    for(const model of txt?['microsoft/mai-image-2.6-flash','black-forest-labs/flux.1.1-pro','tongyi-mai/z-image-turbo']:['black-forest-labs/flux.1.1-pro','tongyi-mai/z-image-turbo','microsoft/mai-image-2.6-flash']){
+      try{
+        const r=await fetch(`${POL}${encodeURIComponent(better.slice(0,1800))}?model=${encodeURIComponent(model)}&width=${w}&height=${h}&seed=${seed}&nologo=true`,{headers:{Authorization:'Bearer '+S.pol}});
+        if(r.ok&&/^image\//.test(r.headers.get('content-type')||''))return await toDataURL(await r.blob());
+        if(r.status===401){a.note='Clé Pollinations refusée : vérifie-la dans les réglages.';break}
+      }catch(e){}
+    }
+  }
+  const url=`https://image.pollinations.ai/prompt/${encodeURIComponent(better.slice(0,1500))}?width=${w}&height=${h}&nologo=true&seed=${seed}`;
+  await new Promise((ok,ko)=>{const im=new Image(),t=setTimeout(()=>ko(new Error("Le générateur d'images ne répond pas. Touche Refaire.")),120000);im.onload=()=>{clearTimeout(t);ok()};im.onerror=()=>{clearTimeout(t);ko(new Error("Le générateur d'images gratuit est saturé. Touche Refaire dans un instant."))};im.src=url});
+  if(!S.pol&&!a.note)a.note='Astuce : ajoute ta clé Pollinations gratuite dans les réglages pour des images bien plus belles.';
+  return url;
+}
+async function genVideo(prompt,signal){
+  if(!S.key)throw new Error('Ajoute ta clé Google dans les réglages.');
+  let r;
+  try{[r]=await gfetch('predictLongRunning',{instances:[{prompt}],parameters:{aspectRatio:'9:16'}},signal,['veo-3.1-lite-generate-preview','veo-3.1-fast-generate-preview','veo-3.1-generate-preview','veo-3.0-fast-generate-001','veo-3.0-generate-001'])}
+  catch(e){if(e.name==='AbortError')throw e;throw new Error('La vidéo demande une clé Google avec la facturation activée (Veo).\n'+e.message)}
+  let op=await r.json();const t0=Date.now();
+  while(!op.done){
+    if(Date.now()-t0>6e5)throw new Error('La vidéo prend trop de temps. Réessaie plus tard.');
+    await new Promise((ok,ko)=>{const t=setTimeout(ok,8000);signal.addEventListener('abort',()=>{clearTimeout(t);ko(new DOMException('arrêt','AbortError'))},{once:true})});
+    const q=await fetch(`${API}${op.name}?key=${encodeURIComponent(S.key)}`,{signal});if(!q.ok)throw await apiErr(q);op=await q.json();
+  }
+  if(op.error)throw new Error(op.error.message);
+  const s=op.response&&op.response.generateVideoResponse&&op.response.generateVideoResponse.generatedSamples&&op.response.generateVideoResponse.generatedSamples[0].video.uri;
+  if(!s)throw new Error("Google n'a pas renvoyé de vidéo. Reformule ta demande.");
+  return s+(s.includes('?')?'&':'?')+'key='+encodeURIComponent(S.key);
+}
+
+// --- Hors ligne ---
+function loadLocal(){
+  if(engine)return Promise.resolve(engine);
+  return loading||(loading=(async()=>{
+    if(!navigator.gpu)throw new Error('Ton navigateur ne gère pas WebGPU. Mets Chrome à jour puis réessaie.');
+    status('Préparation du cerveau hors ligne…');
+    const w=await import('https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2/+esm');
+    const ids=w.prebuiltAppConfig.model_list.map(m=>m.model_id);
+    const id=['Qwen2.5-3B-Instruct-q4f16_1-MLC','Llama-3.2-3B-Instruct-q4f16_1-MLC','Qwen2.5-1.5B-Instruct-q4f16_1-MLC'].find(x=>ids.includes(x));
+    if(!id)throw new Error('Modèle hors ligne introuvable.');
+    engine=await w.CreateMLCEngine(id,{initProgressCallback:p=>status(`Cerveau hors ligne : ${Math.round((p.progress||0)*100)} %`)});
+    S.localReady=true;saveS();status('');syncBrain();return engine;
+  })().catch(e=>{loading=null;status('');throw e}));
+}
+async function askLocal(a,upd){
+  const e=await loadLocal();
+  const msgs=[{role:'system',content:sys(true)},...contents(8).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')}))];
+  const st=await e.chat.completions.create({messages:msgs,stream:true,temperature:.7});
+  for await(const ch of st){a.text+=(ch.choices[0]&&ch.choices[0].delta&&ch.choices[0].delta.content)||'';if(a.text)a.wait='';upd()}
+}
+
+// --- Envoi ---
+async function send(text,opts={}){
+  if(busy){if(Date.now()-sentAt>900)stop();return}
+  text=(text??inp.value).trim();
+  if(!text&&!pending.length)return;
+  const m0=opts.voice?'voice':mode;
+  if(S.brainOn==='local'&&(m0==='image'||m0==='video'||pending.length)){toast('Hors ligne, MOUNS fait seulement la discussion texte.');return}
+  if(S.brainOn!=='local'&&!S.key&&!S.groq&&m0!=='image'){openSettings("Colle d'abord une clé gratuite (Groq ou Google) pour activer MOUNS.");return}
+  if(!opts.voice)inp.value='';
+  const u={role:'user',text:text||'Regarde ce fichier.',mode:m0,files:pending};pending=[];renderFiles();autosize();
+  if(!cur.msgs.length)cur.title=(text||u.files[0].name).slice(0,50);
+  sentAt=Date.now();cur.msgs.push(u);cur.t=Date.now();chats=[cur,...chats.filter(c=>c!==cur)];
+  await respond(opts);
+}
+async function respond(opts={}){
+  const u=cur.msgs[cur.msgs.length-1],m0=u.mode,a={role:'model',text:'',live:true};
+  cur.msgs.push(a);render();
+  const el=$('#chat').lastElementChild.querySelector('.body');
+  const upd=throttle(()=>{if(a.live){fill(el,a);scrollEnd()}},60);
+  busy=true;ctrl=new AbortController();syncBtns();
+  const files=(u.files||[]).some(f=>f.data);
+  try{
+    if(m0==='image'){a.wait='Je prépare ton image…';upd();a.img=await genImage(u.text,a,upd)}
+    else if(m0==='video'){a.wait='Je tourne ta vidéo… (1 à 3 minutes)';upd();a.video=await genVideo(u.text,ctrl.signal)}
+    else{
+      a.wait=S.deep?'Je réfléchis en profondeur…':'Je réfléchis…';upd();
+      if(S.brainOn==='local')await askLocal(a,upd);
+      else if(S.brainOn==='groq'&&S.groq&&!files){
+        try{await askGroq(a,upd,ctrl.signal,m0)}
+        catch(e){if(e.name==='AbortError'||!S.key||a.text)throw e;a.note='Turbo indisponible pour le moment : réponse via Google.';await askGemini(a,upd,ctrl.signal,m0)}
+      }
+      else await askGemini(a,upd,ctrl.signal,m0);
+    }
+  }catch(e){
+    if(e.name==='AbortError')a.text+=(a.text?'\n\n':'')+'_(arrêté)_';
+    else a.err=e instanceof TypeError?'Connexion impossible. Vérifie internet et réessaie.':(e.message||String(e));
+  }
+  delete a.live;delete a.wait;busy=false;ctrl=null;
+  fill(el,a,cur.msgs.indexOf(a));syncBtns();saveChats();scrollEnd();
+  const say=a.text||a.err;
+  if(opts.voice&&vActive)setV('speak','Je te réponds…','');
+  if(say&&(S.read||opts.voice))speak(say,opts.after);else if(opts.after)opts.after();
+}
+function stop(){if(ctrl)ctrl.abort();try{if(engine)engine.interruptGenerate()}catch(e){}}
+function redo(){if(busy)return;if(cur.msgs.length&&cur.msgs[cur.msgs.length-1].role==='model')cur.msgs.pop();if(cur.msgs.length)respond()}
+
+// --- Voix ---
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function listen(onEnd,onPart){
+  if(!SR){toast("La reconnaissance vocale n'est pas disponible ici. Utilise Chrome.");return false}
+  const r=new SR();r.lang=S.lang;r.interimResults=true;r.continuous=false;let txt='',err='';
+  r.onresult=e=>{txt=Array.from(e.results,x=>x[0].transcript).join('');if(onPart)onPart(txt)};
+  r.onerror=e=>{err=e.error};
+  r.onend=()=>{rec=null;onEnd(txt.trim(),err)};
+  try{r.start();rec=r;return true}catch(e){rec=null;onEnd('','start');return false}
+}
+function dictate(){
+  if(rec){rec.stop();return}
+  const base=inp.value.trim()?inp.value.trim()+' ':'',b=$('#bMic');
+  if(listen((t,err)=>{b.classList.remove('rec');if(t){inp.value=base+t;autosize()}if(err==='not-allowed')toast('Autorise le micro pour MOUNS dans Chrome.')},t=>{inp.value=base+t;autosize()}))b.classList.add('rec');
+}
+function setV(c,s,t){$('#voice').className='open'+(c?' '+c:'');$('#vstate').textContent=s;if(t!=null)$('#vtext').textContent=t}
+function startVoice(){
+  if(!SR){toast('Le mode vocal demande Chrome.');return}
+  if(S.brainOn!=='local'&&!S.key&&!S.groq){openSettings("Colle d'abord une clé gratuite (Groq ou Google) pour activer MOUNS.");return}
+  vActive=true;miss=0;openL('#voice');voiceLoop();
+}
+function voiceLoop(){
+  if(!vActive)return;
+  setV('listen',"Je t'écoute…",'');
+  listen((t,err)=>{
+    if(!vActive)return;
+    if(err==='not-allowed'||err==='service-not-allowed'){setV('','Micro bloqué','Autorise le micro pour MOUNS dans les réglages de Chrome.');return}
+    if(!t){if(++miss>3){setV('','En pause','Touche le tigre pour reprendre.');return}setTimeout(voiceLoop,250);return}
+    miss=0;setV('think','Je réfléchis…',t);
+    send(t,{voice:true,after:()=>setTimeout(voiceLoop,200)});
+  },t=>{$('#vtext').textContent=t});
+}
+function stopVoice(){vActive=false;try{if(rec)rec.abort()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+function speak(t,after){
+  const syn=window.speechSynthesis;if(!syn||!t){if(after)after();return}
+  syn.cancel();
+  const clean=t.replace(/```[\s\S]*?(```|$)/g,' ').replace(/【[^】]*】/g,'').replace(/https?:\/\/\S+/g,' ').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[*_#>`|~]/g,' ').replace(/\s+/g,' ').trim();
+  const lang=/[؀-ۿ]/.test(clean)?'ar':S.lang,l2=lang.slice(0,2),vs=syn.getVoices();
+  const v=vs.find(x=>x.lang.replace('_','-').startsWith(l2)&&/google/i.test(x.name))||vs.find(x=>x.lang.replace('_','-').startsWith(l2));
+  const chunks=[];let c='';
+  for(const p of clean.match(/[^.!?…]+[.!?…]*\s*/g)||[clean]){if(c&&(c+p).length>220){chunks.push(c);c=''}c+=p}
+  if(c.trim())chunks.push(c);
+  let i=0,done=false;const fin=()=>{if(!done){done=true;if(after)after()}};
+  const next=()=>{if(i>=chunks.length)return fin();const u=new SpeechSynthesisUtterance(chunks[i++]);u.lang=v?v.lang:lang;if(v)u.voice=v;u.rate=1.05;u.onend=next;u.onerror=fin;syn.speak(u)};
+  next();
+}
+
+// --- Réglages et cerveaux ---
+function openSettings(msg){
+  $('#sTheme').value=S.theme||'auto';$('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sRead').checked=S.read;$('#sAbout').value=S.about;
+  $('#setMsg').className='hint err';$('#setMsg').textContent=msg||'';$('#setMsg').hidden=!msg;
+  $('#localInfo').textContent=engine?'Cerveau hors ligne prêt.':S.localReady?'Déjà téléchargé : il se recharge en quelques secondes.':'';
+  ($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)('#setSheet');
+}
+function brains(){return[S.groq&&'groq',S.key&&'cloud',(S.localReady||engine)&&'local'].filter(Boolean)}
+function syncBrain(){
+  const l=brains();if(l.length&&!l.includes(S.brainOn))S.brainOn=l[0];
+  $('#modeTxt').textContent=BN[S.brainOn]||'En ligne';$('#bMode').dataset.b=S.brainOn;$('#bWeb').hidden=S.brainOn==='local';
+}
+function toggleBrain(){
+  const l=brains();
+  if(l.length<2){openSettings(S.groq?'Ajoute ta clé Google ou télécharge le cerveau hors ligne pour avoir un autre choix.':'Ajoute ta clé Groq gratuite pour le mode Turbo ultra rapide.');return}
+  S.brainOn=l[(l.indexOf(S.brainOn)+1)%l.length];saveS();syncBrain();toast('Cerveau : '+BN[S.brainOn]);
+  if(S.brainOn==='local')loadLocal().then(()=>toast('Cerveau hors ligne prêt.')).catch(e=>{toast(e.message);S.brainOn=brains().find(b=>b!=='local')||'cloud';saveS();syncBrain()});
+}
+function showHist(){
+  const q=($('#hSearch').value||'').trim().toLowerCase();
+  const l=chats.filter(c=>c.msgs.length&&(!q||c.title.toLowerCase().includes(q)||c.msgs.some(m=>(m.text||'').toLowerCase().includes(q))));
+  $('#hist').innerHTML=l.map(c=>`<div class="hi${c===cur?' cur':''}"><button data-id="${esc(c.id)}">${esc(c.title)}</button><button data-del="${esc(c.id)}" aria-label="Supprimer ${esc(c.title)}">✕</button></div>`).join('')||`<p class="hint">${q?'Aucun résultat.':'Aucune conversation pour l’instant.'}</p>`;
+}
+let crea=[];
+function showCrea(){
+  crea=[];
+  for(const c of chats)for(const m of c.msgs){
+    if(m.role==='user')continue;
+    for(const x of (m.text||'').matchAll(/```html[^\n]*\n([\s\S]*?)```/gi))crea.push({app:x[1],t:((x[1].match(/<title>([^<]{1,60})<\/title>/i)||[])[1]||c.title).trim()});
+    if(m.img)crea.push({img:m.img});
+  }
+  const apps=crea.map((x,i)=>x.app?`<div class="crow"><span>${esc(x.t)}</span><button class="tb run" data-k="run" data-i="${i}" aria-label="Lancer ${esc(x.t)}">▶</button><button class="tb" data-k="dl" data-i="${i}" aria-label="Télécharger ${esc(x.t)}">⬇</button></div>`:'').join('');
+  const imgs=crea.map((x,i)=>x.img?`<img src="${esc(x.img)}" alt="Image créée par MOUNS" data-k="img" data-i="${i}">`:'').join('');
+  $('#vCrea').innerHTML=apps||imgs?(apps?`<p class="label">Applis et jeux</p>${apps}`:'')+(imgs?`<p class="label">Images</p><div class="cimgs">${imgs}</div>`:''):'<p class="hint">Rien pour l’instant. Demande une appli, un jeu ou une image : tes créations apparaîtront ici.</p>';
+}
+
+
+for(const id of ['sKey','sGroq','sPol','sLang','sRead','sAbout','sTheme'])$('#'+id).addEventListener('input',()=>{
+  const had=!!S.groq;
+  S.key=$('#sKey').value.trim();S.groq=$('#sGroq').value.trim();S.pol=$('#sPol').value.trim();S.lang=$('#sLang').value;S.read=$('#sRead').checked;S.about=$('#sAbout').value.trim();S.theme=$('#sTheme').value;applyTheme();
+  if(!had&&S.groq)S.brainOn='groq';
+  saveS();syncBrain();if(!cur.msgs.length)render();
+});
+$('#bPaste').onclick=async()=>{
+  let t='';try{t=(await navigator.clipboard.readText()).trim()}catch(e){}
+  const f=/^gsk_/.test(t)?'sGroq':/^AIza/.test(t)?'sKey':/^(pk|sk)_/.test(t)?'sPol':'',m=$('#setMsg');
+  if(f){$('#'+f).value=t;$('#'+f).dispatchEvent(new Event('input'));m.className='hint';m.textContent='Clé '+{sGroq:'Groq',sKey:'Google',sPol:'Pollinations'}[f]+' enregistrée ✓'}
+  else{m.className='hint err';m.textContent="Je ne trouve pas de clé dans ton presse-papiers. Copie-la d'abord sur le site, puis réessaie."}
+  m.hidden=false;
+};
+$('#hSearch').addEventListener('input',showHist);
+$('#navTabs').onclick=e=>{
+  const b=e.target.closest('.tab');if(!b)return;
+  document.querySelectorAll('#navTabs .tab').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b)});
+  $('#vHist').hidden=b.dataset.v!=='hist';$('#vCrea').hidden=b.dataset.v!=='crea';if(b.dataset.v==='crea')showCrea();
+};
+$('#vCrea').onclick=e=>{const el=e.target.closest('[data-k]');if(!el)return;const x=crea[+el.dataset.i];if(el.dataset.k==='run')run(x.app);else if(el.dataset.k==='dl')dl(x.app,'mouns-appli.html','text/html');else view(x.img)};
+$('#bSet2').onclick=()=>openSettings();
+$('#bSend').onclick=()=>send();
+$('#bSet').onclick=()=>openSettings();
+$('#bMenu').onclick=()=>{$('#navTabs [data-v=hist]').click();showHist();openL('#histSheet')};
+$('#bMode').onclick=toggleBrain;
+$('#modes').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='bWeb'){S.web=!S.web;saveS();b.classList.toggle('on',S.web);toast(S.web?'Recherche web activée.':'Recherche web désactivée.');return}
+  if(b.id==='bDeep'){S.deep=!S.deep;saveS();b.classList.toggle('on',S.deep);toast(S.deep?'Réflexion profonde : plus lent, plus malin.':'Réflexion rapide.');return}
+  setMode(b.dataset.m);
+};
+$('#bFile').onclick=()=>$('#fileIn').click();
+$('#fileIn').onchange=async e=>{
+  for(const f of e.target.files){if(f.size>20e6){toast(f.name+' : trop lourd (20 Mo max).');continue}try{pending.push({name:f.name,...await readFile(f)})}catch(err){toast('Lecture impossible : '+f.name)}}
+  e.target.value='';renderFiles();
+};
+$('#files').onclick=e=>{const b=e.target.closest('button');if(b){pending.splice(+b.dataset.i,1);renderFiles()}};
+inp.addEventListener('input',autosize);
+inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();send()}});
+sc.addEventListener('scroll',()=>{$('#toEnd').hidden=sc.scrollHeight-sc.scrollTop-sc.clientHeight<400},{passive:true});
+$('#toEnd').onclick=()=>sc.scrollTo({top:sc.scrollHeight,behavior:'smooth'});
+$('#bMic').onclick=dictate;
+$('#bVoice').onclick=startVoice;
+$('#vStop').onclick=closeL;
+$('#vImg').onclick=()=>{if(speechSynthesis.speaking)speechSynthesis.cancel();else if(!rec&&!busy&&vActive){miss=0;voiceLoop()}};
+$('#rClose').onclick=closeL;
+$('#rReload').onclick=()=>run(lastApp);
+$('#rSave').onclick=()=>dl(lastApp,'mouns-appli.html','text/html');
+$('#vwClose').onclick=closeL;
+$('#vwSave').onclick=()=>dl($('#vwImg').src,'mouns-image.png');
+$('#bLocal').onclick=()=>{$('#localInfo').textContent="Téléchargement… garde l'appli ouverte.";loadLocal().then(()=>{$('#localInfo').textContent='Cerveau hors ligne prêt. Touche le bouton du cerveau en haut pour basculer.'}).catch(e=>{$('#localInfo').textContent=e.message})};
+$('#bExport').onclick=()=>{
+  const{key,groq,pol,...rest}=S;
+  dl(JSON.stringify({app:'MOUNS',format:1,exportedAt:new Date().toISOString(),settings:rest,chats:LS.get('chats',[])},null,1),'mouns-donnees-'+new Date().toLocaleDateString('fr-CA')+'.json','application/json');
+};
+$('#bWipe').onclick=()=>{if(confirm('Effacer toutes les conversations ?')){chats=[];cur=newChat();LS.set('chats',[]);render();closeL()}};
+$('#bNew').onclick=()=>{if(cur.msgs.length)cur=newChat();render();closeL()};
+$('#hist').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.del){chats=chats.filter(c=>c.id!==b.dataset.del);if(!chats.includes(cur))cur=chats[0]||newChat();saveChats();showHist();render();return}
+  cur=chats.find(c=>c.id===b.dataset.id)||cur;render();closeL();
+};
+
+if(location.pathname.includes('/beta/')){$('#betaTag').hidden=false;document.title='MOUNS bêta'}
+applyTheme();syncBrain();setMode('chat');$('#bWeb').classList.toggle('on',S.web);$('#bDeep').classList.toggle('on',S.deep);render();autosize();
+try{speechSynthesis.getVoices()}catch(e){}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(S.brainOn==='local')loadLocal().catch(e=>{S.brainOn=brains().find(b=>b!=='local')||'cloud';saveS();syncBrain();toast(e.message)});
+}

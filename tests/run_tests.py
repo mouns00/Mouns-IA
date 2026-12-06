@@ -96,11 +96,23 @@ with sync_playwright() as p:
     pg.click('#bSend')
     pg.wait_for_selector('.media img', timeout=8000)
     assert pg.locator('.media img').last.get_attribute('src').startswith('data:image/png')
-    pg.reload(); pg.wait_for_selector('.msg')
+    pg.reload(); pg.wait_for_selector('.hello')
+    assert 'Plusieurs intelligences' in pg.inner_text('.hello')
+    pg.click('[data-c]'); pg.wait_for_selector('.msg')
     n = pg.locator('.msg').count()
     pg.click('#bSet'); pg.wait_for_selector('#setSheet.open')
     pg.click('#setSheet [data-close]'); pg.wait_for_timeout(300)
     assert not pg.locator('#setSheet.open').count(), 'settings should close'
+    pg.click('#bSet'); pg.wait_for_selector('#setSheet.open'); pg.select_option('#sTheme', 'light')
+    assert pg.get_attribute('html', 'data-theme') == 'light'
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    assert not pg.locator('#setSheet.open').count(), 'Echap doit fermer les reglages'
+    pg.click('#bMenu'); pg.click('[data-v=crea]'); pg.wait_for_selector('#vCrea .crow')
+    pg.click('#vCrea .tb.run'); pg.wait_for_selector('#runner.open')
+    assert pg.frame_locator('#frame').locator('#x').inner_text(timeout=5000) == 'JEU 1'
+    pg.click('#rClose'); pg.wait_for_timeout(300)
+    assert not pg.locator('#runner.open').count() and not pg.locator('#histSheet.open').count()
+    pg.click('#bMenu'); pg.fill('#hSearch', 'introuvable-xyz'); assert 'Aucun résultat' in pg.inner_text('#hist'); pg.fill('#hSearch', ''); pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
     pg.set_viewport_size({'width': 884, 'height': 1000})
     pg.screenshot(path='/tmp/s3.png')
     print('messages after reload:', n)

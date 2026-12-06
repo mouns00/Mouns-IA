@@ -1,5 +1,13 @@
 # Journal des versions de MOUNS
 
+## 2.3 bêta (phase 3 : interface)
+- Nouvelle accueil : « MOUNS AI », slogan et sous-titre, 4 raccourcis (Image, Appli / jeu, Document, Voix), missions, « Reprendre » les 3 dernières conversations. L'appli s'ouvre sur l'accueil.
+- Menu : Nouvelle conversation, Conversations avec recherche, Créations (applis et images retrouvées dans l'historique, à relancer ou télécharger), Réglages.
+- Thème clair, sombre ou automatique (Réglages → Thème).
+- Grand écran (1000 px et plus) : le menu devient une colonne fixe.
+- Accessibilité : panneaux en dialogue, touche Échap, focus gardé dans le panneau ouvert puis rendu.
+- Code séparé : `css/app.css`, `js/app.js` ; `index.html` ne contient plus que la structure.
+
 ## 2.2 (6 décembre 2026)
 - Corrige `sw.js`, vide depuis la v2 : l'appli s'ouvre de nouveau hors ligne. La bêta a son propre cache.
 - Bouton « Exporter mes données » : conversations, mémoire et réglages en JSON, sans les clés API.
