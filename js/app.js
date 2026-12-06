@@ -367,7 +367,7 @@ async function polCallback(){
 }
 function polInfo(){
   const el=$('#polInfo'),b=$('#bPolConnect');if(!el)return;
-  if(S.pol){b.textContent='Reconnecter Pollinations';el.textContent='Connecté'+(S.polExp?` jusqu'au ${new Date(S.polExp).toLocaleDateString('fr-FR')}`:'')+'. Les crédits gratuits du jour sont utilisés en premier ; au-delà, Pollinations demande ton accord pour payer.'}
+  if(S.pol){b.textContent='Reconnecter Pollinations';el.textContent='Connecté'+(S.polExp?` jusqu'au ${new Date(S.polExp).toLocaleDateString('fr-FR')}`:'')+'. Connexion plafonnée (petit budget de dépense). Les crédits gratuits du jour suffisent pour commencer.'}
 }
 // --- Images ---
 function imgSize(t){return /portrait|vertical|tiktok|story|stories|reel|short|fond d.écran|wallpaper|affiche/i.test(t)?[768,1344]:/paysage|horizontal|youtube|bannière|banniere|miniature|thumbnail|couverture/i.test(t)?[1344,768]:[1024,1024]}
