@@ -55,6 +55,7 @@ Quand on te demande une appli, un site, un outil ou un jeu :
 - Code entier et fonctionnel, jamais de « ... » ni de partie à compléter. Une phrase avant le code, une ou deux idées d'amélioration après.
 - Pour modifier une appli, tu renvoies le fichier complet mis à jour.${me}
 
+Papio, sur l'accueil de MOUNS, suit les dates de fin des papiers (identité, permis, assurance, garanties, abonnements), crée des rappels dans l'agenda et aide à résilier : propose-le quand c'est utile.
 Nous sommes le ${d}.`;
 }
 
@@ -80,7 +81,7 @@ function md(t){
 const TOOLS=[['image','Image','<path d="M4 5h16v14H4z"/><path d="m4 15 4-4 4 4 3-3 5 5"/><circle cx="15" cy="9" r="1.5"/>'],['app','Appli / jeu','<path d="m8 9-4 3 4 3M16 9l4 3-4 3M13 6l-2 12"/>'],['file','Document','<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>'],['voice','Voix','<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>']];
 function hello(){
   const rec=chats.filter(c=>c.msgs.length&&c!==cur).slice(0,3);
-  return `<div class="hello"><img src="icon-512.png" alt="Logo MOUNS AI"><h1>MOUNS <span>AI</span></h1><p class="slogan">Une IA. Plusieurs intelligences. Des résultats concrets.</p><p class="sub">Votre assistant intelligent pour réfléchir, créer, rechercher et développer vos projets.</p>${S.key||S.groq||S.pol?'':'<button class="big" id="hSetup">Activer MOUNS (gratuit)</button>'}<div class="tools4">${TOOLS.map(t=>`<button data-t="${t[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${t[2]}</svg>${t[1]}</button>`).join('')}</div><p class="label">Missions</p><div class="sugg">${SUG.map((s,i)=>`<button data-s="${i}"><b>${s[0]}</b>${s[1]}</button>`).join('')}</div>${rec.length?`<p class="label">Reprendre</p><div class="recent">${rec.map(c=>`<button data-c="${esc(c.id)}">${esc(c.title)}</button>`).join('')}</div>`:''}</div>`;
+  return `<div class="hello"><img src="icon-512.png" alt="Logo MOUNS AI"><h1>MOUNS <span>AI</span></h1><p class="slogan">Une IA. Plusieurs intelligences. Des résultats concrets.</p><p class="sub">Votre assistant intelligent pour réfléchir, créer, rechercher et développer vos projets.</p>${S.key||S.groq||S.pol?'':'<button class="big" id="hSetup">Activer MOUNS (gratuit)</button>'}<div class="tools4">${TOOLS.map(t=>`<button data-t="${t[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${t[2]}</svg>${t[1]}</button>`).join('')}</div>${papCard()}<p class="label">Missions</p><div class="sugg">${SUG.map((s,i)=>`<button data-s="${i}"><b>${s[0]}</b>${s[1]}</button>`).join('')}</div>${rec.length?`<p class="label">Reprendre</p><div class="recent">${rec.map(c=>`<button data-c="${esc(c.id)}">${esc(c.title)}</button>`).join('')}</div>`:''}</div>`;
 }
 function sugg(i){
   const s=SUG[i];
@@ -95,6 +96,7 @@ function render(){
     const k=$('#hSetup');if(k)k.onclick=()=>openSettings('Le plus simple : touche « Connecter Pollinations ». Tu peux aussi coller une clé Groq ou Google.');
     box.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const t=b.dataset.t;if(t==='file')$('#fileIn').click();else if(t==='voice')startVoice();else{setMode(t);inp.focus()}});
     box.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cur=chats.find(c=>c.id===b.dataset.c)||cur;render()});
+    $('#hPapio').onclick=()=>{papEdit=null;papDraw();openL('#papio')};
     showHist();return;
   }
   box.innerHTML='';
@@ -161,7 +163,7 @@ function run(code){
 }
 function view(src){$('#vwImg').src=src;openL('#viewer')}
 
-const LAYERS=['#setSheet','#histSheet','#msgView','#runner','#voice','#viewer'];
+const LAYERS=['#setSheet','#histSheet','#msgView','#papio','#runner','#voice','#viewer'];
 let lastFocus=null;
 const wide=()=>matchMedia('(min-width:1000px)').matches;
 function focusIn(id){const f=$(id).querySelector('[data-close],button,input,select,textarea');if(f)f.focus({preventScroll:true})}
@@ -661,7 +663,7 @@ $('#vwSave').onclick=()=>dl($('#vwImg').src,'mouns-image.png');
 $('#bLocal').onclick=()=>{$('#localInfo').textContent="Téléchargement… garde l'appli ouverte.";loadLocal().then(()=>{$('#localInfo').textContent='Cerveau hors ligne prêt. Touche le bouton du cerveau en haut pour basculer.'}).catch(e=>{$('#localInfo').textContent=e.message})};
 $('#bExport').onclick=()=>{
   const{key,groq,pol,...rest}=S;
-  dl(JSON.stringify({app:'MOUNS',format:1,exportedAt:new Date().toISOString(),settings:rest,chats:LS.get('chats',[])},null,1),'mouns-donnees-'+new Date().toLocaleDateString('fr-CA')+'.json','application/json');
+  dl(JSON.stringify({app:'MOUNS',format:1,exportedAt:new Date().toISOString(),settings:rest,chats:LS.get('chats',[]),papio:LS.get('papio',[])},null,1),'mouns-donnees-'+new Date().toLocaleDateString('fr-CA')+'.json','application/json');
 };
 $('#bWipe').onclick=()=>{if(confirm('Effacer toutes les conversations ?')){chats=[];cur=newChat();LS.set('chats',[]);render();closeL()}};
 $('#bNew').onclick=()=>{if(cur.msgs.length)cur=newChat();render();closeL()};
@@ -788,6 +790,69 @@ $('#mForm').onsubmit=async e=>{
   try{await msgSend(r,t,false);if(/@mouns\b/i.test(t)){toast('MOUNS réfléchit…');await mounsReply(r)}}catch(err){toast(err.message||'Envoi impossible.')}
 };
 $('#mInp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('#mForm').requestSubmit()}});
+// --- Papio : papiers, garanties, courriers, résiliations (tout reste dans le téléphone) ---
+let PAP=LS.get('papio',[]),papEdit=null;
+const savePap=()=>LS.set('papio',PAP);
+const KINDS={id:"🪪 Carte d'identité",passport:'🛂 Passeport',permit:'🚗 Permis de conduire',vehicle:'🔧 Véhicule (carte grise, contrôle technique)',insurance:'🛡️ Assurance',warranty:'🧾 Garantie',sub:'🔁 Abonnement',other:'📄 Autre'};
+const daysLeft=d=>{if(!d)return null;const t=new Date();t.setHours(12,0,0,0);return Math.round((new Date(d+'T12:00:00')-t)/864e5)};
+const papDue=()=>PAP.filter(p=>{const n=daysLeft(p.date);return n!==null&&n<=60}).length;
+function papCard(){const n=papDue();return `<button class="papio" id="hPapio"><span class="pi">📁</span><div><b>Papio</b><span>Papiers, garanties, courriers, résiliations</span></div>${n?`<em>${n} à renouveler</em>`:''}</button>`}
+function papChip(p){const n=daysLeft(p.date);if(n===null)return '<i class="pc">Sans date</i>';const d=new Date(p.date+'T12:00:00').toLocaleDateString('fr-FR');return n<0?`<i class="pc bad">Expiré le ${d}</i>`:n<=60?`<i class="pc warn">${n?'Dans '+n+' j':"Aujourd'hui"} · ${d}</i>`:`<i class="pc ok">Valable · ${d}</i>`}
+function papDraw(){
+  const b=$('#pBody');
+  if(papEdit){
+    const e=papEdit;
+    b.innerHTML=`<div class="card"><b>${e.id?'Modifier':'Nouveau papier'}</b>${e.hint?`<p class="hint">${esc(e.hint)}</p>`:''}<label for="pName">Nom</label><input id="pName" value="${esc(e.name||'')}" placeholder="Ex. : Passeport de Mounir"><label for="pKind">Type</label><select id="pKind">${Object.entries(KINDS).map(([k,v])=>`<option value="${k}"${k===(e.kind||'other')?' selected':''}>${v}</option>`).join('')}</select><label for="pDate">Date de fin ou d'échéance</label><input id="pDate" type="date" value="${esc(e.date||'')}"><label for="pNote">Note</label><input id="pNote" value="${esc(e.note||'')}" placeholder="Ex. : renouveler en mairie, préavis d'un mois…"><button class="big" id="pSave">Enregistrer</button>${e.id?'<button class="big red" id="pDel">Supprimer</button>':''}<button class="big ghost" id="pNo">Annuler</button></div>`;
+    $('#pSave').onclick=()=>{const n=$('#pName').value.trim();if(!n){toast('Donne un nom au papier.');return}const v={id:e.id||Date.now().toString(36),name:n.slice(0,80),kind:$('#pKind').value,date:$('#pDate').value,note:$('#pNote').value.trim().slice(0,200)},i=PAP.findIndex(x=>x.id===v.id);if(i>=0)PAP[i]=v;else PAP.push(v);savePap();papEdit=null;papDraw();if(!cur.msgs.length)render()};
+    const del=$('#pDel');if(del)del.onclick=()=>{if(!confirm('Supprimer « '+e.name+' » ?'))return;PAP=PAP.filter(x=>x.id!==e.id);savePap();papEdit=null;papDraw();if(!cur.msgs.length)render()};
+    $('#pNo').onclick=()=>{papEdit=null;papDraw()};return;
+  }
+  const list=[...PAP].sort((a,c)=>(a.date||'9')<(c.date||'9')?-1:1);
+  b.innerHTML=`<div class="pact"><button id="pPhoto">📷<b>Papier ou ticket</b><span>en photo</span></button><button id="pHand">✍️<b>Ajouter</b><span>à la main</span></button><button id="pMail">✉️<b>Courrier</b><span>expliqué simplement</span></button><button id="pStop">✂️<b>Résilier</b><span>un abonnement</span></button></div><p class="label">Mes papiers${PAP.length?' · '+PAP.length:''}</p>`
+    +(list.map(p=>`<div class="pap"><div><b>${KINDS[p.kind]?KINDS[p.kind].split(' ')[0]:'📄'} ${esc(p.name)}</b>${papChip(p)}${p.note?`<span>${esc(p.note)}</span>`:''}</div>${p.date?`<button class="tb" data-ics="${esc(p.id)}">Rappel</button>`:''}<button class="tb" data-ed="${esc(p.id)}">Modifier</button></div>`).join('')||`<div class="card"><p class="hint">Ajoute ta carte d'identité, ton passeport, ton permis, ton assurance ou un ticket de caisse : Papio te prévient avant la date limite.</p></div>`)
+    +(list.some(p=>p.date)?'<button class="big ghost" id="pAll">Tous les rappels dans mon agenda</button>':'')
+    +`<p class="hint">Tes papiers restent dans ce téléphone. Une photo part seulement chez ton fournisseur IA pour lire le nom et la date ; elle n'est pas gardée.</p>`;
+  $('#pPhoto').onclick=()=>$('#pFile').click();
+  $('#pHand').onclick=()=>{papEdit={};papDraw()};
+  $('#pMail').onclick=()=>{closeL();setMode('chat');inp.value="Explique-moi ce courrier simplement : qui m'écrit, ce qu'on me demande, le montant et la date limite s'il y en a, et ce que je dois faire. Propose une réponse si besoin.";autosize();$('#fileIn').click()};
+  $('#pStop').onclick=()=>{closeL();setMode('chat');inp.value='Aide-moi à résilier un abonnement : le moyen le plus simple (bouton « résilier », en ligne ou lettre recommandée), le préavis, les frais éventuels, puis la lettre prête à envoyer. Mon abonnement : ';autosize();setTimeout(()=>{inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)},350)};
+  b.querySelectorAll('[data-ed]').forEach(x=>x.onclick=()=>{papEdit={...PAP.find(p=>p.id===x.dataset.ed)};papDraw()});
+  b.querySelectorAll('[data-ics]').forEach(x=>x.onclick=()=>papIcs(PAP.filter(p=>p.id===x.dataset.ics)));
+  const all=$('#pAll');if(all)all.onclick=()=>papIcs(PAP.filter(p=>p.date));
+}
+// Rappels : un fichier agenda (.ics) avec alertes 2 mois et 2 semaines avant, sans serveur.
+function papIcs(items){
+  const q=t=>String(t||'').replace(/[\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n'),ymd=d=>d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0'),stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  const ev=items.map(p=>{const d=new Date(p.date+'T12:00:00'),e=new Date(d);e.setDate(e.getDate()+1);
+    return['BEGIN:VEVENT','UID:'+p.id+'@mouns-ai','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+ymd(d),'DTEND;VALUE=DATE:'+ymd(e),'SUMMARY:'+q('Papio : fin de '+p.name),'DESCRIPTION:'+q((p.note?p.note+' — ':'')+'Rappel créé par MOUNS AI.'),...[['P60D','2 mois'],['P14D','2 semaines']].flatMap(([t,l])=>['BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-'+t,'DESCRIPTION:'+q(p.name+' expire dans '+l),'END:VALARM']),'END:VEVENT'].join('\r\n')});
+  dl(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MOUNS AI//Papio//FR',...ev,'END:VCALENDAR'].join('\r\n')+'\r\n',items.length>1?'papio-rappels.ics':'papio-rappel.ics','text/calendar');
+  toast("Ouvre le fichier téléchargé pour l'ajouter à ton agenda : alerte 2 mois puis 2 semaines avant.");
+}
+const PAP_SYS='Tu lis la photo d\'un papier (document officiel, contrat, facture ou ticket de caisse). Réponds uniquement avec un objet JSON : {"nom": nom court et clair (ex. « Passeport de Mounir », « Lave-linge Bosch, Darty »), "type": "id", "passport", "permit", "vehicle", "insurance", "warranty", "sub" ou "other", "date_fin": date de fin de validité ou d\'échéance au format AAAA-MM-JJ, ou null si absente, "note": une phrase utile (où renouveler, préavis, numéro de contrat)}. Ticket de caisse ou facture d\'un produit neuf : type "warranty" et date_fin = date d\'achat + 2 ans (garantie légale de conformité), sauf garantie plus longue écrite. Carte d\'identité française délivrée entre 2004 et 2013 à un majeur : elle reste valable 5 ans après la date imprimée ; mets la vraie date et explique-le dans note. Ne recopie jamais un numéro de pièce d\'identité.';
+async function papAI(f){
+  const parts=[{text:PAP_SYS},{inline_data:{mime_type:f.mime,data:f.data}}];
+  if(S.pol){
+    const r=await fetch(POLC,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.pol},body:JSON.stringify({model:'openai/gpt-6.2-sol',reasoning_effort:'low',messages:[{role:'user',content:toOA(parts)}]})});
+    if(r.ok)return(await r.json()).choices[0].message.content||'';
+    if(!S.key)throw await polErr(r);
+  }
+  if(S.key){
+    const[r]=await gfetch('generateContent',{contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json',thinkingConfig:{thinkingLevel:'low'}}},undefined,models());
+    const j=await r.json();return((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(x=>x.text||'').join('');
+  }
+  throw new Error('connecte Pollinations ou ajoute une clé Google dans les Réglages');
+}
+$('#pFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(f.size>20e6){toast('Fichier trop lourd (20 Mo max).');return}
+  $('#pBody').innerHTML='<div class="card"><p class="hint">Papio lit ton papier…</p></div>';
+  let v;
+  try{const t=await papAI(await readFile(f)),m=t.match(/\{[\s\S]*\}/);v=JSON.parse(m?m[0]:t)}
+  catch(err){papEdit={hint:'Lecture automatique impossible ('+err.message+'). Remplis à la main.'};papDraw();return}
+  papEdit={name:String(v.nom||'').slice(0,80),kind:KINDS[v.type]?v.type:'other',date:/^\d{4}-\d{2}-\d{2}$/.test(v.date_fin||'')?v.date_fin:'',note:String(v.note||'').slice(0,200),hint:'Vérifie surtout la date, puis enregistre.'};papDraw();
+};
+$('#pBack').onclick=closeL;
+$('#bPapio').onclick=()=>{papEdit=null;papDraw();switchL('#papio')};
 readInvite();
 if(pendingInvite())setTimeout(()=>$('#bMsg').click(),300);else if(M.nsec)msgStart().then(msgDot).catch(()=>{});
 if(location.pathname.includes('/beta/')){$('#betaTag').hidden=false;document.title='MOUNS bêta'}
