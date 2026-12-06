@@ -359,6 +359,21 @@ with sync_playwright() as p:
     pg.wait_for_selector('.msg.m .body >> text=Je patiente', timeout=8000)
     pg.wait_for_selector('.msg.m .media img', timeout=15000)
     assert len(icap) == 2 and pg.get_attribute('.msg.m .media img', 'src').startswith('data:image/')
+    # 2.13 : Google surchargé (503 sur tous les modèles) -> MOUNS passe tout seul au cerveau suivant
+    g503 = []
+    def gbusy(route):
+        g503.append(route.request.url)
+        route.fulfill(status=503, headers={**CORS, 'content-type': 'application/json'}, body='{"error":{"message":"This model is currently experiencing high demand."}}')
+    def free3(route):
+        if route.request.method == 'OPTIONS':
+            return route.fulfill(status=204, headers=CORS)
+        route.fulfill(status=200, headers={**CORS, 'content-type': 'text/event-stream'}, body='data: ' + json.dumps({"choices": [{"delta": {"content": "Réponse de secours"}}]}) + '\n\ndata: [DONE]\n\n')
+    ctx.unroute('https://generativelanguage.googleapis.com/**'); ctx.route('https://generativelanguage.googleapis.com/**', gbusy)
+    ctx.unroute('https://text.pollinations.ai/**'); ctx.route('https://text.pollinations.ai/**', free3)
+    pg.evaluate("localStorage.setItem('mouns.settings', JSON.stringify({key:'TEST',web:false}))"); pg.reload(); pg.wait_for_selector('.hello')
+    pg.fill('#inp', 'Bonjour'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend'); pg.wait_for_selector('.msg.m .mact', timeout=15000)
+    body = pg.inner_text('.msg.m .body')
+    assert 'Réponse de secours' in body and 'réponse via Gratuit' in body and len(g503) >= 2 and '503' not in body, body
     b.close()
 srv.terminate()
 print('ERRORS:', errs or 'none')

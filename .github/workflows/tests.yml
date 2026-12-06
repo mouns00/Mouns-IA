@@ -14,3 +14,4 @@ jobs:
       - run: pip install playwright websockets && python -m playwright install --with-deps chromium
       - run: python tests/run_tests.py
       - run: python tests/test_messaging.py
+      - run: python tests/test_papio.py
