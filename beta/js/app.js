@@ -681,10 +681,11 @@ function loadLocal(){
     if(!id)throw new Error('Modèle hors ligne introuvable.');
     engine=await w.CreateMLCEngine(id,prog);
     // Certains téléphones calculent mal en demi-précision (réponses incohérentes) : petit test, sinon version 32 bits.
-    if(!S.localModel){
+    // Test à chaque démarrage de la version légère : si elle répond du charabia, on passe en 32 bits.
+    if(id.includes('q4f16')){
       let ok=true;try{const t=await engine.chat.completions.create({messages:[{role:'user',content:'Réponds seulement par le mot : bonjour'}],temperature:0,max_tokens:8});ok=/bonjour/i.test(t.choices[0].message.content||'')}catch(e){}
       const f32=[id.replace('q4f16_1','q4f32_1'),'Qwen2.5-1.5B-Instruct-q4f32_1-MLC'].find(x=>x!==id&&ids.includes(x));
-      if(!ok&&f32){try{await engine.unload()}catch(e){}engine=null;status('Réglage du cerveau hors ligne pour ton téléphone…');id=f32;engine=await w.CreateMLCEngine(id,prog)}
+      if(!ok&&f32){try{await engine.unload()}catch(e){}engine=null;S.localModel=f32;S.localReady=false;saveS();if(!navigator.onLine)throw new Error("Le cerveau hors ligne n'est pas adapté à ton téléphone. Reconnecte-toi une fois au Wi-Fi (sans mode avion) : MOUNS téléchargera une version fiable, puis il marchera en mode avion.");status('Réglage du cerveau hors ligne pour ton téléphone (téléchargement, une seule fois)…');id=f32;engine=await w.CreateMLCEngine(id,prog)}
       S.localModel=id;
     }
     S.localReady=true;saveS();status('');syncBrain();return engine;
@@ -713,7 +714,7 @@ async function askLocal1(a,upd){
     a.wait='Je m’adapte à ton téléphone (téléchargement, une seule fois)…';upd();return askLocal1(a,upd);
   }
 }
-const GARB=t=>{const n=(t.match(/[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Hebrew}\uFFFD]/gu)||[]).length;return n>=3&&n/t.length>.03};
+const GARB=t=>{const n=(t.match(/[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Hebrew}\uFFFD]/gu)||[]).length;return (n>=3&&n/t.length>.03)||/[a-z][\u0600-\u06FF]|[\u0600-\u06FF][a-z]|getContext|Value='/.test(t)};
 
 // --- Envoi ---
 // « Génère / trouve / montre-moi une image ou une photo de… » : MOUNS passe tout seul en mode Image pour ce message.
