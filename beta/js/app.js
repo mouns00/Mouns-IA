@@ -382,7 +382,18 @@ function fetchT(u,o,ms=20000){
 const FREE='https://text.pollinations.ai/openai';
 async function askFree(a,upd,signal){
   const cs=contents();
-  if(cs.length&&cs[cs.length-1].parts.some(p=>p.inline_data))throw new Error('Pour lire une photo ou un document, connecte Pollinations dans les Réglages : un bouton, gratuit.');
+  const lastP=cs.length?cs[cs.length-1].parts:[];
+  if(lastP.some(p=>p.inline_data)){
+    // Lecture gratuite dans le téléphone (OCR) : le texte de la photo est envoyé au mode gratuit.
+    if(lastP.some(p=>p.inline_data&&!p.inline_data.mime_type.startsWith('image/')))throw new Error('Pour un PDF, envoie plutôt une photo ou une capture de la page.');
+    a.wait='Je lis ton image…';upd();
+    if(!window.Tesseract)await new Promise((ok,ko)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';x.onload=ok;x.onerror=()=>ko(new Error('Lecteur de texte indisponible, réessaie.'));document.head.appendChild(x)});
+    for(const p of lastP)if(p.inline_data){
+      const t=(await Tesseract.recognize(`data:${p.inline_data.mime_type};base64,${p.inline_data.data}`,'fra+eng')).data.text.trim();
+      p.text=t?'[Texte lu sur la photo]\n'+t:'[Photo sans texte lisible : je ne peux lire que le texte des images.]';delete p.inline_data;
+    }
+    a.wait='Je réfléchis…';upd();
+  }
   const body=JSON.stringify({model:'openai-fast',stream:true,seed:Math.floor(Math.random()*1e9),messages:[{role:'system',content:sys()},...cs.map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))]});
   for(let k=0;;k++){
     let r;try{r=await fetchT(FREE,{method:'POST',headers:{'Content-Type':'application/json'},body,signal})}catch(e){if(e.name==='AbortError')throw e;r={ok:false,status:0}}
