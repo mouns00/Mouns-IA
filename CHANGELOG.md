@@ -1,6 +1,6 @@
 # Journal des versions de MOUNS
 
-## 2.12 bêta (MOUNS cherche lui-même, mode vocal de groupe)
+## 2.12 (6 décembre 2026, validée par Mouns : MOUNS cherche lui-même, mode vocal de groupe)
 - MOUNS fait ses recherches lui-même, gratuitement et sans clé : lieux et horaires (OpenStreetMap), lecture des sites officiels, Wikipédia, météo (Open-Meteo), actualités de la semaine. Il ne renvoie plus vers « vérifiez vous-même » : il donne tout ce qu'il trouve, avec les sources.
 - Dans la discussion : recherche lancée toute seule pour les questions d'horaires, d'adresse, de prix, de météo, d'actualité… (« 🔎 Je cherche… » pendant ce temps).
 - Dans les groupes : @MOUNS cherche aussi, et ajoute ses sources (liens cliquables).
