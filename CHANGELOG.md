@@ -1,6 +1,6 @@
 # Journal des versions de MOUNS
 
-## 2.11 bêta (groupes, fichiers, vocal, éphémère, hors ligne)
+## 2.11 (6 décembre 2026, validée par Mouns : groupes, fichiers, vocal, éphémère, hors ligne)
 - @MOUNS dans les groupes : il répond aussi quand un invité sans clé l'appelle (mode gratuit), il répond à la personne qui l'a appelé, et beaucoup plus vite (appel lancé tout de suite, modèles rapides, « MOUNS écrit… » pendant l'attente).
 - Photos, vidéos, PDF et tous les fichiers (50 Mo max), chiffrés dans le téléphone avant l'envoi puis stockés chiffrés sur nostr.download.
 - Messages vocaux : touche le micro, parle, touche à nouveau pour envoyer (✕ pour annuler).
