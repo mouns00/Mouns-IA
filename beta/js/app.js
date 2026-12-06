@@ -377,6 +377,73 @@ async function askFree(a,upd,signal){
     const e=new Error("Le mode gratuit sans compte n'est pas disponible en ce moment. Touche « Connecter Pollinations » : c'est gratuit et sans code à copier.");e.free=1;throw e;
   }
 }
+// --- Recherche faite par MOUNS lui-même : outils gratuits, sans clé (OpenStreetMap, sites web, Wikipédia, Open-Meteo, actualités) ---
+const RSYS="\n\nRECHERCHE : tu as des outils (chercher_lieu, lire_page, wikipedia, meteo, actualites). Pour toute info réelle ou récente (horaires, adresse, téléphone, prix, météo, actualité, vérification), utilise-les toi-même avant de répondre ; ne demande jamais à l'utilisateur de vérifier à ta place. Pour un lieu : chercher_lieu, puis lire_page sur son site s'il en a un. Donne toutes les infos trouvées (adresse, horaires, téléphone, site, prix), clairement. Si un détail reste introuvable, dis précisément ce que tu as vérifié et donne le moyen le plus direct de l'obtenir (le numéro trouvé, par exemple).";
+const ASKWEB=/\b(horaires?|ouvert|ouverture|fermé|fermeture|adresse|t[ée]l[ée]phone|num[ée]ro|o[uù] (se trouve|est|sont)|pr[eè]s d|autour d|itin[ée]raire|m[ée]t[ée]o|temps qu.il fait|pleuvoir|pluie|actualit[ée]s?|news|aujourd.hui|ce soir|demain|ce week-?end|cette semaine|derni[eè]re?s?|r[ée]cents?|prix|tarifs?|co[uû]te|v[ée]rifie|cherche|trouve|recherche|r[ée]sultats?|scores?|matchs?|programme|restaurants?|fermes?|mus[ée]es?|magasins?|boutiques?|parcs?|zoo|piscines?|cin[ée]ma|qui est)\b/i;
+const fn=(name,description,props)=>({type:'function',function:{name,description,parameters:{type:'object',properties:Object.fromEntries(Object.entries(props).map(([k,v])=>[k,{type:'string',description:v}])),required:[Object.keys(props)[0]]}}});
+const TOOLS=[fn('chercher_lieu',"Trouve un lieu, commerce, restaurant, ferme, musée, administration… : adresse, horaires d'ouverture, téléphone, site web (OpenStreetMap).",{nom:'Nom du lieu',ville:'Ville ou région'}),fn('lire_page',"Lit le texte d'une page web : site officiel trouvé, article, page d'horaires…",{url:'Adresse complète https://…'}),fn('wikipedia','Cherche dans Wikipédia : personnes, lieux, histoire, sciences, œuvres…',{recherche:'Sujet à chercher'}),fn('meteo','Météo actuelle et des prochains jours pour une ville.',{ville:'Ville'}),fn('actualites',"Articles de presse récents (7 jours) sur un sujet : actualité, sport, sorties, prix…",{sujet:'Sujet en quelques mots'})];
+const STEP={chercher_lieu:'🔎 Je cherche le lieu…',lire_page:'📄 Je lis le site…',wikipedia:'📚 Je consulte Wikipédia…',meteo:'🌤️ Je regarde la météo…',actualites:'📰 Je lis les actualités…'};
+const WMO=c=>c===0?'ciel dégagé':c<=3?'partiellement nuageux':c<=48?'brouillard':c<=57?'bruine':c<=67?'pluie':c<=77?'neige':c<=82?'averses':c<=86?'averses de neige':'orages';
+async function runTool(n,x,src){
+  const j=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
+  try{
+    if(n==='chercher_lieu'){
+      const q=[x.nom,x.ville].filter(Boolean).join(' ');
+      let l=await j(`https://nominatim.openstreetmap.org/search?format=jsonv2&extratags=1&limit=3&accept-language=fr&q=${encodeURIComponent(q)}`);
+      if(!l.length&&x.ville)l=await j(`https://nominatim.openstreetmap.org/search?format=jsonv2&extratags=1&limit=3&accept-language=fr&q=${encodeURIComponent(x.nom)}`);
+      if(!l.length)return `Aucun résultat sur OpenStreetMap pour « ${q} ».`;
+      src.push({t:'OpenStreetMap',u:`https://www.openstreetmap.org/${l[0].osm_type}/${l[0].osm_id}`});
+      return JSON.stringify(l.map(p=>{const e=p.extratags||{};return{nom:p.name,adresse:p.display_name,type:p.type,horaires:e.opening_hours,telephone:e.phone||e['contact:phone'],site:e.website||e['contact:website'],email:e.email||e['contact:email']}}));
+    }
+    if(n==='lire_page'){
+      const u=String(x.url||'');if(!/^https?:\/\/[^\s]+$/.test(u))return 'Adresse invalide.';
+      const r=await fetch('https://r.jina.ai/'+u);if(!r.ok)return `Page illisible (${r.status}).`;
+      src.push({t:new URL(u).hostname.replace(/^www\./,''),u});return (await r.text()).slice(0,6000);
+    }
+    if(n==='wikipedia'){
+      const s=await j(`https://fr.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(x.recherche||'')}&format=json&origin=*&srlimit=1`);
+      const t=s.query&&s.query.search[0];if(!t)return 'Rien trouvé sur Wikipédia.';
+      const pg=await j(`https://fr.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(t.title)}`);
+      src.push({t:'Wikipédia',u:(pg.content_urls&&pg.content_urls.desktop&&pg.content_urls.desktop.page)||`https://fr.wikipedia.org/wiki/${encodeURIComponent(t.title)}`});
+      return `${pg.title} : ${pg.extract}`;
+    }
+    if(n==='meteo'){
+      const g=await j(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(x.ville||'')}&count=1&language=fr`),c=g.results&&g.results[0];
+      if(!c)return 'Ville introuvable.';
+      const w=await j(`https://api.open-meteo.com/v1/forecast?latitude=${c.latitude}&longitude=${c.longitude}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4`);
+      src.push({t:'Open-Meteo',u:'https://open-meteo.com/'});
+      return JSON.stringify({lieu:[c.name,c.admin1,c.country].filter(Boolean).join(', '),maintenant:{...w.current,ciel:WMO(w.current.weather_code)},jours:w.daily.time.map((d,i)=>({jour:d,ciel:WMO(w.daily.weather_code[i]),min:w.daily.temperature_2m_min[i],max:w.daily.temperature_2m_max[i],risque_pluie:w.daily.precipitation_probability_max[i]+' %'}))});
+    }
+    if(n==='actualites'){
+      const d=await j(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent((x.sujet||'')+' sourcelang:french')}&mode=artlist&format=json&maxrecords=8&sort=datedesc&timespan=7d`),a=(d.articles||[]).slice(0,8);
+      if(!a.length)return 'Aucun article récent trouvé.';
+      a.slice(0,3).forEach(z=>src.push({t:z.domain,u:z.url}));
+      return JSON.stringify(a.map(z=>({titre:z.title,site:z.domain,date:z.seendate,url:z.url})));
+    }
+  }catch(e){return `Source indisponible pour le moment (${e.message}). Essaie un autre outil.`}
+  return 'Outil inconnu.';
+}
+// Conversation avec outils (format OpenAI) : le modèle cherche lui-même, puis répond.
+async function toolChat([url,h,model],msgs,signal,onStep,src){
+  for(let i=0;i<5;i++){
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({model,messages:msgs,tools:TOOLS,tool_choice:i<4?'auto':'none',...(url===FREE?{seed:Math.floor(Math.random()*1e9)}:{})}),signal});
+    if(!r.ok){const e=new Error(`Recherche impossible (${r.status}).`);e.status=r.status;throw e}
+    const m=(await r.json()).choices[0].message||{};
+    if(m.tool_calls&&m.tool_calls.length){
+      msgs.push({role:'assistant',content:m.content||'',tool_calls:m.tool_calls});
+      for(const c of m.tool_calls.slice(0,4)){
+        let x={};try{x=JSON.parse(c.function.arguments||'{}')}catch(e){}
+        if(onStep)onStep(STEP[c.function.name]||'🔎 Je cherche…');
+        msgs.push({role:'tool',tool_call_id:c.id,content:String(await runTool(c.function.name,x,src)).slice(0,6000)});
+      }
+      continue;
+    }
+    return String(m.content||'').trim();
+  }
+  return '';
+}
+const researcher=()=>S.pol?[POLC,{Authorization:'Bearer '+S.pol},'openai/gpt-6.2-sol']:S.groq?[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b']:[FREE,{},'openai-fast'];
+const uniqSrc=l=>l.filter((x,i)=>l.findIndex(y=>y.u===x.u)===i).slice(0,6);
 // --- Génie : les meilleurs modèles via Pollinations (OpenAI-compatible) ---
 const POLC='https://gen.pollinations.ai/v1/chat/completions';
 const POLM=m0=>m0==='app'?['openai/gpt-6.2-sol','moonshotai/kimi-k3','openai/gpt-5.6-sol']:['openai/gpt-6.2-sol','openai/gpt-5.6-sol','moonshotai/kimi-k3'];
@@ -540,8 +607,14 @@ async function respond(opts={}){
       const fresh=S.groq&&S.web&&!files&&m0==='chat'&&/\b(aujourd'hui|actualités?|news|derni(er|ère|ers|ères)|récents?|cette semaine|en ce moment|prix|cours|météo|scores?|résultats?)\b/i.test(u.text||'');
       const usePol=S.pol&&S.brainOn!=='local'&&!fresh&&(S.brainOn==='pol'||m0==='app'||S.deep||(files&&!S.key));
       const off=!navigator.onLine;
+      if(S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&ASKWEB.test(u.text||'')){
+        const src=[],pr=researcher(),msgs=[{role:'system',content:sys()+RSYS},...contents(12).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))];
+        a.wait='🔎 Je cherche…';upd();
+        try{a.text=await toolChat(pr,msgs,ctrl.signal,s=>{a.wait=s;upd()},src);if(a.text){a.model=pr[2];if(src.length)a.src=uniqSrc(src)}}catch(e){if(e.name==='AbortError')throw e}
+      }
       if(off&&S.brainOn!=='local'&&!S.localReady)throw new Error("Pas d'internet. Pour parler à MOUNS sans connexion, télécharge une fois le cerveau hors ligne dans les Réglages (avec le Wi-Fi).");
-      if(S.brainOn==='local'||off)await askLocal(a,upd);
+      if(a.text){}
+      else if(S.brainOn==='local'||off)await askLocal(a,upd);
       else if(usePol){
         try{await askPol(a,upd,ctrl.signal,m0)}
         catch(e){if(e.name==='AbortError'||a.text||!(S.groq||S.key))throw e;a.note=e.message+' Réponse via un autre cerveau.';if(S.groq&&!files)await askGroq(a,upd,ctrl.signal,m0);else await askGemini(a,upd,ctrl.signal,m0)}
@@ -791,7 +864,8 @@ function onWrap(ev){
   if(exp)m.exp=exp;if(tag('sys'))m.sys=1;
   if(r.kind===15){const u=String(r.content);if(!/^https:\/\//.test(u)||!/^[0-9a-f]{64}$/.test(tag('decryption-key')||'')||!/^[0-9a-f]{24}$/.test(tag('decryption-nonce')||''))return;m.text='';m.file={url:u,mime:String(tag('file-type')||'').slice(0,80),key:tag('decryption-key'),nonce:tag('decryption-nonce'),x:String(tag('x')||'').slice(0,64),size:+tag('size')||0,name:String(tag('filename')||'').slice(0,80),voice:+tag('voice')||0}}
   room.msgs.push(m);
-  if(m.ai&&room.speak&&r.created_at>=now-60&&mRoom===room.id&&$('#msgView').classList.contains('open'))speak(m.text);
+  if(gv&&gv.room===room.id&&r.created_at>=now-60&&(m.ai||r.pubkey!==myPk)&&!m.sys){gv.q.push(m.ai?m.text:m.file?`${nameOf(r.pubkey)} a envoyé ${m.file.voice?'un message vocal':'un fichier'}.`:`${nameOf(r.pubkey)} : ${m.text}`);if(rec&&!gv.hear)try{rec.abort()}catch(e){}}
+  else if(m.ai&&room.speak&&r.created_at>=now-60&&mRoom===room.id&&$('#msgView').classList.contains('open'))speak(m.text);
   room.msgs.sort((a,b)=>a.at-b.at);if(room.msgs.length>500)room.msgs.splice(0,room.msgs.length-500);
   room.t=Math.max(room.t,r.created_at);
   if(r.pubkey!==myPk&&!(mRoom===room.id&&mScreen==='room'&&$('#msgView').classList.contains('open')))room.unread++;
@@ -824,12 +898,20 @@ async function quickAI(sysTxt,user){
   throw new Error('MOUNS ne peut pas répondre pour le moment. Réessaie dans un instant.');
 }
 const mWait=new Set();
+// En groupe, MOUNS fait ses recherches lui-même (outils gratuits), du plus rapide au plus fiable.
+async function groupAI(user){
+  const base=[{role:'system',content:GROUP_SYS+RSYS},{role:'user',content:user}];
+  for(const pr of [S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],S.pol&&[POLC,{Authorization:'Bearer '+S.pol},'openai/gpt-5.4-nano'],[FREE,{},'openai-fast']].filter(Boolean)){
+    const src=[];try{const t=await toolChat(pr,base.slice(),null,null,src);if(t){const l=uniqSrc(src).slice(0,3);return t+(l.length?'\n\nSources : '+l.map(x=>x.u).join(' · '):'')}}catch(e){}
+  }
+  return quickAI(GROUP_SYS,user);
+}
 const asText=m=>m.file?(m.file.voice?'[message vocal]':`[fichier : ${m.file.name||m.file.mime}]`):m.text;
 async function mounsReply(room){
   mWait.add(room.id);msgDraw();
   try{
     const hist=room.msgs.filter(m=>!m.sys).slice(-20).map(m=>`${m.ai?'MOUNS':nameOf(m.from)} : ${asText(m)}`).join('\n');
-    const t=await quickAI(GROUP_SYS,hist);mWait.delete(room.id);if(t)await msgSend(room,t,true);
+    const t=await groupAI(hist);mWait.delete(room.id);if(t)await msgSend(room,t,true);
   }finally{mWait.delete(room.id);msgDraw()}
 }
 // --- Fichiers, photos, vidéos et messages vocaux : chiffrés dans le téléphone, puis stockés chiffrés ---
@@ -867,7 +949,26 @@ async function sendFile(room,file,name,voice){
     await msgSend(room,u.url,false,{kind:15,tags});toast('');
   }catch(e){toast(e.message||'Envoi impossible.')}
 }
-let mRecorder=null,mRecX=false,mRecTick=null;
+let mRecorder=null,mRecX=false,mRecTick=null,gv=null;
+// Mode vocal de groupe : tu parles, ta voix part en message ; dis « MOUNS » pour l'appeler ; les réponses sont lues à voix haute.
+const WAKE=/\b(mouns|moons|mounes|mounts|mounz|mounce)\b/i;
+function gvUI(){const on=!!gv&&mScreen==='room';$('#gvBar').hidden=!on;$('#mVoiceBtn').classList.toggle('on',!!gv)}
+function gvStop(){if(!gv)return;gv=null;try{if(rec)rec.abort()}catch(e){}stopSpeak();gvUI()}
+function gvStart(){if(!SR){toast('Le mode vocal demande Chrome.');return}if(!navigator.onLine){toast("Le mode vocal a besoin d'internet.");return}gv={room:mRoom,q:[],hear:false};gvUI();gvNext()}
+function gvNext(){
+  if(!gv)return;
+  if(mRoom!==gv.room||mScreen!=='room'||!$('#msgView').classList.contains('open')){gvStop();return}
+  const it=gv.q.shift();
+  if(it){$('#gvTxt').textContent='🔊 '+it.slice(0,90);speak(it,()=>setTimeout(gvNext,200));return}
+  $('#gvTxt').textContent="🎙️ Je t'écoute… (dis « MOUNS » pour lui parler)";gv.hear=false;
+  listen((t,err)=>{
+    if(!gv)return;
+    if(err==='not-allowed'){toast('Autorise le micro pour MOUNS.');gvStop();return}
+    if(err&&err!=='no-speech'&&err!=='aborted'){toast("Mode vocal arrêté : le micro ou la connexion ne répond pas.");gvStop();return}
+    if(t){const r=M.rooms[gv.room],call=WAKE.test(t);if(r){msgSend(r,call?t.replace(WAKE,'@MOUNS'):t,false).catch(()=>{});if(call)mounsReply(r).catch(e=>toast(e.message))}}
+    setTimeout(gvNext,250);
+  },p=>{if(gv){gv.hear=true;$('#gvTxt').textContent='🎙️ '+p}});
+}
 function recUI(t0){const on=!!mRecorder;$('#mForm').classList.toggle('rec',on);$('#mInp').placeholder=on?`● Enregistrement ${Math.floor((Date.now()-t0)/1000)} s… touche ■ pour envoyer`:"Message ou @MOUNS…";$('#mRecX').hidden=!on}
 async function recToggle(){
   if(mRecorder){mRecorder.stop();return}
@@ -908,7 +1009,7 @@ const timeOf=s=>new Date(s*1000).toLocaleTimeString('fr-FR',{hour:'2-digit',minu
 function msgDraw(){
   if(!$('#msgView').classList.contains('open'))return;
   const b=$('#mBody');if(!M.nsec)mScreen='setup';
-  $('#mForm').hidden=mScreen!=='room';$('#mMe').hidden=$('#mNew').hidden=!M.nsec||mScreen==='room'||mScreen==='info';$('#mInfo').hidden=mScreen!=='room';
+  $('#mForm').hidden=mScreen!=='room';$('#mMe').hidden=$('#mNew').hidden=!M.nsec||mScreen==='room'||mScreen==='info';$('#mInfo').hidden=mScreen!=='room';$('#gvBar').hidden=!(gv&&mScreen==='room');
   $('#mTitle').textContent=mScreen==='room'?roomName(M.rooms[mRoom]):mScreen==='info'?'Infos de la discussion':mScreen==='me'?'Mon profil':mScreen==='new'?'Nouvelle discussion':'Messages';
   if(mScreen==='setup'){
     const inv=pendingInvite();
@@ -928,7 +1029,7 @@ function msgDraw(){
   }else if(mScreen==='room'){
     const r=M.rooms[mRoom];r.unread=0;saveM();msgDot();
     const unknown=r.members.filter(p=>p!==myPk&&!M.contacts.some(c=>c.pk===p));
-    b.innerHTML='<p class="hint">Chiffré de bout en bout, photos et fichiers compris (stockés chiffrés sur nostr.download). Avec @MOUNS, les 20 derniers messages partent chez un fournisseur IA (Groq, Pollinations ou Google).</p>'+(r.ttl?`<p class="hint">⏱️ Messages éphémères : effacés après ${ttlName(r.ttl)}.</p>`:'')+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button></div></div>`:'')+(r.msgs.map((m,i)=>m.sys?`<p class="msys">${esc(m.text)}</p>`:`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}">${m.from!==myPk||m.ai?`<small>${m.ai?'MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}<div class="b">${m.file?fileHtml(m,i):esc(m.text)}</div><small>${timeOf(m.at)}${m.exp?' · ⏱️':''}${m.ai?` <button type="button" class="mspk" data-say="${i}" aria-label="Écouter MOUNS">🔊</button>`:''}</small></div>`).join('')+(mWait.has(r.id)?'<div class="mm ai"><div class="b"><span class="dots"><i></i><i></i><i></i></span> MOUNS écrit…</div></div>':'')||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
+    b.innerHTML='<p class="hint">Chiffré de bout en bout, photos et fichiers compris (stockés chiffrés sur nostr.download). Avec @MOUNS, les 20 derniers messages partent chez un fournisseur IA (Groq, Pollinations ou Google).</p>'+(r.ttl?`<p class="hint">⏱️ Messages éphémères : effacés après ${ttlName(r.ttl)}.</p>`:'')+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button></div></div>`:'')+(r.msgs.map((m,i)=>m.sys?`<p class="msys">${esc(m.text)}</p>`:`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}">${m.from!==myPk||m.ai?`<small>${m.ai?'MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}<div class="b">${m.file?fileHtml(m,i):esc(m.text).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u.length>42?u.slice(0,42)+'…':u}</a>`)}</div><small>${timeOf(m.at)}${m.exp?' · ⏱️':''}${m.ai?` <button type="button" class="mspk" data-say="${i}" aria-label="Écouter MOUNS">🔊</button>`:''}</small></div>`).join('')+(mWait.has(r.id)?'<div class="mm ai"><div class="b"><span class="dots"><i></i><i></i><i></i></span> MOUNS écrit…</div></div>':'')||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
     const ua=$('#uAdd');if(ua)ua.onclick=()=>{for(const p of unknown){const n=(prompt('Prénom de ce contact ?',(M.names||{})[p]||'')||'').trim();if(n)M.contacts.push({pk:p,name:n})}saveM();msgDraw()};
     const ub=$('#uBlock');if(ub)ub.onclick=()=>{M.blocked.push(...unknown);delete M.rooms[mRoom];mRoom=null;mScreen='list';saveM();msgDraw()};
     b.querySelectorAll('[data-f]').forEach(el=>{const m=r.msgs[+el.dataset.f];if(m&&m.file)getFile(m.file).then(u=>{el.src=u}).catch(()=>el.replaceWith(Object.assign(document.createElement('span'),{className:'hint',textContent:'Fichier expiré ou introuvable.'})))});
@@ -954,12 +1055,14 @@ function msgDraw(){
   }
 }
 $('#bMsg').onclick=async()=>{goL('#msgView');mScreen='list';mRoom=null;$('#mBody').innerHTML='<p class="hint">Chargement…</p>';try{await msgStart()}catch(e){$('#mBody').innerHTML=`<p class="err">${esc(e.message)}</p>`;return}applyInvite();msgDraw()};
-$('#mBack').onclick=()=>{if(mScreen==='info'){mScreen='room';msgDraw();return}if(mScreen==='room'||mScreen==='me'||mScreen==='new'){if(M.nsec){mScreen='list';mRoom=null;msgDraw();return}}closeL()};
+$('#mBack').onclick=()=>{gvStop();if(mScreen==='info'){mScreen='room';msgDraw();return}if(mScreen==='room'||mScreen==='me'||mScreen==='new'){if(M.nsec){mScreen='list';mRoom=null;msgDraw();return}}closeL()};
 $('#mMe').onclick=()=>{mScreen='me';msgDraw()};
 $('#mInfo').onclick=()=>{mScreen='info';msgDraw()};
 $('#mAtt').onclick=()=>$('#mFile').click();
 $('#mFile').onchange=async e=>{const r=M.rooms[mRoom],fs=[...e.target.files];e.target.value='';for(const f of fs)await sendFile(r,f,f.name)};
 $('#mRec').onclick=recToggle;
+$('#mVoiceBtn').onclick=()=>gv?gvStop():gvStart();
+$('#gvStop').onclick=gvStop;
 $('#mRecX').onclick=()=>{mRecX=true;if(mRecorder)mRecorder.stop()};
 $('#mNew').onclick=()=>{mScreen='new';msgDraw()};
 $('#mForm').onsubmit=async e=>{

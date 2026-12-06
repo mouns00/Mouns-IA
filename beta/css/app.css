@@ -304,3 +304,9 @@ footer{border-top:0;background:transparent}
 .fn{display:block;font-size:12px;opacity:.8;margin-top:2px}
 .msys{text-align:center;font-size:12.5px;color:var(--mute);margin:10px 0}
 .mspk{font-size:13px;padding:0 4px;vertical-align:middle}
+
+/* v2.12 : recherche, mode vocal de groupe */
+#gvBar{display:flex;align-items:center;gap:8px;padding:8px 12px;width:100%;max-width:780px;margin:0 auto;font-size:13.5px;background:var(--panel2);border-top:1px solid var(--line)}
+#gvBar span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mVoiceBtn.on{background:var(--green);color:#fff;border-radius:50%}
+.mm .b a{color:inherit;text-decoration:underline;word-break:break-all}
