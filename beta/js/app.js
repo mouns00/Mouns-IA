@@ -14,7 +14,7 @@ const SAFE=['HARASSMENT','HATE_SPEECH','SEXUALLY_EXPLICIT','DANGEROUS_CONTENT'].
 const ICO={send:'<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',stop:'<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>'};
 const PH={chat:"Demande-moi n'importe quoi…",image:"Décris l'image à créer…",video:"Décris la vidéo à créer…",app:"Décris l'appli ou le jeu à créer…"};
 const TAG={image:'Image',video:'Vidéo',app:'Appli / jeu'};
-const BN={groq:'Turbo',pol:'Génie',cloud:'Google',local:'Hors ligne'};
+const BN={groq:'Turbo',pol:'Génie',cloud:'Google',free:'Gratuit',local:'Hors ligne'};
 const APPNOTE="\n\n[Mode appli : livre un seul fichier HTML complet et autonome dans un bloc ```html, prévu pour un téléphone tactile.]";
 const VOICENOTE="\n\n[Réponse orale : courte et naturelle, sans markdown, sans liste, sans emoji.]";
 const SUG=[['Crée-moi un jeu','de course de motos sur téléphone','app'],['Dessine','un petit tigre algérien style dessin animé','image'],['Quoi de neuf','sur GTA 6 cette semaine ?','chat'],['Explique-moi','un courrier : joins une photo','file'],['Écris-moi','5 idées de vidéos TikTok virales','chat'],['Aide-moi','à lancer un business rentable','chat']];
@@ -84,7 +84,7 @@ function md(t){
 const TOOLS=[['image','Image','<path d="M4 5h16v14H4z"/><path d="m4 15 4-4 4 4 3-3 5 5"/><circle cx="15" cy="9" r="1.5"/>'],['app','Appli / jeu','<path d="m8 9-4 3 4 3M16 9l4 3-4 3M13 6l-2 12"/>'],['file','Document','<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>'],['voice','Voix','<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>']];
 function hello(){
   const rec=chats.filter(c=>c.msgs.length&&c!==cur).slice(0,3);
-  return `<div class="hello"><img src="icon-512.png" alt="Logo MOUNS AI"><h1>MOUNS <span>AI</span></h1><p class="slogan">Une IA. Plusieurs intelligences. Des résultats concrets.</p><p class="sub">Votre assistant intelligent pour réfléchir, créer, rechercher et développer vos projets.</p>${S.key||S.groq||S.pol?'':'<button class="big" id="hSetup">Activer MOUNS (gratuit)</button>'}<div class="tools4">${TOOLS.map(t=>`<button data-t="${t[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${t[2]}</svg>${t[1]}</button>`).join('')}</div>${dailyCards()}<p class="label">Missions</p><div class="sugg">${SUG.map((s,i)=>`<button data-s="${i}"><b>${s[0]}</b>${s[1]}</button>`).join('')}</div>${rec.length?`<p class="label">Reprendre</p><div class="recent">${rec.map(c=>`<button data-c="${esc(c.id)}">${esc(c.title)}</button>`).join('')}</div>`:''}</div>`;
+  return `<div class="hello"><img src="icon-512.png" alt="Logo MOUNS AI"><h1>MOUNS <span>AI</span></h1><p class="slogan">Une IA. Plusieurs intelligences. Des résultats concrets.</p><p class="sub">Votre assistant intelligent pour réfléchir, créer, rechercher et développer vos projets.</p>${S.key||S.groq||S.pol?'':'<button class="boost" id="hSetup">⚡ MOUNS marche déjà, gratuitement. Touche ici pour le booster : Génie, lecture de photos, voix naturelle.</button>'}<div class="tools4">${TOOLS.map(t=>`<button data-t="${t[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${t[2]}</svg>${t[1]}</button>`).join('')}</div>${dailyCards()}<p class="label">Missions</p><div class="sugg">${SUG.map((s,i)=>`<button data-s="${i}"><b>${s[0]}</b>${s[1]}</button>`).join('')}</div>${rec.length?`<p class="label">Reprendre</p><div class="recent">${rec.map(c=>`<button data-c="${esc(c.id)}">${esc(c.title)}</button>`).join('')}</div>`:''}</div>`;
 }
 function sugg(i){
   const s=SUG[i];
@@ -351,6 +351,24 @@ async function askGroq(a,upd,signal,m0){
   throw last;
 }
 
+// --- Gratuit, sans clé ni compte : Pollinations anonyme (texte seulement, débit limité) ---
+const FREE='https://text.pollinations.ai/openai';
+async function askFree(a,upd,signal){
+  const cs=contents();
+  if(cs.length&&cs[cs.length-1].parts.some(p=>p.inline_data))throw new Error('Pour lire une photo ou un document, connecte Pollinations dans les Réglages : un bouton, gratuit.');
+  const body=JSON.stringify({model:'openai-fast',stream:true,seed:Math.floor(Math.random()*1e9),messages:[{role:'system',content:sys()},...cs.map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))]});
+  for(let k=0;;k++){
+    let r;try{r=await fetch(FREE,{method:'POST',headers:{'Content-Type':'application/json'},body,signal})}catch(e){if(e.name==='AbortError')throw e;r={ok:false,status:0}}
+    if(r.ok){
+      await readSSE(r,j=>{const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(d&&d.content){a.text+=d.content;a.wait=''}if(j.model)a.model=j.model;upd()});
+      if(!a.text)throw new Error('Pas de réponse. Réessaie.');
+      a.model=a.model||'openai-fast';return;
+    }
+    if(r.status===429&&k<2){a.wait='Mode gratuit : je fais la queue quelques secondes…';upd();await new Promise(ok=>setTimeout(ok,7000));continue}
+    if(r.status===429)throw new Error('Le mode gratuit est très demandé : réessaie dans une minute, ou connecte Pollinations dans les Réglages (gratuit, sans code) pour passer devant.');
+    const e=new Error("Le mode gratuit sans compte n'est pas disponible en ce moment. Touche « Connecter Pollinations » : c'est gratuit et sans code à copier.");e.free=1;throw e;
+  }
+}
 // --- Génie : les meilleurs modèles via Pollinations (OpenAI-compatible) ---
 const POLC='https://gen.pollinations.ai/v1/chat/completions';
 const POLM=m0=>m0==='app'?['openai/gpt-6.2-sol','moonshotai/kimi-k3','openai/gpt-5.6-sol']:['openai/gpt-6.2-sol','openai/gpt-5.6-sol','moonshotai/kimi-k3'];
@@ -484,7 +502,6 @@ async function send(text,opts={}){
   if(!text&&!pending.length)return;
   const m0=opts.voice?'voice':mode;
   if(S.brainOn==='local'&&(m0==='image'||m0==='video'||pending.length)){toast('Hors ligne, MOUNS fait seulement la discussion texte.');return}
-  if(S.brainOn!=='local'&&!S.key&&!S.groq&&!S.pol&&m0!=='image'){openSettings("Connecte d'abord Pollinations (un bouton) ou colle une clé gratuite Groq ou Google pour activer MOUNS.");return}
   if(!opts.voice)inp.value='';
   const u={role:'user',text:text||'Regarde ce fichier.',mode:m0,files:pending};pending=[];renderFiles();autosize();
   if(!cur.msgs.length)cur.title=(text||u.files[0].name).slice(0,50);
@@ -513,11 +530,13 @@ async function respond(opts={}){
         try{await askGroq(a,upd,ctrl.signal,m0)}
         catch(e){if(e.name==='AbortError'||!S.key||a.text)throw e;a.note='Turbo indisponible pour le moment : réponse via Google.';await askGemini(a,upd,ctrl.signal,m0)}
       }
+      else if(!S.key)await askFree(a,upd,ctrl.signal);
       else await askGemini(a,upd,ctrl.signal,m0);
     }
   }catch(e){
     if(e.name==='AbortError')a.text+=(a.text?'\n\n':'')+'_(arrêté)_';
     else a.err=e instanceof TypeError?'Connexion impossible. Vérifie internet et réessaie.':(e.message||String(e));
+    if(e.free)setTimeout(()=>openSettings(e.message),400);
   }
   delete a.live;delete a.wait;busy=false;ctrl=null;memTake(a);
   fill(el,a,cur.msgs.indexOf(a));syncBtns();saveChats();scrollEnd();
@@ -546,7 +565,6 @@ function dictate(){
 function setV(c,s,t){$('#voice').className='open'+(c?' '+c:'');$('#vstate').textContent=s;if(t!=null)$('#vtext').textContent=t}
 function startVoice(){
   if(!SR){toast('Le mode vocal demande Chrome.');return}
-  if(S.brainOn!=='local'&&!S.key&&!S.groq&&!S.pol){openSettings("Connecte d'abord Pollinations (un bouton) ou colle une clé gratuite Groq ou Google pour activer MOUNS.");return}
   vActive=true;miss=0;openL('#voice');voiceLoop();
 }
 function voiceLoop(){
@@ -604,10 +622,10 @@ function openSettings(msg){
   $('#localInfo').textContent=engine?'Cerveau hors ligne prêt.':S.localReady?'Déjà téléchargé : il se recharge en quelques secondes.':'';
   ($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)('#setSheet');
 }
-function brains(){return[S.groq&&'groq',S.pol&&'pol',S.key&&'cloud',(S.localReady||engine)&&'local'].filter(Boolean)}
+function brains(){const b=[S.groq&&'groq',S.pol&&'pol',S.key&&'cloud'].filter(Boolean);if(!b.length)b.push('free');if(S.localReady||engine)b.push('local');return b}
 function syncBrain(){
   const l=brains();if(l.length&&!l.includes(S.brainOn))S.brainOn=l[0];
-  $('#modeTxt').textContent=BN[S.brainOn]||'En ligne';$('#bMode').dataset.b=S.brainOn;$('#bWeb').hidden=S.brainOn==='local';
+  $('#modeTxt').textContent=BN[S.brainOn]||'En ligne';$('#bMode').dataset.b=S.brainOn;$('#bWeb').hidden=S.brainOn==='local'||S.brainOn==='free';
 }
 function toggleBrain(){
   const l=brains();
@@ -756,7 +774,9 @@ async function quickAI(sysTxt,user){
     const[r]=await gfetch('generateContent',{system_instruction:{parts:[{text:sysTxt}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{thinkingConfig:{thinkingLevel:'low'}}},undefined,models());
     const j=await r.json();return((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(x=>x.text||'').join('').trim();
   }
-  throw new Error('Ajoute une clé Groq ou Google dans les réglages pour appeler MOUNS.');
+  const r=await fetch(FREE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai-fast',seed:Math.floor(Math.random()*1e9),messages:[{role:'system',content:sysTxt},{role:'user',content:user}]})});
+  if(r.ok){const t=(((await r.json()).choices[0].message.content)||'').trim();if(t)return t}
+  throw new Error('MOUNS ne peut pas répondre pour le moment. Réessaie dans un instant.');
 }
 async function mounsReply(room){
   const hist=room.msgs.slice(-20).map(m=>`${m.ai?'MOUNS':nameOf(m.from)} : ${m.text}`).join('\n');
