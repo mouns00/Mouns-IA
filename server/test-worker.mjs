@@ -1,0 +1,23 @@
+// Test du serveur sans Cloudflare : on simule Pollinations.
+import worker from './worker.js';
+const calls = [];
+globalThis.fetch = async (url, init) => { calls.push({ url, init }); return new Response(url.includes('/image/') ? 'IMG' : '{"ok":1}', { status: 200, headers: { 'Content-Type': url.includes('/image/') ? 'image/jpeg' : 'application/json' } }); };
+const env = { POLLEN_KEY: 'sk_SECRET' }, O = 'https://mouns00.github.io';
+const go = (path, init = {}, origin = O) => worker.fetch(new Request('https://mouns.example.workers.dev' + path, { ...init, headers: { ...(init.headers || {}), ...(origin ? { Origin: origin } : {}) } }), env);
+const ok = (c, m) => { if (!c) { console.error('ÉCHEC :', m); process.exit(1); } console.log('  ok :', m); };
+let r = await go('/', {}, 'https://pirate.example'); ok(r.status === 403, 'autre site refusé');
+r = await go('/', {}, ''); ok(r.status === 403, 'appel sans origine refusé');
+r = await go('/v1/chat/completions', { method: 'OPTIONS' }); ok(r.status === 204 && r.headers.get('Access-Control-Allow-Origin') === O, 'préflight CORS');
+r = await go('/'); ok(r.status === 200 && (await r.json()).ok, 'état du serveur');
+r = await go('/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'anthropic/claude-paye', messages: [{ role: 'user', content: 'salut' }], max_tokens: 99999 }) });
+let c = calls.at(-1), b = JSON.parse(c.init.body);
+ok(r.status === 200 && c.url === 'https://gen.pollinations.ai/v1/chat/completions' && c.init.headers.Authorization === 'Bearer sk_SECRET', 'texte relayé avec la clé cachée');
+ok(b.model === 'openai/gpt-6.2-sol' && b.max_tokens === 8000, 'modèle payant remplacé par un gratuit, longueur plafonnée');
+r = await go('/image/un%20fennec?model=autre&width=4000&height=512&seed=1');
+c = calls.at(-1); ok(r.headers.get('Content-Type') === 'image/jpeg' && c.url.includes('/image/un%20fennec?') && c.url.includes('model=black-forest-labs%2Fflux.1.1-pro') && c.url.includes('width=2048'), 'image relayée, modèle et taille contrôlés');
+r = await go('/v1/audio/speech', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: 'elevenlabs/eleven-v4', input: 'x'.repeat(5000), voice: 'fr-FR-Soleil' }) });
+b = JSON.parse(calls.at(-1).init.body); ok(b.model === 'microsoft/mai-voice-2.1' && b.input.length === 1200, 'voix : modèle gratuit, texte plafonné');
+let last; for (let i = 0; i < 40; i++) last = await go('/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"model":"openai/gpt-5.4-nano","messages":[]}' });
+ok(last.status === 429, 'limite de 30 demandes par minute et par appareil');
+r = await worker.fetch(new Request('https://x.dev/', { headers: { Origin: O } }), {}); ok(r.status === 503, 'sans secret : message clair');
+console.log('SERVEUR : TOUS LES TESTS PASSENT');

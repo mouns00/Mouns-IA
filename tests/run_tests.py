@@ -374,6 +374,31 @@ with sync_playwright() as p:
     pg.fill('#inp', 'Bonjour'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend'); pg.wait_for_selector('.msg.m .mact', timeout=15000)
     body = pg.inner_text('.msg.m .body')
     assert 'Réponse de secours' in body and 'réponse via Gratuit' in body and len(g503) >= 2 and '503' not in body, body
+    # 2.14 : serveur MOUNS configuré -> Génie, images et voix pour tout le monde, sans clé ni connexion
+    scap = []
+    def srvmock(route):
+        r = route.request
+        if r.method == 'OPTIONS':
+            return route.fulfill(status=204, headers=CORS)
+        scap.append((r.url, r.headers.get('authorization'), r.post_data))
+        if '/v1/chat/completions' in r.url:
+            return route.fulfill(status=200, headers={**CORS, 'content-type': 'text/event-stream'}, body='data: ' + json.dumps({"choices": [{"delta": {"content": "Via le serveur MOUNS"}}]}) + '\n\ndata: [DONE]\n\n')
+        if '/v1/audio/speech' in r.url:
+            return route.fulfill(status=200, headers={**CORS, 'content-type': 'audio/mpeg'}, body=b'ID3' + bytes(64))
+        return route.fulfill(status=200, headers={**CORS, 'content-type': 'image/png'}, body=open(ROOT + '/icon-192.png', 'rb').read())
+    ctx.route('https://mouns-test.workers.dev/**', srvmock)
+    pg.evaluate("localStorage.setItem('mouns.settings', JSON.stringify({server:'https://mouns-test.workers.dev'}))"); pg.reload(); pg.wait_for_selector('.hello')
+    assert pg.inner_text('#modeTxt') == 'Génie' and pg.locator('#hSetup').count() == 0
+    pg.fill('#inp', 'Bonjour'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend'); pg.wait_for_selector('.msg.m .mact', timeout=8000)
+    assert 'Via le serveur MOUNS' in pg.inner_text('.msg.m .body') and scap[-1][0].endswith('/v1/chat/completions') and scap[-1][1] is None
+    pg.click('#bPlus'); pg.click('#plusSheet [data-m=image]'); pg.fill('#inp', 'un fennec'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
+    pg.wait_for_selector('.msg.m:last-child .media img', timeout=10000)
+    assert any('/image/' in u for u, _, _ in scap) and pg.get_attribute('.msg.m:last-child .media img', 'src').startswith('data:image/')
+    pg.click('#bMenu'); pg.click('#bSet'); pg.wait_for_selector('#setSheet.open')
+    assert 'serveur MOUNS' in pg.inner_text('#polInfo')
+    pg.click('#bVoiceTest'); pg.wait_for_timeout(800)
+    assert any(u.endswith('/v1/audio/speech') and a is None for u, a, _ in scap)
+    pg.keyboard.press('Escape')
     b.close()
 srv.terminate()
 print('ERRORS:', errs or 'none')

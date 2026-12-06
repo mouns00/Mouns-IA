@@ -15,3 +15,4 @@ jobs:
       - run: python tests/run_tests.py
       - run: python tests/test_messaging.py
       - run: python tests/test_papio.py
+      - run: node server/test-worker.mjs

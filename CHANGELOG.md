@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 2.14 bêta (serveur MOUNS prêt)
+- Serveur MOUNS (dossier server/, Cloudflare Worker) : relaie vers Pollinations avec la clé de Mouns rangée dans Cloudflare, réservé à l'appli, modèles gratuits seulement, 30 demandes par minute et par appareil. Testé sans Cloudflare (server/test-worker.mjs).
+- L'appli sait utiliser ce serveur : dès que son adresse est renseignée, tout le monde a le Génie, les belles images et la voix naturelle sans rien faire. Le compte Pollinations personnel reste possible et passe en premier.
+
 ## 2.13 (6 décembre 2026, validée par Mouns : images gratuites fiables, chaîne de secours, Papio testé)
 - Plus d'image « Busy right now » ou « Free limit reached » : MOUNS lit la vraie réponse du service gratuit, patiente le temps demandé (compte à rebours affiché) puis montre la vraie image.
 - Si le service gratuit reste saturé, MOUNS le dit clairement et propose « Connecter Pollinations » (gratuit, sans attente).
