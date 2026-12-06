@@ -1,4 +1,4 @@
-/* MOUNS AI — un compagnon franc et chaleureux, porté par le petit tigre aux couleurs de l'Algérie.
+/* MOUNS AI — un compagnon franc et chaleureux, porté par le petit fennec aux couleurs de l'Algérie.
    Thème sombre par défaut ; thème clair avec data-theme="light" sur <html>. Police Rubik (latin + arabe). */
 :root{color-scheme:dark;--bg:#0b120e;--panel:#111a15;--panel2:#18231d;--line:#25332b;--ink:#eef3ef;--mute:#98a89f;--green:#006233;--red:#d21034;--link:#7fe0a9;--err:#ff9eac;--code:#050806;--card:linear-gradient(135deg,#1b0f13,#0d1a13);--glass:rgba(11,18,14,.85)}
 :root[data-theme=light]{color-scheme:light;--bg:#f5f7f5;--panel:#fff;--panel2:#eef2ef;--line:#d8e0da;--ink:#0d1611;--mute:#56635b;--link:#0b7a43;--err:#b3122d;--code:#f0f3f1;--card:linear-gradient(135deg,#fff3f5,#eef8f2);--glass:rgba(245,247,245,.88)}

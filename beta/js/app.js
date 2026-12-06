@@ -27,7 +27,7 @@ function sys(local){
   const me=(S.about?`\n\nCe que tu sais sur l'utilisateur :\n${S.about}`:'')+facts;
   const memRule=S.memOn!==false?"\n\nMÉMOIRE : quand l'utilisateur t'apprend un fait durable sur lui (prénom, ville, métier, projets, goûts, façon de répondre qu'il préfère) ou te demande de retenir quelque chose, termine ta réponse par une ligne [[retenir: le fait en une phrase courte]], une par fait nouveau, jamais pour un fait déjà connu. S'il te demande d'oublier quelque chose, termine par [[oublier: le fait]]. Ne retiens jamais de données sensibles (santé, argent, numéros de papiers, religion, politique) sauf s'il le demande clairement. Pas besoin de l'annoncer : l'appli affiche ce qui est retenu.":'';
   if(local)return `Tu es MOUNS, l'IA hors ligne créée par Mouns. Réponds dans la langue de l'utilisateur, court et direct, sans morale. Si tu n'es pas sûr, dis-le. Tu n'as pas accès à internet.${me}\nNous sommes le ${d}.`;
-  return `Tu es MOUNS, une intelligence artificielle créée par Mounir Ouali, dit Mouns. Ton emblème est un petit tigre aux couleurs de l'Algérie.
+  return `Tu es MOUNS, une intelligence artificielle créée par Mounir Ouali, dit Mouns. Ton emblème est un petit fennec aux couleurs de l'Algérie.
 
 Ta méthode :
 - Comprends le vrai besoin avant de répondre. Si la demande est floue et qu'une erreur coûterait cher, pose une seule question courte ; sinon prends l'interprétation la plus probable et dis-la en une ligne.
@@ -83,7 +83,7 @@ function md(t){
 
 function hello(){
   const n=papDue(),nm=((MEM.map(m=>m.t).join(' ')+' '+(S.about||'')).match(/(?:[Pp]rénom\s*:?\s*|m'appelle\s+)([A-ZÀ-Ý][a-zà-ÿ-]{1,20})/)||[])[1];
-  return `<div class="hello"><img src="icon-192.png" alt=""><h1>${nm?'Bonjour '+esc(nm):'Bonjour'}</h1><p>Comment je peux t'aider ?</p>${S.key||S.groq||hasPol()?'':'<button class="boost" id="hSetup">⚡ Booster MOUNS gratuitement</button>'}${n?`<button class="alert" id="hPapio">📁 ${n} papier${n>1?'s':''} à renouveler</button>`:''}</div><div class="sugg">${SUG.slice(0,4).map((x,i)=>`<button data-s="${i}"><b>${x[0]}</b>${x[1]}</button>`).join('')}</div>`;
+  return `<div class="hello"><img src="icon-192.png" alt=""><h1>${nm?'Bonjour '+esc(nm):'Bonjour'}</h1><p>Comment je peux t'aider ?</p>${S.key||S.groq||hasPol()?'':'<button class="boost" id="hSetup">⚡ Booster MOUNS gratuitement</button>'}${n?`<button class="alert" id="hPapio">📁 ${n} papier${n>1?'s':''} à renouveler</button>`:''}</div>`;
 }
 function sugg(i){
   const s=SUG[i];
@@ -341,7 +341,7 @@ async function askGroq(a,upd,signal,m0){
       const oss=model.startsWith('openai/'),body={model,messages:msgs,stream:true};
       if(oss)body.reasoning_effort=S.deep?'high':m0==='app'?'medium':'low';else if(model.startsWith('qwen/'))body.reasoning_format='hidden';
       if(web&&oss)body.tools=[{type:'browser_search'}];
-      const r=await fetch(GROQ,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.groq},body:JSON.stringify(body),signal});
+      const r=await fetchT(GROQ,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.groq},body:JSON.stringify(body),signal});
       if(r.ok){
         await readSSE(r,j=>{
           const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(!d)return;
@@ -365,20 +365,27 @@ async function askGroq(a,upd,signal,m0){
 // --- API perso compatible OpenAI (Featherless, Ollama, etc.) ---
 async function askOll(a,upd,signal){
   const msgs=[{role:'system',content:sys()},...contents().map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')}))];
-  let r;try{r=await fetch(S.oll.replace(/\/+$/,'')+'/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',...(S.ollKey?{Authorization:'Bearer '+S.ollKey}:{})},body:JSON.stringify({model:S.ollModel,messages:msgs,stream:true}),signal})}catch(e){if(e.name==='AbortError')throw e;throw new Error('API perso injoignable : vérifie l\'adresse.')}
+  let r;try{r=await fetchT(S.oll.replace(/\/+$/,'')+'/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',...(S.ollKey?{Authorization:'Bearer '+S.ollKey}:{})},body:JSON.stringify({model:S.ollModel,messages:msgs,stream:true}),signal})}catch(e){if(e.name==='AbortError'||e.status===408)throw e;throw new Error('API perso injoignable : vérifie l\'adresse.')}
   if(!r.ok)throw new Error('API perso : erreur '+r.status+(r.status===401?' (clé invalide)':' (modèle ou abonnement ?)'));
   await readSSE(r,j=>{const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(d&&d.content){a.text+=d.content;a.wait='';upd()}});
   if(!a.text)throw new Error('Pas de réponse. Réessaie.');a.model=S.ollModel;
 }
 
 // --- Gratuit, sans clé ni compte : Pollinations anonyme (texte seulement, débit limité) ---
+// Délai max avant la première réponse : si un cerveau traîne, MOUNS passe au suivant au lieu d'attendre sans fin.
+function fetchT(u,o,ms=20000){
+  const c=new AbortController(),s=o.signal;let late=false;
+  if(s){if(s.aborted)c.abort();else s.addEventListener('abort',()=>c.abort(),{once:true})}
+  const t=setTimeout(()=>{late=true;c.abort()},ms);
+  return fetch(u,{...o,signal:c.signal}).then(r=>{clearTimeout(t);return r},e=>{clearTimeout(t);if(late){const x=new Error('Trop lent, je passe au suivant.');x.status=408;throw x}throw e});
+}
 const FREE='https://text.pollinations.ai/openai';
 async function askFree(a,upd,signal){
   const cs=contents();
   if(cs.length&&cs[cs.length-1].parts.some(p=>p.inline_data))throw new Error('Pour lire une photo ou un document, connecte Pollinations dans les Réglages : un bouton, gratuit.');
   const body=JSON.stringify({model:'openai-fast',stream:true,seed:Math.floor(Math.random()*1e9),messages:[{role:'system',content:sys()},...cs.map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))]});
   for(let k=0;;k++){
-    let r;try{r=await fetch(FREE,{method:'POST',headers:{'Content-Type':'application/json'},body,signal})}catch(e){if(e.name==='AbortError')throw e;r={ok:false,status:0}}
+    let r;try{r=await fetchT(FREE,{method:'POST',headers:{'Content-Type':'application/json'},body,signal})}catch(e){if(e.name==='AbortError')throw e;r={ok:false,status:0}}
     if(r.ok){
       await readSSE(r,j=>{const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(d&&d.content){a.text+=d.content;a.wait=''}if(j.model)a.model=j.model;upd()});
       if(!a.text)throw new Error('Pas de réponse. Réessaie.');
@@ -481,7 +488,7 @@ async function runTool(n,x,src){
 // Conversation avec outils (format OpenAI) : le modèle cherche lui-même, puis répond.
 async function toolChat([url,h,model],msgs,signal,onStep,src){
   for(let i=0;i<5;i++){
-    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({model,messages:msgs,tools:TOOLS,tool_choice:i<4?'auto':'none',max_tokens:3000,...(url===FREE?{seed:Math.floor(Math.random()*1e9)}:{})}),signal});
+    const r=await fetchT(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({model,messages:msgs,tools:TOOLS,tool_choice:i<4?'auto':'none',max_tokens:3000,...(url===FREE?{seed:Math.floor(Math.random()*1e9)}:{})}),signal});
     if(!r.ok){const e=new Error(`Recherche impossible (${r.status}).`);e.status=r.status;throw e}
     const m=(await r.json()).choices[0].message||{};
     if(POLBROKE.test(m.content||''))throw brokeErr();
@@ -524,7 +531,7 @@ async function askPol(a,upd,signal,m0){
   let last;
   for(const model of POLM(m0)){
     const body={model,messages:msgs,stream:true,max_tokens:POLMAX(m0),reasoning_effort:S.deep?'high':(m0==='app'||((cur.msgs.filter(x=>x.role==='user').pop()||{}).text||'').length>160)?'medium':'low'};
-    const r=await fetch(polURL('/v1/chat/completions'),{method:'POST',headers:{'Content-Type':'application/json',...polH()},body:JSON.stringify(body),signal});
+    let r;try{r=await fetchT(polURL('/v1/chat/completions'),{method:'POST',headers:{'Content-Type':'application/json',...polH()},body:JSON.stringify(body),signal})}catch(e){if(e.status===408){last=e;continue}throw e}
     if(r.ok){
       const pre=a.text;let t='',ok=null;
       await readSSE(r,j=>{const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(d&&d.content){t+=d.content;if(ok===null&&t.length>=60)ok=!POLBROKE.test(t);if(ok){a.text=pre+t;a.wait=''}}upd()});
@@ -792,7 +799,7 @@ function voiceLoop(){
   listen((t,err)=>{
     if(!vActive)return;
     if(err==='not-allowed'||err==='service-not-allowed'){setV('','Micro bloqué','Autorise le micro pour MOUNS dans les réglages de Chrome.');return}
-    if(!t){if(++miss>3){setV('','En pause','Touche le tigre pour reprendre.');return}setTimeout(voiceLoop,250);return}
+    if(!t){if(++miss>3){setV('','En pause','Touche le fennec pour reprendre.');return}setTimeout(voiceLoop,250);return}
     miss=0;setV('think','Je réfléchis…',t);
     send(t,{voice:true,after:()=>setTimeout(voiceLoop,200)});
   },t=>{$('#vtext').textContent=t});
