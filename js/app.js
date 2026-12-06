@@ -497,6 +497,7 @@ async function runTool(n,x,src){
   return 'Outil inconnu.';
 }
 // Conversation avec outils (format OpenAI) : le modèle cherche lui-même, puis répond.
+const race=(p,ms,v)=>Promise.race([p,new Promise(ok=>setTimeout(()=>ok(v),Math.max(0,ms)))]);
 async function toolChat([url,h,model],msgs,signal,onStep,src){
   for(let i=0;i<5;i++){
     const r=await fetchT(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({model,messages:msgs,tools:TOOLS,tool_choice:i<4?'auto':'none',max_tokens:3000,...(url===FREE?{seed:Math.floor(Math.random()*1e9)}:{})}),signal});
@@ -508,7 +509,7 @@ async function toolChat([url,h,model],msgs,signal,onStep,src){
       for(const c of m.tool_calls.slice(0,4)){
         let x={};try{x=JSON.parse(c.function.arguments||'{}')}catch(e){}
         if(onStep)onStep(STEP[c.function.name]||'🔎 Je cherche…');
-        msgs.push({role:'tool',tool_call_id:c.id,content:String(await runTool(c.function.name,x,src)).slice(0,6000)});
+        msgs.push({role:'tool',tool_call_id:c.id,content:String(await race(runTool(c.function.name,x,src).catch(()=>'Outil indisponible.'),8000,'Outil trop lent, ignoré.')).slice(0,6000)});
       }
       continue;
     }
@@ -733,9 +734,10 @@ async function respond(opts={}){
       const research=async()=>{
         researched=true;const base=[{role:'system',content:sys()+RSYS},...contents(12).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))];
         a.wait='🔎 Je cherche…';upd();
+        const end=Date.now()+25000; // recherche limitée à 25 s, sinon réponse normale
         for(const pr of researchers()){
-          const src=[];
-          try{const t=await toolChat(pr,base.slice(),ctrl.signal,s=>{a.wait=s;upd()},src);if(t){a.text=t;a.model=pr[2];const pics=src.filter(x=>x.pic),l=uniqSrc(src.filter(x=>!x.pic));if(l.length)a.src=l;if(pics.length)a.pics=pics.slice(0,6);return}}catch(e){if(e.name==='AbortError')throw e}
+          if(Date.now()>end)break;const src=[];
+          try{const t=await race(toolChat(pr,base.slice(),ctrl.signal,s=>{a.wait=s;upd()},src),end-Date.now(),'');if(t){a.text=t;a.model=pr[2];const pics=src.filter(x=>x.pic),l=uniqSrc(src.filter(x=>!x.pic));if(l.length)a.src=l;if(pics.length)a.pics=pics.slice(0,6);return}}catch(e){if(e.name==='AbortError')throw e}
         }
       };
       if(S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&ASKWEB.test(u.text||'')){
