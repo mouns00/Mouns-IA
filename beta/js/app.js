@@ -83,7 +83,7 @@ function md(t){
 
 function hello(){
   const n=papDue(),nm=((MEM.map(m=>m.t).join(' ')+' '+(S.about||'')).match(/(?:[Pp]rénom\s*:?\s*|m'appelle\s+)([A-ZÀ-Ý][a-zà-ÿ-]{1,20})/)||[])[1];
-  return `<div class="hello"><img src="icon-192.png" alt=""><h1>${nm?'Bonjour '+esc(nm):'Bonjour'}</h1><p>Comment je peux t'aider ?</p>${S.key||S.groq||S.pol?'':'<button class="boost" id="hSetup">⚡ Booster MOUNS gratuitement</button>'}${n?`<button class="alert" id="hPapio">📁 ${n} papier${n>1?'s':''} à renouveler</button>`:''}</div><div class="sugg">${SUG.slice(0,4).map((x,i)=>`<button data-s="${i}"><b>${x[0]}</b>${x[1]}</button>`).join('')}</div>`;
+  return `<div class="hello"><img src="icon-192.png" alt=""><h1>${nm?'Bonjour '+esc(nm):'Bonjour'}</h1><p>Comment je peux t'aider ?</p>${S.key||S.groq||hasPol()?'':'<button class="boost" id="hSetup">⚡ Booster MOUNS gratuitement</button>'}${n?`<button class="alert" id="hPapio">📁 ${n} papier${n>1?'s':''} à renouveler</button>`:''}</div><div class="sugg">${SUG.slice(0,4).map((x,i)=>`<button data-s="${i}"><b>${x[0]}</b>${x[1]}</button>`).join('')}</div>`;
 }
 function sugg(i){
   const s=SUG[i];
@@ -442,10 +442,16 @@ async function toolChat([url,h,model],msgs,signal,onStep,src){
   }
   return '';
 }
-const researcher=()=>S.pol?[POLC,{Authorization:'Bearer '+S.pol},'openai/gpt-6.2-sol']:S.groq?[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b']:[FREE,{},'openai-fast'];
+const researcher=()=>hasPol()?[polURL('/v1/chat/completions'),polH(),'openai/gpt-6.2-sol']:S.groq?[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b']:[FREE,{},'openai-fast'];
 const uniqSrc=l=>l.filter((x,i)=>l.findIndex(y=>y.u===x.u)===i).slice(0,6);
 // --- Génie : les meilleurs modèles via Pollinations (OpenAI-compatible) ---
 const POLC='https://gen.pollinations.ai/v1/chat/completions';
+// Serveur MOUNS (Cloudflare) : s'il est configuré, tout le monde a le Génie, les belles images et la voix naturelle sans rien faire.
+const SERVER_DEFAULT='';
+const srv=()=>String(S.server||SERVER_DEFAULT).replace(/\/+$/,'');
+const hasPol=()=>!!(S.pol||srv());
+const polURL=p=>(S.pol?'https://gen.pollinations.ai':srv())+p;
+const polH=()=>S.pol?{Authorization:'Bearer '+S.pol}:{};
 const POLM=m0=>m0==='app'?['openai/gpt-6.2-sol','moonshotai/kimi-k3','openai/gpt-5.6-sol']:['openai/gpt-6.2-sol','openai/gpt-5.6-sol','moonshotai/kimi-k3'];
 function toOA(parts){
   const out=parts.map(p=>p.inline_data?(p.inline_data.mime_type.startsWith('image/')?{type:'image_url',image_url:{url:`data:${p.inline_data.mime_type};base64,${p.inline_data.data}`}}:p.inline_data.mime_type==='application/pdf'?{type:'file',file:{file_data:`data:application/pdf;base64,${p.inline_data.data}`,filename:'document.pdf'}}:{type:'text',text:'[fichier joint non lisible ici]'}):{type:'text',text:p.text||''});
@@ -457,7 +463,7 @@ async function askPol(a,upd,signal,m0){
   let last;
   for(const model of POLM(m0)){
     const body={model,messages:msgs,stream:true,reasoning_effort:S.deep?'high':(m0==='app'||((cur.msgs.filter(x=>x.role==='user').pop()||{}).text||'').length>160)?'medium':'low'};
-    const r=await fetch(POLC,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.pol},body:JSON.stringify(body),signal});
+    const r=await fetch(polURL('/v1/chat/completions'),{method:'POST',headers:{'Content-Type':'application/json',...polH()},body:JSON.stringify(body),signal});
     if(r.ok){
       await readSSE(r,j=>{const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(d&&d.content){a.text+=d.content;a.wait=''}upd()});
       if(!a.text)throw new Error('Pas de réponse du Génie.');
@@ -489,6 +495,7 @@ async function polCallback(){
 }
 function polInfo(){
   const el=$('#polInfo'),b=$('#bPolConnect');if(!el)return;
+  if(!S.pol&&srv()){el.textContent='MOUNS est déjà connecté automatiquement (serveur MOUNS) : rien à faire. Tu peux aussi brancher ton propre compte.'}
   if(S.pol){b.textContent='Reconnecter Pollinations';el.textContent='Connecté'+(S.polExp?` jusqu'au ${new Date(S.polExp).toLocaleDateString('fr-FR')}`:'')+'. Connexion plafonnée (petit budget de dépense). Les crédits gratuits du jour suffisent pour commencer.'}
 }
 // --- Images ---
@@ -517,13 +524,13 @@ async function genImage(prompt,a,upd){
   a.wait="J'améliore ta description…";upd();
   const better=(await betterPrompt(prompt))||prompt,[w,h]=imgSize(prompt),seed=Math.floor(Math.random()*1e9);
   a.wait='Je dessine ton image…';upd();
-  if(S.pol){
+  if(hasPol()){
     const txt=/["«“]|texte|logo|affiche|titre|écrit|ecrit|slogan|miniature/i.test(prompt);
     for(const model of txt?['black-forest-labs/flux.2-flex','microsoft/mai-image-2.6-flash','black-forest-labs/flux.1.1-pro']:['black-forest-labs/flux.1.1-pro','tongyi-mai/z-image-turbo','microsoft/mai-image-2.6-flash']){
       try{
-        const r=await fetch(`${POL}${encodeURIComponent(better.slice(0,1800))}?model=${encodeURIComponent(model)}&width=${w}&height=${h}&seed=${seed}&nologo=true`,{headers:{Authorization:'Bearer '+S.pol}});
+        const r=await fetch(polURL('/image/'+encodeURIComponent(better.slice(0,1800)))+`?model=${encodeURIComponent(model)}&width=${w}&height=${h}&seed=${seed}&nologo=true`,{headers:polH()});
         if(r.ok&&/^image\//.test(r.headers.get('content-type')||''))return await toDataURL(await r.blob());
-        if(r.status===401){a.note='Connexion Pollinations expirée : reconnecte-toi dans les réglages.';break}
+        if(r.status===401&&S.pol){a.note='Connexion Pollinations expirée : reconnecte-toi dans les réglages.';break}
       }catch(e){}
     }
   }
@@ -531,7 +538,7 @@ async function genImage(prompt,a,upd){
   // Mode gratuit : 1 image toutes les 45 s. On lit la vraie réponse (plus d'image « Busy » affichée), et on patiente si besoin.
   for(let k=0;k<3;k++){
     let r;try{r=await fetch(url)}catch(e){throw new Error("Le générateur d'images gratuit ne répond pas. Touche Refaire.")}
-    if(r.ok&&/^image\//.test(r.headers.get('content-type')||'')){if(!S.pol&&!a.note)a.note='Astuce : touche « Connecter Pollinations » dans les Réglages (gratuit) : images plus belles et sans attente.';return await toDataURL(await r.blob())}
+    if(r.ok&&/^image\//.test(r.headers.get('content-type')||'')){if(!hasPol()&&!a.note)a.note='Astuce : touche « Connecter Pollinations » dans les Réglages (gratuit) : images plus belles et sans attente.';return await toDataURL(await r.blob())}
     if(k===2)break;
     const wait=Math.min(60,Math.max(1,+r.headers.get('retry-after')||(r.status===402||r.status===429?45:8)));
     for(let n=wait;n>0;n--){a.wait=`Mode gratuit : une image toutes les 45 secondes. Je patiente ${n} s…`;upd();await new Promise(ok=>setTimeout(ok,1000))}
@@ -612,7 +619,7 @@ async function respond(opts={}){
     else{
       a.wait=S.deep?'Je réfléchis en profondeur…':'Je réfléchis…';upd();
       const fresh=S.groq&&S.web&&!files&&m0==='chat'&&/\b(aujourd'hui|actualités?|news|derni(er|ère|ers|ères)|récents?|cette semaine|en ce moment|prix|cours|météo|scores?|résultats?)\b/i.test(u.text||'');
-      const usePol=S.pol&&S.brainOn!=='local'&&!fresh&&(S.brainOn==='pol'||m0==='app'||S.deep||(files&&!S.key));
+      const usePol=hasPol()&&S.brainOn!=='local'&&!fresh&&(S.brainOn==='pol'||m0==='app'||S.deep||(files&&!S.key));
       const off=!navigator.onLine;
       if(S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&ASKWEB.test(u.text||'')){
         const src=[],pr=researcher(),msgs=[{role:'system',content:sys()+RSYS},...contents(12).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))];
@@ -625,7 +632,7 @@ async function respond(opts={}){
       else{
         // Chaîne de secours : si un cerveau est surchargé ou en panne, MOUNS passe tout seul au suivant.
         const first=usePol?'pol':(S.brainOn==='groq'||fresh)&&S.groq&&!files?'groq':S.brainOn==='cloud'&&!S.key?'free':S.brainOn;
-        const can={pol:!!S.pol,cloud:!!S.key,groq:!!S.groq&&!files,free:true},ASK={pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
+        const can={pol:hasPol(),cloud:!!S.key,groq:!!S.groq&&!files,free:true},ASK={pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
         const chain=[first,'pol','cloud','groq','free'].filter((b,k,l)=>l.indexOf(b)===k&&can[b]);
         for(let k=0;k<chain.length;k++){
           try{await ASK[chain[k]](a,upd,ctrl.signal,m0);break}
@@ -700,9 +707,9 @@ function cleanSpeech(t){return String(t||'').replace(/```[\s\S]*?(```|$)/g,' ').
 // Parole en continu : MOUNS parle dès la première phrase ; la suite se prépare pendant qu'il parle.
 function speaker(after){
   stopSpeak();
-  const tok=speakTok,q=[],v=S.voice||'fr-FR-Soleil',nat=!!S.pol&&v!=='browser',voice=S.lang==='fr-FR'?v:({'en-US':'en-US-Olivia','es-ES':'es-ES-Marta'})[S.lang]||v;
+  const tok=speakTok,q=[],v=S.voice||'fr-FR-Soleil',nat=hasPol()&&v!=='browser',voice=S.lang==='fr-FR'?v:({'en-US':'en-US-Olivia','es-ES':'es-ES-Marta'})[S.lang]||v;
   let raw=0,done=false,run=false;
-  const get=x=>fetch('https://gen.pollinations.ai/v1/audio/speech',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.pol},body:JSON.stringify({model:'microsoft/mai-voice-2.1',input:x,voice,response_format:'mp3'})}).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()});
+  const get=x=>fetch(polURL('/v1/audio/speech'),{method:'POST',headers:{'Content-Type':'application/json',...polH()},body:JSON.stringify({model:'microsoft/mai-voice-2.1',input:x,voice,response_format:'mp3'})}).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()});
   const push=t=>{const it={t};if(nat&&!/[؀-ۿ]/.test(t)){it.p=get(t);it.p.catch(()=>{})}q.push(it)};
   async function pump(){
     if(run)return;run=true;
@@ -742,7 +749,7 @@ function openSettings(msg){
   $('#localInfo').textContent=engine?'Cerveau hors ligne prêt.':S.localReady?'Déjà téléchargé : il se recharge en quelques secondes.':'';
   ($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)('#setSheet');
 }
-function brains(){const b=[S.pol&&'pol',S.groq&&'groq',S.key&&'cloud'].filter(Boolean);if(!b.length)b.push('free');if(S.localReady||engine)b.push('local');return b}
+function brains(){const b=[hasPol()&&'pol',S.groq&&'groq',S.key&&'cloud'].filter(Boolean);if(!b.length)b.push('free');if(S.localReady||engine)b.push('local');return b}
 function syncBrain(){
   const l=brains();if(l.length&&!l.includes(S.brainOn))S.brainOn=l[0];
   $('#modeTxt').textContent=BN[S.brainOn]||'En ligne';$('#bMode').dataset.b=S.brainOn;$('#bWeb').hidden=S.brainOn==='local'||S.brainOn==='free';
@@ -906,7 +913,7 @@ async function quickAI(sysTxt,user){
   const oa=async(url,h,b)=>{try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({...b,messages:msgs})});return r.ok?(((await r.json()).choices[0].message.content)||'').trim():''}catch(e){return''}};
   let t='';
   if(S.groq)t=await oa(GROQ,{Authorization:'Bearer '+S.groq},{model:'openai/gpt-oss-120b',reasoning_effort:'low'});
-  if(!t&&S.pol)t=await oa(POLC,{Authorization:'Bearer '+S.pol},{model:'openai/gpt-5.4-nano',reasoning_effort:'low'});
+  if(!t&&hasPol())t=await oa(polURL('/v1/chat/completions'),polH(),{model:'openai/gpt-5.4-nano',reasoning_effort:'low'});
   if(!t)t=await oa(FREE,{},{model:'openai-fast',seed:Math.floor(Math.random()*1e9)});
   if(!t&&S.key){try{const[r]=await gfetch('generateContent',{system_instruction:{parts:[{text:sysTxt}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{thinkingConfig:{thinkingLevel:'low'}}},undefined,models());const j=await r.json();t=((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(x=>x.text||'').join('').trim()}catch(e){}}
   if(t)return t;
@@ -916,7 +923,7 @@ const mWait=new Set();
 // En groupe, MOUNS fait ses recherches lui-même (outils gratuits), du plus rapide au plus fiable.
 async function groupAI(user){
   const base=[{role:'system',content:GROUP_SYS+RSYS},{role:'user',content:user}];
-  for(const pr of [S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],S.pol&&[POLC,{Authorization:'Bearer '+S.pol},'openai/gpt-5.4-nano'],[FREE,{},'openai-fast']].filter(Boolean)){
+  for(const pr of [S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],hasPol()&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-5.4-nano'],[FREE,{},'openai-fast']].filter(Boolean)){
     const src=[];try{const t=await toolChat(pr,base.slice(),null,null,src);if(t){const l=uniqSrc(src).slice(0,3);return t+(l.length?'\n\nSources : '+l.map(x=>x.u).join(' · '):'')}}catch(e){}
   }
   return quickAI(GROUP_SYS,user);
@@ -1130,8 +1137,8 @@ const PAP_SYS='Tu lis la photo d\'un papier (document officiel, contrat, facture
 const jsonOf=t=>{const m=String(t).match(/\{[\s\S]*\}/);return JSON.parse(m?m[0]:t)};
 async function visionAI(prompt,f){
   const parts=[{text:prompt},{inline_data:{mime_type:f.mime,data:f.data}}];
-  if(S.pol){
-    const r=await fetch(POLC,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.pol},body:JSON.stringify({model:'openai/gpt-6.2-sol',reasoning_effort:'low',messages:[{role:'user',content:toOA(parts)}]})});
+  if(hasPol()){
+    const r=await fetch(polURL('/v1/chat/completions'),{method:'POST',headers:{'Content-Type':'application/json',...polH()},body:JSON.stringify({model:'openai/gpt-6.2-sol',reasoning_effort:'low',messages:[{role:'user',content:toOA(parts)}]})});
     if(r.ok)return(await r.json()).choices[0].message.content||'';
     if(!S.key)throw await polErr(r);
   }
