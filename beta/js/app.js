@@ -447,7 +447,7 @@ const uniqSrc=l=>l.filter((x,i)=>l.findIndex(y=>y.u===x.u)===i).slice(0,6);
 // --- Génie : les meilleurs modèles via Pollinations (OpenAI-compatible) ---
 const POLC='https://gen.pollinations.ai/v1/chat/completions';
 // Serveur MOUNS (Cloudflare) : s'il est configuré, tout le monde a le Génie, les belles images et la voix naturelle sans rien faire.
-const SERVER_DEFAULT='';
+const SERVER_DEFAULT=window.MOUNS_NO_SERVER?'':'https://mouns.tupacshadow01.workers.dev';
 const srv=()=>String(S.server||SERVER_DEFAULT).replace(/\/+$/,'');
 const hasPol=()=>!!(S.pol||srv());
 const polURL=p=>(S.pol?'https://gen.pollinations.ai':srv())+p;
