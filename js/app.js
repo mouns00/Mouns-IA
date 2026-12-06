@@ -331,16 +331,19 @@ async function askGemini(a,upd,signal,m0){
 // --- Groq : le mode Turbo ---
 async function groqErr(r){
   let m='';try{m=(await r.json()).error.message||''}catch(e){}
-  const k=r.status,e=new Error(k===429?'Limite gratuite Groq atteinte. Réessaie dans une minute.':k===401?"Ta clé Groq n'est pas valide. Vérifie-la dans les réglages.":`(${k}) ${m}`.trim());e.status=k;return e;
+  const k=r.status,w=/try again in ([\d.]+)(ms|s)/i.exec(m),e=new Error(k===429?'Limite gratuite Groq atteinte. Réessaie dans une minute.':k===401?"Ta clé Groq n'est pas valide. Vérifie-la dans les réglages.":`(${k}) ${m}`.trim());e.status=k;if(w)e.wait=+w[1]/(w[2]==='ms'?1000:1);return e;
 }
 // Relais Turbo (Cloudflare) : Groq gratuit pour tout le monde, sans clé.
 const TURBO='https://mouns-turbo.tupacshadow01.workers.dev';
 async function askGroq(a,upd,signal,m0){
-  const msgs=[{role:'system',content:sys()},...contents().map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')}))];
+  // Relais Turbo partagé : historique court et messages raccourcis pour économiser le quota gratuit.
+  const relay=!S.groq,hist=contents(relay?8:24);
+  const msgs=[{role:'system',content:sys()},...hist.map((c,i)=>{const t=c.parts.map(p=>p.text||'').join('\n');return{role:c.role==='model'?'assistant':'user',content:relay&&i<hist.length-1&&t.length>1500?t.slice(0,1500)+' […]':t}})];
   let web=S.web,last;
   for(const model of ['openai/gpt-oss-120b','openai/gpt-oss-20b','qwen/qwen3.8-27b','llama-3.3-70b-versatile']){
+    let waited=0;
     for(;;){
-      const oss=model.startsWith('openai/'),body={model,messages:msgs,stream:true};
+      const oss=model.startsWith('openai/'),body={model,messages:msgs,stream:true,...(relay?{max_tokens:m0==='app'?6000:1500}:{})};
       if(oss)body.reasoning_effort=S.deep?'high':m0==='app'?'medium':'low';else if(model.startsWith('qwen/'))body.reasoning_format='hidden';
       if(web&&oss&&S.groq)body.tools=[{type:'browser_search'}];
       const r=await fetchT(S.groq?GROQ:TURBO,{method:'POST',headers:{'Content-Type':'application/json',...(S.groq?{Authorization:'Bearer '+S.groq}:{})},body:JSON.stringify(body),signal});
@@ -356,6 +359,8 @@ async function askGroq(a,upd,signal,m0){
         a.model=model;return;
       }
       last=await groqErr(r);
+      // Quota Turbo de la minute plein : on patiente quelques secondes au lieu de passer au mode lent.
+      if(r.status===429&&!waited&&(last.wait||3)<=12){waited=1;a.wait='Beaucoup de monde, je reprends dans un instant…';upd();await new Promise(ok=>setTimeout(ok,(last.wait||3)*1000+300));continue}
       if(last.status===401)throw last;
       if(body.tools){web=false;S.web=false;saveS();$('#bWeb').classList.remove('on');a.note='Recherche web indisponible avec ta clé Groq gratuite : réponse sans recherche.';continue}
       break;
