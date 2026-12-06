@@ -1,6 +1,6 @@
 # Journal des versions de MOUNS
 
-## 2.6 bêta (Papio)
+## 2.6 (6 décembre 2026, validée par Mouns : Papio)
 - Nouveau module Papio, sur l'accueil et dans le menu : carte d'identité, passeport, permis, véhicule, assurance, garanties et abonnements, avec leur date de fin.
 - Ajout par photo : le Génie (ou Google) lit le nom et la date, tu vérifies avant d'enregistrer. Ticket de caisse : garantie légale de 2 ans calculée. Les numéros de pièce d'identité ne sont jamais recopiés.
 - Rappels dans l'agenda du téléphone (fichier .ics) : alerte 2 mois puis 2 semaines avant ; un bouton pour tous les rappels d'un coup.
