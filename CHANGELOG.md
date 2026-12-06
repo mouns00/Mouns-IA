@@ -4,6 +4,8 @@
 - Serveur MOUNS en ligne (mouns.tupacshadow01.workers.dev) et branché par défaut : Génie, belles images et voix naturelle pour tous, sans clé ni compte. Vérifié en vrai sur la bêta : discussion, 4 cerveaux texte, images, voix française, tous OK.
 - Recherche automatique déclenchée beaucoup plus souvent (« quel temps fait-il », « en ce moment », lieux, transports, événements, prix, liens…), et correction des mots accentués (« fermé »…) qui passaient à côté.
 - Filet de sécurité : si un cerveau répond qu'il n'a pas accès à internet, MOUNS fait la recherche lui-même et remplace ce refus.
+- Solde Pollinations protégé : chaque demande a une longueur maximale (sans elle, Pollinations exigeait jusqu'à 0,37 $ de réserve et refusait). Si le solde est trop bas, ce refus n'est plus jamais affiché : MOUNS passe tout seul au cerveau suivant (mode gratuit), recherche comprise.
+- Images du serveur MOUNS : Z-Image d'abord (0,004 pollen l'image au lieu de 0,03 pour Flux pro).
 - Étiquette BÊTA de l'en-tête lisible (elle était rouge sur rouge).
 - Données envoyées aux services tiers documentées (README) et note de confidentialité des Réglages à jour.
 

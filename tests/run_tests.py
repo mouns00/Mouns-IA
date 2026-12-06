@@ -429,6 +429,37 @@ with sync_playwright() as p:
     p2.fill('#inp', 'Parle-moi de la Fête des Lumières de Lyon'); p2.dispatch_event('#inp', 'input'); p2.click('#bSend'); p2.wait_for_selector('.msg.m .mact', timeout=8000)
     body = p2.inner_text('.msg.m .body')
     assert 'il fait 12 °C' in body and 'accès' not in body and not s2[n0].get('tools') and s2[n0 + 1].get('tools'), body
+    assert all(x.get('max_tokens') for x in s2), s2
+    # 2.15 : solde Pollinations trop bas (refus renvoyé comme une réponse) -> jamais affiché, MOUNS passe au gratuit
+    BROKE = "This request needs about $0.2101 available. That is more than your balance. Complete a Quest or top up."
+    s3, f3 = [], []
+    def srv3(route):
+        r = route.request
+        if r.method == 'OPTIONS':
+            return route.fulfill(status=204, headers=CORS)
+        bd = json.loads(r.post_data); s3.append(bd)
+        if bd.get('stream'):
+            return route.fulfill(status=200, headers={**CORS, 'content-type': 'text/event-stream'}, body='data: ' + json.dumps({"choices": [{"delta": {"content": BROKE}}]}) + '\n\ndata: [DONE]\n\n')
+        return route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps({"choices": [{"message": {"role": "assistant", "content": BROKE}}]}))
+    def free4(route):
+        r = route.request
+        if r.method == 'OPTIONS':
+            return route.fulfill(status=204, headers=CORS)
+        bd = json.loads(r.post_data); f3.append(bd)
+        if bd.get('stream'):
+            return route.fulfill(status=200, headers={**CORS, 'content-type': 'text/event-stream'}, body='data: ' + json.dumps({"choices": [{"delta": {"content": "Réponse du mode gratuit."}}]}) + '\n\ndata: [DONE]\n\n')
+        return route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps({"choices": [{"message": {"role": "assistant", "content": "Météo trouvée par le mode gratuit."}}]}))
+    ctx2.unroute('https://mouns.tupacshadow01.workers.dev/**'); ctx2.route('https://mouns.tupacshadow01.workers.dev/**', srv3)
+    ctx2.route('https://text.pollinations.ai/**', free4)
+    p2.click('#bNew2')
+    p2.fill('#inp', 'Bonjour'); p2.dispatch_event('#inp', 'input'); p2.click('#bSend'); p2.wait_for_selector('.msg.m .mact', timeout=10000)
+    body = p2.inner_text('.msg.m')
+    assert 'Réponse du mode gratuit' in body and 'This request' not in body and 'balance' not in body, body
+    assert len([x for x in s3 if x.get('stream')]) == 3 and all(x.get('max_tokens') for x in s3), s3
+    p2.click('#bNew2')
+    p2.fill('#inp', 'Quel temps fait-il à Avignon en ce moment ?'); p2.dispatch_event('#inp', 'input'); p2.click('#bSend'); p2.wait_for_selector('.msg.m .mact', timeout=10000)
+    body = p2.inner_text('.msg.m')
+    assert 'Météo trouvée par le mode gratuit' in body and 'This request' not in body and f3[-1].get('tools'), body
     ctx2.close()
     b.close()
 srv.terminate()
