@@ -538,7 +538,7 @@ async function askPol(a,upd,signal,m0){
       const pre=a.text;let t='',ok=null;
       await readSSE(r,j=>{const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(d&&d.content){t+=d.content;if(ok===null&&t.length>=60)ok=!POLBROKE.test(t);if(ok){a.text=pre+t;a.wait=''}}upd()});
       if(ok===null)ok=!POLBROKE.test(t);
-      if(!ok){last=brokeErr();continue}
+      if(!ok)throw brokeErr()
       if(!t){last=new Error('Pas de réponse du Génie.');continue}
       a.text=pre+t;a.model=model;return;
     }
@@ -736,11 +736,12 @@ async function respond(opts={}){
       else{
         // Chaîne de secours : si un cerveau est surchargé ou en panne, MOUNS passe tout seul au suivant.
         const first=usePol?'pol':(S.brainOn==='groq'||fresh)&&S.groq&&!files?'groq':S.brainOn==='cloud'&&!S.key?'free':S.brainOn;
-        const can={oll:!!S.oll&&!!S.ollModel&&!files,pol:hasPol(),cloud:!!S.key,groq:!!S.groq&&!files,free:true},ASK={oll:askOll,pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
+        const can={oll:!!S.oll&&!!S.ollModel&&!files,pol:hasPol()&&!(!S.pol&&S.polOff>Date.now()),cloud:!!S.key,groq:!!S.groq&&!files,free:true},ASK={oll:askOll,pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
         const chain=[first,'pol','cloud','groq','free'].filter((b,k,l)=>l.indexOf(b)===k&&can[b]);
         for(let k=0;k<chain.length;k++){
           try{await ASK[chain[k]](a,upd,ctrl.signal,m0);break}
           catch(e){
+            if(chain[k]==='pol'&&e.status===402&&!S.pol){S.polOff=Date.now()+30*60e3;saveS()}
             if(e.name==='AbortError'||a.text||k===chain.length-1)throw friendly(e);
             a.note=`${BN[chain[k]]} est occupé en ce moment : réponse via ${BN[chain[k+1]]}.`;a.wait='Je réfléchis…';upd();
           }
