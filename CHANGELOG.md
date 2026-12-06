@@ -1,5 +1,11 @@
 # Journal des versions de MOUNS
 
+## 2.8 bêta (sans clé)
+- Mode « Gratuit » : sans clé ni compte, MOUNS répond tout de suite (Pollinations anonyme, texte) et dessine des images. Débit limité : en cas d'attente, MOUNS fait la queue quelques secondes.
+- Si le mode gratuit est refusé, MOUNS ouvre les Réglages sur « Connecter Pollinations » (gratuit, sans code à copier).
+- Le bouton de l'accueil devient « Booster MOUNS » : Génie, lecture de photos et voix naturelle restent liés à la connexion Pollinations.
+- @MOUNS dans les groupes marche aussi sans clé.
+
 ## 2.7 bêta (mémoire, quotidien, appli Android)
 - Mémoire : MOUNS retient ce que tu lui apprends sur toi (prénom, ville, projets, goûts, façon de répondre) et s'en sert dans les conversations suivantes. Chaque souvenir s'affiche sous la réponse ; la liste est dans Réglages, avec ✕ pour oublier, et « oublie que… » marche aussi. Désactivable. Rien de sensible sans demande claire.
 - Modifier un message envoyé (MOUNS répond à nouveau) et renommer une conversation (✎ dans le menu).

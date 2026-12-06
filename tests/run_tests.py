@@ -83,6 +83,30 @@ with sync_playwright() as p:
     pg.goto('http://localhost:8123/')
     pg.wait_for_selector('.hello')
     pg.screenshot(path='/tmp/s1.png')
+    # 2.8 : sans aucune clé, MOUNS répond tout de suite (Pollinations anonyme)
+    fcap = []
+    def free(route):
+        r = route.request
+        if r.method == 'OPTIONS':
+            return route.fulfill(status=204, headers=CORS)
+        fcap.append((json.loads(r.post_data), r.headers.get('authorization')))
+        ch = [{"model": "gpt-6-luna-classic", "choices": [{"delta": {"content": "Salut, je suis "}}]}, {"model": "gpt-6-luna-classic", "choices": [{"delta": {"content": "MOUNS gratuit."}}]}]
+        route.fulfill(status=200, headers={**CORS, 'content-type': 'text/event-stream'}, body="".join("data: " + json.dumps(c) + "\n\n" for c in ch) + "data: [DONE]\n\n")
+    ctx.route('https://text.pollinations.ai/**', free)
+    assert pg.inner_text('#modeTxt') == 'Gratuit' and pg.locator('#hSetup').count() == 1 and pg.is_hidden('#bWeb')
+    pg.fill('#inp', 'Bonjour'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
+    pg.wait_for_selector('.msg.m .mact', timeout=8000)
+    fb, fauth = fcap[-1]
+    assert 'MOUNS gratuit' in pg.inner_text('.msg.m .body') and not pg.locator('#setSheet.open').count()
+    assert fauth is None and fb['model'] == 'openai-fast' and fb['stream'] and isinstance(fb['seed'], int) and fb['messages'][0]['role'] == 'system' and fb['messages'][-1]['content'] == 'Bonjour', fb
+    assert pg.inner_text('.mact .mdl') == 'gpt-6-luna-classic'
+    ctx.unroute('https://text.pollinations.ai/**')
+    ctx.route('https://text.pollinations.ai/**', lambda r: r.fulfill(status=403, headers=CORS, body='{"error":"Missing Turnstile token"}'))
+    pg.fill('#inp', 'Encore'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
+    pg.wait_for_selector('#setSheet.open', timeout=8000)
+    assert 'Connecter Pollinations' in pg.inner_text('#setMsg') and 'Connecter Pollinations' in pg.inner_text('.msg.m:last-child .body')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    pg.evaluate("localStorage.removeItem('mouns.chats')")
     pg.evaluate("localStorage.setItem('mouns.settings', JSON.stringify({key:'TEST'}))")
     pg.reload(); pg.wait_for_selector('.hello')
     assert pg.locator('#hSetup').count() == 0, 'setup button should hide once key exists'
