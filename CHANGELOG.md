@@ -1,5 +1,34 @@
 # Journal des versions de MOUNS
 
+## 2.10 (validée par Mouns le 6 décembre 2026) (interface épurée)
+- Accueil façon ChatGPT : le fennec, « Bonjour » (avec ton prénom si MOUNS le connaît), 4 idées, et c'est tout. Une seule alerte discrète si un papier est à renouveler.
+- En-tête simple : menu, « MOUNS · cerveau » au centre (toucher pour changer), nouvelle conversation.
+- Un bouton « + » dans la zone de texte : photo ou fichier, image, appli ou jeu, vidéo, réflexion approfondie, recherche web. Le mode choisi s'affiche en pastille, ✕ pour revenir à la discussion.
+- Le menu regroupe tout le reste : Messages, Papio, Budget, Démarches, Travail, conversations, créations, Réglages, Partager.
+- Réglages : « Connecter Pollinations » en premier ; le bouton pour coller une clé est rangé avec les clés.
+
+## 2.9 (validée par Mouns le 6 décembre 2026) (voix en continu, partage, arrière-plan, Papio renforcé)
+- Voix plus humaine et plus rapide : MOUNS parle dès la première phrase, la suite se prépare pendant qu'il parle (mode vocal et lecture automatique).
+- Réponses plus intelligentes : le Génie devient le cerveau par défaut une fois Pollinations connecté ; il réfléchit plus sur les longues questions ; les questions d'actualité passent par Turbo avec recherche web.
+- Arrière-plan : l'écran reste allumé pendant que MOUNS travaille ; notification quand la réponse est prête si tu as quitté l'appli (option dans Réglages) ; bouton « Continuer » si une réponse a été coupée.
+- Partage : « Partager MOUNS » dans le menu (lien et APK), bouton « Partager » sous chaque réponse et chaque image.
+- Papio : dates lues dans tous les formats (20/01/2027…), bouton Renouveler, Garantie ou Résilier sur chaque papier, rappel à l'ouverture pour ce qui expire dans moins de 30 jours, fichier agenda plus conforme.
+
+## 2.8 (validée par Mouns le 6 décembre 2026) (sans clé)
+- Mode « Gratuit » : sans clé ni compte, MOUNS répond tout de suite (Pollinations anonyme, texte) et dessine des images. Débit limité : en cas d'attente, MOUNS fait la queue quelques secondes.
+- Si le mode gratuit est refusé, MOUNS ouvre les Réglages sur « Connecter Pollinations » (gratuit, sans code à copier).
+- Le bouton de l'accueil devient « Booster MOUNS » : Génie, lecture de photos et voix naturelle restent liés à la connexion Pollinations.
+- @MOUNS dans les groupes marche aussi sans clé.
+
+## 2.7 (validée par Mouns le 6 décembre 2026) (mémoire, quotidien, appli Android)
+- Mémoire : MOUNS retient ce que tu lui apprends sur toi (prénom, ville, projets, goûts, façon de répondre) et s'en sert dans les conversations suivantes. Chaque souvenir s'affiche sous la réponse ; la liste est dans Réglages, avec ✕ pour oublier, et « oublie que… » marche aussi. Désactivable. Rien de sensible sans demande claire.
+- Modifier un message envoyé (MOUNS répond à nouveau) et renommer une conversation (✎ dans le menu).
+- Accueil : « Ton quotidien » avec Papio, Budget, Démarches et Travail.
+- Budget : tickets de caisse en photo, total du mois par catégorie, conseils pour économiser, export pour Excel (CSV).
+- Démarches : aides CAF, impôts, carte d'identité ou passeport, France Travail, lettre à une administration, contester ou réclamer.
+- Travail : CV d'une page prêt en PDF, lettre de motivation, entretien, salaire brut et net, création d'entreprise.
+- Appli Android (APK) à télécharger depuis les Réglages ; elle ouvre MOUNS en plein écran avec les mêmes données que Chrome.
+
 ## 2.6 (6 décembre 2026, validée par Mouns : Papio)
 - Nouveau module Papio, sur l'accueil et dans le menu : carte d'identité, passeport, permis, véhicule, assurance, garanties et abonnements, avec leur date de fin.
 - Ajout par photo : le Génie (ou Google) lit le nom et la date, tu vérifies avant d'enregistrer. Ticket de caisse : garantie légale de 2 ans calculée. Les numéros de pièce d'identité ne sont jamais recopiés.
