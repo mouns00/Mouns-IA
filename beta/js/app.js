@@ -402,9 +402,9 @@ async function askFree(a,upd,signal){
       if(!a.text)throw new Error('Pas de réponse. Réessaie.');
       a.model=a.model||'openai-fast';return;
     }
-    if(r.status===429&&k<2){a.wait='Mode gratuit : je fais la queue quelques secondes…';upd();await new Promise(ok=>setTimeout(ok,7000));continue}
+    if((r.status===429||r.status===0||r.status>=500)&&k<2){a.wait='Je réessaie…';upd();await new Promise(ok=>setTimeout(ok,r.status===429?7000:2000));continue}
     if(r.status===429)throw new Error('Le mode gratuit est très demandé : réessaie dans une minute, ou connecte Pollinations dans les Réglages (gratuit, sans code) pour passer devant.');
-    const e=new Error("Le mode gratuit sans compte n'est pas disponible en ce moment. Touche « Connecter Pollinations » : c'est gratuit et sans code à copier.");e.free=1;throw e;
+    throw new Error('MOUNS est très demandé en ce moment : touche « Refaire » dans quelques secondes.');
   }
 }
 // --- Recherche faite par MOUNS lui-même : outils gratuits, sans clé (OpenStreetMap, sites web, Wikipédia, Open-Meteo, actualités) ---
