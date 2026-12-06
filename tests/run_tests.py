@@ -296,14 +296,14 @@ with sync_playwright() as p:
     pg.wait_for_function("document.querySelectorAll('.pap').length===%d" % n0)
     assert not any(x['name'] == 'Assurance auto' for x in json.loads(pg.evaluate("localStorage.getItem('mouns.papio')")))
     pg.click('.pap [data-renew]'); pg.wait_for_function("document.querySelectorAll('.msg.m .mact').length>=1", timeout=8000)
-    assert not pg.locator('#papio.open').count() and 'renouveler' in str([x for x in pbody if x.get('stream')][-1]['messages'][-1]['content'])
+    assert not pg.locator('#papio.open').count() and 'renouveler' in str([x for x in pbody if 'messages' in x][-1]['messages'][-1]['content'])
     assert pg.locator('.mact [data-a=share]').count() >= 1
     pg.evaluate("localStorage.setItem('mouns.settings', JSON.stringify({pol:'sk_NEW',groq:'gsk_T',web:true,brainOn:'pol'}))"); pg.reload(); pg.wait_for_selector('.hello')
     assert pg.inner_text('#modeTxt') == 'Génie'
-    ng = len(gcap)
+    npb = len(pbody)
     pg.fill('#inp', "Quoi de neuf aujourd'hui ?"); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
     pg.wait_for_selector('.msg.m .mact', timeout=8000)
-    assert len(gcap) > ng and 'tools' in gcap[ng], 'question d actualite -> Turbo avec recherche'
+    assert any(any(tl['function']['name'] == 'actualites' for tl in x.get('tools', [])) for x in pbody[npb:]), 'question d actualite -> MOUNS cherche lui-meme'
     pg.evaluate("localStorage.setItem('mouns.settings', JSON.stringify({pol:'sk_NEW',read:true,brainOn:'pol',voice:'fr-FR-Soleil'}))"); pg.reload(); pg.wait_for_selector('.hello')
     nv = len([x for x in pbody if 'voice' in x])
     pg.fill('#inp', 'Explique-moi'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend'); pg.wait_for_selector('.msg.m .mact', timeout=8000)
@@ -312,6 +312,33 @@ with sync_playwright() as p:
         pg.wait_for_timeout(100)
     said = [x['input'] for x in pbody if 'voice' in x][nv:]
     assert said == ['Génie répond'], said
+    # 2.12 : MOUNS fait la recherche lui-même (mode gratuit + OpenStreetMap), avec sources
+    rcap = []
+    def free2(route):
+        r = route.request
+        if r.method == 'OPTIONS':
+            return route.fulfill(status=204, headers=CORS)
+        bd = json.loads(r.post_data); rcap.append(bd)
+        tool = [m for m in bd['messages'] if m['role'] == 'tool']
+        if not tool:
+            msg = {"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "chercher_lieu", "arguments": json.dumps({"nom": "Ferme de l'Oiselet", "ville": "Sarrians"})}}]}
+        else:
+            info = json.loads(tool[-1]['content'])[0]
+            msg = {"role": "assistant", "content": "La Ferme de l'Oiselet est ouverte " + info['horaires'] + ", téléphone " + info['telephone'] + "."}
+        route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps({"choices": [{"message": msg}]}))
+    ncap = []
+    def osm(route):
+        ncap.append(route.request.url)
+        route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps([{"name": "Ferme de l'Oiselet", "display_name": "Ferme de l'Oiselet, Sarrians, Vaucluse, France", "type": "farm", "osm_type": "node", "osm_id": 42, "extratags": {"opening_hours": "We-Su 10:00-18:00", "phone": "+33 4 90 00 00 00", "website": "https://ferme.example"}}]))
+    ctx.unroute('https://text.pollinations.ai/**'); ctx.route('https://text.pollinations.ai/**', free2)
+    ctx.route('https://nominatim.openstreetmap.org/**', osm)
+    pg.evaluate("localStorage.setItem('mouns.settings', JSON.stringify({web:true}))"); pg.reload(); pg.wait_for_selector('.hello')
+    pg.fill('#inp', "Quels sont les horaires de la Ferme de l'Oiselet à Sarrians ?"); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
+    pg.wait_for_selector('.msg.m .mact', timeout=10000)
+    body = pg.inner_text('.msg.m .body')
+    assert 'We-Su 10:00-18:00' in body and '+33 4 90 00 00 00' in body, body
+    assert ncap and 'Sarrians' in ncap[0] and 'OpenStreetMap' in pg.inner_text('.msg.m .src')
+    assert rcap[0]['tools'] and rcap[0]['messages'][0]['content'].count('RECHERCHE') == 1
     ctx.set_offline(True)
     pg.fill('#inp', 'Tu es là ?'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
     pg.wait_for_selector('.msg.m:last-child .err', timeout=8000)

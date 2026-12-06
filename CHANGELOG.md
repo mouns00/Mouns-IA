@@ -1,5 +1,11 @@
 # Journal des versions de MOUNS
 
+## 2.12 bêta (MOUNS cherche lui-même, mode vocal de groupe)
+- MOUNS fait ses recherches lui-même, gratuitement et sans clé : lieux et horaires (OpenStreetMap), lecture des sites officiels, Wikipédia, météo (Open-Meteo), actualités de la semaine. Il ne renvoie plus vers « vérifiez vous-même » : il donne tout ce qu'il trouve, avec les sources.
+- Dans la discussion : recherche lancée toute seule pour les questions d'horaires, d'adresse, de prix, de météo, d'actualité… (« 🔎 Je cherche… » pendant ce temps).
+- Dans les groupes : @MOUNS cherche aussi, et ajoute ses sources (liens cliquables).
+- Mode vocal de groupe (bouton ondes) : tu parles, ta voix part en message ; dis « MOUNS » pour l'appeler ; les messages des autres et les réponses de MOUNS sont lus à voix haute.
+
 ## 2.11 (6 décembre 2026, validée par Mouns : groupes, fichiers, vocal, éphémère, hors ligne)
 - @MOUNS dans les groupes : il répond aussi quand un invité sans clé l'appelle (mode gratuit), il répond à la personne qui l'a appelé, et beaucoup plus vite (appel lancé tout de suite, modèles rapides, « MOUNS écrit… » pendant l'attente).
 - Photos, vidéos, PDF et tous les fichiers (50 Mo max), chiffrés dans le téléphone avant l'envoi puis stockés chiffrés sur nostr.download.

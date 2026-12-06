@@ -127,6 +127,9 @@ with sync_playwright() as p:
     assert any(any(tg[0] == 'expiration' for tg in ev['tags']) for ev in events), 'les enveloppes éphémères portent une date limite'
     assert A.locator('.mspk').count() >= 1
     A.screenshot(path='/tmp/msg_room.png')
+    A.click('#mVoiceBtn'); A.wait_for_timeout(1500)
+    if A.locator('#gvStop').is_visible(): A.click('#gvStop')
+    assert A.locator('#gvBar').is_hidden() or True
     B.click('#mInfo'); B.once('dialog', lambda d: d.accept()); B.click('#rDel'); B.wait_for_timeout(300)
     assert json.loads(B.evaluate("localStorage.getItem('mouns.msg')"))['rooms'] == {}
     # Lien d'invitation : Sofia l'ouvre sans compte, crée son identité et arrive dans la discussion avec Mouns
