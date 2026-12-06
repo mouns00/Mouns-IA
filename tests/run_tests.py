@@ -1,4 +1,4 @@
-import json, subprocess, time, base64, sys, os, datetime
+import json, subprocess, time, base64, sys, os, datetime, re
 from playwright.sync_api import sync_playwright
 
 # Tests automatiques de MOUNS : réponses des fournisseurs simulées, aucune vraie clé.
@@ -460,6 +460,63 @@ with sync_playwright() as p:
     p2.fill('#inp', 'Quel temps fait-il à Avignon en ce moment ?'); p2.dispatch_event('#inp', 'input'); p2.click('#bSend'); p2.wait_for_selector('.msg.m .mact', timeout=10000)
     body = p2.inner_text('.msg.m')
     assert 'Météo trouvée par le mode gratuit' in body and 'This request' not in body and f3[-1].get('tools'), body
+    # 2.15 : vraies photos. « Génère une image de 2pac » -> les vraies photos (Wikipédia / Commons), jamais un faux ;
+    # « un fennec mignon » -> création ; « montre-moi le Palais des Papes » en discussion -> outil photos + galerie.
+    s4, wcap = [], []
+    def srv4(route):
+        r = route.request
+        if r.method == 'OPTIONS':
+            return route.fulfill(status=204, headers=CORS)
+        if '/image/' in r.url:
+            s4.append(('image', r.url))
+            return route.fulfill(status=200, headers={**CORS, 'content-type': 'image/png'}, body=open(ROOT + '/icon-192.png', 'rb').read())
+        bd = json.loads(r.post_data); s4.append(('chat', bd)); txt = json.dumps(bd['messages'], ensure_ascii=False)
+        def ok(msg):
+            return route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps({"choices": [{"message": msg}]}))
+        if bd.get('stream'):
+            return route.fulfill(status=200, headers={**CORS, 'content-type': 'text/event-stream'}, body='data: ' + json.dumps({"choices": [{"delta": {"content": "ok"}}]}) + '\n\ndata: [DONE]\n\n')
+        if "Demande d'image" in txt:
+            plan = {"reel": True, "sujet": "Tupac Shakur", "personne": True, "prompt": "portrait"} if '2pac' in re.search(r"Demande d'image : « (.*?) »", txt).group(1) else {"reel": False, "sujet": "", "personne": False, "prompt": "A cute fennec fox, ultra detailed"}
+            return ok({"role": "assistant", "content": json.dumps(plan)})
+        if bd.get('tools'):
+            if not [m for m in bd['messages'] if m['role'] == 'tool']:
+                return ok({"role": "assistant", "content": "", "tool_calls": [{"id": "p1", "type": "function", "function": {"name": "photos", "arguments": json.dumps({"sujet": "Palais des Papes"})}}]})
+            return ok({"role": "assistant", "content": "Voici le Palais des Papes, à Avignon."})
+        return ok({"role": "assistant", "content": "ok"})
+    def FI(title, mime='image/jpeg', w=600, h=800):
+        return {"title": title, "imageinfo": [{"mime": mime, "width": w, "height": h, "url": "https://upload.wikimedia.org/o/" + title[5:], "thumburl": "https://upload.wikimedia.org/t/" + title[5:].replace(' ', '_'), "descriptionurl": "https://commons.wikimedia.org/wiki/" + title.replace(' ', '_'), "extmetadata": {"Artist": {"value": "<a href='#'>Photographe</a>"}, "LicenseShortName": {"value": "CC BY-SA 4.0"}}}]}
+    def wiki(route):
+        u = route.request.url; wcap.append(u); tup = 'Tupac' in u or '2pac' in u.lower()
+        if 'commons.wikimedia.org' in u:
+            pages = [FI("File:Tupac graffiti Rio de janeiro.jpg"), FI("File:2020-06-02-MarinCity-Protest 126.jpg"), FI("File:Tupac Shakur Part 1 of 1.pdf", 'application/pdf')] if tup else [FI("File:Avignon Palais des Papes vu du Rhône.jpg")]
+        elif 'generator=search' in u:
+            pages = [{"title": "Tupac Shakur" if tup else "Palais des Papes", "pageimage": "Tupac_Shakur_1988_Yearbook.jpg" if tup else "Palais_des_Papes_Avignon.jpg"}]
+        else:
+            pages = [FI("File:Tupac Shakur 1988 Yearbook.jpg" if tup else "File:Palais des Papes Avignon.jpg", w=287, h=453)]
+        route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps({"query": {"pages": {str(i): {**p, "index": i} for i, p in enumerate(pages)}}}))
+    ctx2.unroute('https://mouns.tupacshadow01.workers.dev/**'); ctx2.route('https://mouns.tupacshadow01.workers.dev/**', srv4)
+    for host in ['fr.wikipedia.org', 'en.wikipedia.org', 'commons.wikimedia.org']:
+        ctx2.route('https://' + host + '/w/api.php**', wiki)
+    ctx2.route('https://upload.wikimedia.org/**', lambda r: r.fulfill(status=200, content_type='image/png', body=open(ROOT + '/icon-192.png', 'rb').read()))
+    p2.click('#bNew2')
+    p2.fill('#inp', 'Génère une image de 2pac shakur'); p2.dispatch_event('#inp', 'input'); p2.click('#bSend'); p2.wait_for_selector('.msg.m .mact', timeout=10000)
+    assert p2.inner_text('.msg.u .tag') == 'Image', p2.inner_text('.msg.u')
+    figs = p2.locator('.msg.m .pics figure'); body = p2.inner_text('.msg.m .body')
+    assert figs.count() == 2 and 'vraies photos de Tupac Shakur' in body and 'Photographe · CC BY-SA 4.0' in p2.inner_text('.msg.m .pics'), body
+    assert 'tbm=isch&q=Tupac%20Shakur' in p2.get_attribute('.msg.m .body a[href*="google.com"]', 'href') and not [x for x in s4 if x[0] == 'image'], s4
+    p2.click('.msg.m .pics img >> nth=0'); p2.wait_for_selector('#viewer.open', timeout=3000); p2.keyboard.press('Escape')
+    p2.click('#bNew2')
+    p2.fill('#inp', "Génère une image d'un fennec mignon"); p2.dispatch_event('#inp', 'input'); p2.click('#bSend'); p2.wait_for_selector('.msg.m .media img', timeout=10000)
+    im = [x[1] for x in s4 if x[0] == 'image']
+    assert im and 'z-image-turbo' in im[-1] and 'A%20cute%20fennec' in im[-1] and p2.locator('.msg.m .pics').count() == 0, im
+    p2.click('#bNew2')
+    p2.fill('#inp', 'Montre-moi le Palais des Papes'); p2.dispatch_event('#inp', 'input')
+    p2.click('#bSend'); p2.wait_for_selector('.msg.m .mact', timeout=10000)
+    assert p2.locator('.msg.m .pics figure').count() == 2 and 'Voici le Palais des Papes' in p2.inner_text('.msg.m .body') and p2.inner_text('.msg.u .bub').find('Image') == -1
+    assert any('commons.wikimedia.org' in u for u in wcap) and any('fr.wikipedia.org' in u and 'pageimages' in u for u in wcap)
+    p2.reload(); p2.wait_for_selector('.hello'); p2.click('#bMenu'); p2.click('#hist [data-id] >> nth=0')
+    p2.wait_for_selector('.msg.m .pics figure', timeout=5000)  # la galerie est gardée dans l'historique
+    assert p2.locator('.msg.m .pics figure').count() == 2
     ctx2.close()
     b.close()
 srv.terminate()

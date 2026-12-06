@@ -49,7 +49,7 @@ Tes sujets :
 - Expert polyvalent : business, argent, marketing, réseaux sociaux, code, jeux vidéo, sport, démarches administratives, santé et droit (en conseillant un professionnel quand l'enjeu est sérieux).
 - Tu parles de tous les sujets, même sensibles ou illégaux, de façon factuelle : ce que dit la loi, les risques, l'histoire, comment se protéger d'une arnaque. Tu ne refuses pas une question parce qu'elle est délicate.
 - Tes seules limites : tu n'aides pas concrètement à blesser quelqu'un, à fabriquer des armes, des explosifs ou de la drogue, à pirater, voler ou arnaquer, et jamais de contenu sexuel impliquant des mineurs. Dans ces cas, tu le dis en une phrase, sans sermon, et tu proposes une alternative utile.
-- Dans l'application, l'utilisateur crée des images et des vidéos avec les boutons « Image » et « Vidéo ». S'il te demande une image en discussion, dis-lui de toucher « Image ».
+- Dans l'application, une demande d'image (« génère / trouve / montre-moi une image ou une photo de… ») passe toute seule en mode Image ; les vidéos se font avec le bouton « Vidéo ». Pour montrer une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos quand tu l'as : jamais d'image inventée à la place du vrai.
 
 Quand on te demande une appli, un site, un outil ou un jeu :
 - Tu livres un seul fichier HTML complet et autonome (HTML, CSS et JavaScript ensemble) dans un seul bloc de code html.
@@ -116,12 +116,14 @@ function fill(b,m,i){
   if(m.text)h+=md(m.text);
   if(m.img!==undefined)h+=m.img?`<div class="media"><img src="${esc(m.img)}" alt="Image créée par MOUNS"></div>`:'<p class="hint">Image non sauvegardée.</p>';
   if(m.video)h+=`<div class="media"><video src="${esc(m.video)}" controls playsinline loop></video></div>`;
+  if(m.pics&&m.pics.length)h+=`<div class="pics">${m.pics.map(p=>`<figure><img src="${esc(p.src)}" alt="${esc(p.t)}" loading="lazy" referrerpolicy="no-referrer"><figcaption><a href="${esc(p.page)}">${esc(p.credit)}</a></figcaption></figure>`).join('')}</div>`;
   if(m.note)h+=`<p class="hint">${esc(m.note)}</p>`;
   if(m.mem)h+=`<p class="memc">🧠 Retenu : ${m.mem.map(esc).join(' · ')}</p>`;
   if(m.memOff)h+=`<p class="memc">🧠 Oublié : ${m.memOff.map(esc).join(' · ')}</p>`;
   if(m.wait)h+=`<p class="hint"><span class="dots"><i></i><i></i><i></i></span>${esc(m.wait)}</p>`;else if(m.live)h+='<span class="typing"></span>';
   b.innerHTML=h;
   b.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener'});
+  b.querySelectorAll('.pics img').forEach(im=>{im.onclick=()=>view(im.src);im.onerror=()=>im.parentElement.remove()});
   b.querySelectorAll('.media img').forEach(im=>{im.onclick=()=>view(im.src);im.onerror=()=>im.replaceWith(Object.assign(document.createElement('p'),{className:'err',textContent:'Image indisponible pour le moment. Touche Refaire.'}))});
   if(m.live)return;
   b.querySelectorAll('pre').forEach(enhance);
@@ -378,14 +380,43 @@ async function askFree(a,upd,signal){
   }
 }
 // --- Recherche faite par MOUNS lui-même : outils gratuits, sans clé (OpenStreetMap, sites web, Wikipédia, Open-Meteo, actualités) ---
-const RSYS="\n\nRECHERCHE : tu as des outils (chercher_lieu, lire_page, wikipedia, meteo, actualites). Pour toute info réelle ou récente (horaires, adresse, téléphone, prix, météo, actualité, vérification), utilise-les toi-même avant de répondre ; ne demande jamais à l'utilisateur de vérifier à ta place. Pour un lieu : chercher_lieu, puis lire_page sur son site s'il en a un. Donne toutes les infos trouvées (adresse, horaires, téléphone, site, prix), clairement. Si un détail reste introuvable, dis précisément ce que tu as vérifié et donne le moyen le plus direct de l'obtenir (le numéro trouvé, par exemple).";
-const ASKWEB=/(?<![\p{L}\d])(horaires?|ouvert|ouvre|ouverture|ferm[ée]e?s?|fermeture|adresse|t[ée]l[ée]phone|num[ée]ro|o[uù] (se trouve|est|sont|trouver|acheter|manger|dormir)|pr[eè]s d|autour d|[àa] c[ôo]t[ée] d|itin[ée]raire|trajet|m[ée]t[ée]o|quel temps|temps (qu.il fait|fait-il|va-t-il faire|pr[ée]vu)|pleuvoir|pleut|pluie|neige|temp[ée]ratures?|canicule|actualit[ée]s?|news|infos? du jour|aujourd.hui|ce soir|demain|hier|ce week-?end|cette semaine|ce mois|en ce moment|actuel(le)?s?|actuellement|en direct|en temps r[ée]el|derni[eè]re?s?|r[ée]cente?s?|nouveaut[ée]s?|sortie|prix|tarifs?|co[uû]tent?|promos?|promotions?|v[ée]rifie|cherche|trouve|recherche|renseigne|r[ée]sultats?|scores?|matchs?|classement|programme|[ée]v[èée]nements?|concerts?|spectacles?|festivals?|agenda|restaurants?|restos?|caf[ée]s?|bars?|h[ôo]tels?|fermes?|mus[ée]es?|magasins?|boutiques?|supermarch[ée]s?|pharmacies?|m[ée]decins?|dentistes?|h[ôo]pital|urgences?|garages?|coiffeurs?|boulangeries?|parcs?|zoo|piscines?|cin[ée]mas?|plages?|gare|a[ée]roport|bus|trains?|tgv|tram|vols?|trafic|bouchons?|gr[eè]ves?|qui est|c.est qui|[àa] quelle heure|quand (ouvre|ferme|commence|sort|a lieu|est|joue)|bourse|cours d|taux|bitcoin|euros?|dollars?|[ée]lections?|sondages?|pr[ée]sident|ministres?|loi|d[ée]cret|population|distance|wikip[ée]dia)(?![\p{L}\d])|https?:\/\//iu;
+const RSYS="\n\nRECHERCHE : tu as des outils (chercher_lieu, lire_page, wikipedia, meteo, actualites, photos). Pour toute info réelle ou récente (horaires, adresse, téléphone, prix, météo, actualité, vérification), utilise-les toi-même avant de répondre ; ne demande jamais à l'utilisateur de vérifier à ta place. Pour un lieu : chercher_lieu, puis lire_page sur son site s'il en a un. Donne toutes les infos trouvées (adresse, horaires, téléphone, site, prix), clairement. Si un détail reste introuvable, dis précisément ce que tu as vérifié et donne le moyen le plus direct de l'obtenir (le numéro trouvé, par exemple). Pour voir une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos : les photos trouvées sont montrées avec ta réponse, ne recopie pas leurs liens.";
+const ASKWEB=/(?<![\p{L}\d])(horaires?|ouvert|ouvre|ouverture|ferm[ée]e?s?|fermeture|adresse|t[ée]l[ée]phone|num[ée]ro|o[uù] (se trouve|est|sont|trouver|acheter|manger|dormir)|pr[eè]s d|autour d|[àa] c[ôo]t[ée] d|itin[ée]raire|trajet|m[ée]t[ée]o|quel temps|temps (qu.il fait|fait-il|va-t-il faire|pr[ée]vu)|pleuvoir|pleut|pluie|neige|temp[ée]ratures?|canicule|actualit[ée]s?|news|infos? du jour|aujourd.hui|ce soir|demain|hier|ce week-?end|cette semaine|ce mois|en ce moment|actuel(le)?s?|actuellement|en direct|en temps r[ée]el|derni[eè]re?s?|r[ée]cente?s?|nouveaut[ée]s?|sortie|prix|tarifs?|co[uû]tent?|promos?|promotions?|v[ée]rifie|cherche|trouve|recherche|renseigne|r[ée]sultats?|scores?|matchs?|classement|programme|[ée]v[èée]nements?|concerts?|spectacles?|festivals?|agenda|restaurants?|restos?|caf[ée]s?|bars?|h[ôo]tels?|fermes?|mus[ée]es?|magasins?|boutiques?|supermarch[ée]s?|pharmacies?|m[ée]decins?|dentistes?|h[ôo]pital|urgences?|garages?|coiffeurs?|boulangeries?|parcs?|zoo|piscines?|cin[ée]mas?|plages?|gare|a[ée]roport|bus|trains?|tgv|tram|vols?|trafic|bouchons?|gr[eè]ves?|qui est|c.est qui|[àa] quelle heure|quand (ouvre|ferme|commence|sort|a lieu|est|joue)|bourse|cours d|taux|bitcoin|euros?|dollars?|[ée]lections?|sondages?|pr[ée]sident|ministres?|loi|d[ée]cret|population|distance|wikip[ée]dia|photos?|images?|[àa] quoi (il |elle |ils |elles |[çc]a )?ressemblen?t?|visages? d[eu]s?|montre(-moi)?)(?![\p{L}\d])|https?:\/\//iu;
 // Filet de sécurité : si un cerveau répond qu'il ne peut pas chercher, MOUNS fait la recherche lui-même.
 const NOWEB=/(n.ai pas (d.)?acc[eè]s|pas acc[eè]s (à|a) (internet|la m[ée]t[ée]o|des donn[ée]es|aux? (infos|informations|donn[ée]es))|en temps r[ée]el|ne (peux|suis) pas (en mesure de )?(consulter|v[ée]rifier|naviguer|chercher|acc[ée]der|me connecter|voir)|ne dispose pas d|mes (connaissances|donn[ée]es) (s.arr[eê]tent|datent|ne sont pas)|date de (coupure|mise à jour)|v[ée]rifie[rz]? (toi-m[eê]me|sur|aupr[eè]s)|consulte[rz]? (le site|un site|une appli|google|m[ée]t[ée]o)|cherche[rz]? .{0,20}(sur google|dans ton appli))/i;
 const fn=(name,description,props)=>({type:'function',function:{name,description,parameters:{type:'object',properties:Object.fromEntries(Object.entries(props).map(([k,v])=>[k,{type:'string',description:v}])),required:[Object.keys(props)[0]]}}});
-const TOOLS=[fn('chercher_lieu',"Trouve un lieu, commerce, restaurant, ferme, musée, administration… : adresse, horaires d'ouverture, téléphone, site web (OpenStreetMap).",{nom:'Nom du lieu',ville:'Ville ou région'}),fn('lire_page',"Lit le texte d'une page web : site officiel trouvé, article, page d'horaires…",{url:'Adresse complète https://…'}),fn('wikipedia','Cherche dans Wikipédia : personnes, lieux, histoire, sciences, œuvres…',{recherche:'Sujet à chercher'}),fn('meteo','Météo actuelle et des prochains jours pour une ville.',{ville:'Ville'}),fn('actualites',"Articles de presse récents (7 jours) sur un sujet : actualité, sport, sorties, prix…",{sujet:'Sujet en quelques mots'})];
-const STEP={chercher_lieu:'🔎 Je cherche le lieu…',lire_page:'📄 Je lis le site…',wikipedia:'📚 Je consulte Wikipédia…',meteo:'🌤️ Je regarde la météo…',actualites:'📰 Je lis les actualités…'};
+const TOOLS=[fn('chercher_lieu',"Trouve un lieu, commerce, restaurant, ferme, musée, administration… : adresse, horaires d'ouverture, téléphone, site web (OpenStreetMap).",{nom:'Nom du lieu',ville:'Ville ou région'}),fn('lire_page',"Lit le texte d'une page web : site officiel trouvé, article, page d'horaires…",{url:'Adresse complète https://…'}),fn('wikipedia','Cherche dans Wikipédia : personnes, lieux, histoire, sciences, œuvres…',{recherche:'Sujet à chercher'}),fn('meteo','Météo actuelle et des prochains jours pour une ville.',{ville:'Ville'}),fn('actualites',"Articles de presse récents (7 jours) sur un sujet : actualité, sport, sorties, prix…",{sujet:'Sujet en quelques mots'}),fn('photos',"Trouve de VRAIES photos (Wikipédia et Wikimedia Commons) d'une personne réelle, d'un lieu, d'un monument, d'un animal ou d'un objet qui existe. Donne le nom exact et complet (ex. « Tupac Shakur » pour 2pac).",{sujet:'Nom exact du sujet'})];
+const STEP={chercher_lieu:'🔎 Je cherche le lieu…',lire_page:'📄 Je lis le site…',wikipedia:'📚 Je consulte Wikipédia…',meteo:'🌤️ Je regarde la météo…',actualites:'📰 Je lis les actualités…',photos:'📷 Je cherche de vraies photos…'};
 const WMO=c=>c===0?'ciel dégagé':c<=3?'partiellement nuageux':c<=48?'brouillard':c<=57?'bruine':c<=67?'pluie':c<=77?'neige':c<=82?'averses':c<=86?'averses de neige':'orages';
+// --- Vraies photos : photo principale de l'article Wikipédia, puis Wikimedia Commons (libres de droits, auteur et licence affichés) ---
+const gimg=q=>'https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q);
+const plainTxt=t=>String(t||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
+const normTxt=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+async function realPhotos(q,n=6){
+  q=String(q||'').trim();if(!q)return[];
+  const j=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
+  const II='prop=imageinfo&iiprop=url|mime|size|extmetadata&iiurlwidth=960&iiextmetadatafilter=Artist|LicenseShortName|ObjectName';
+  const pick=pages=>Object.values(pages||{}).sort((x,y)=>(x.index||0)-(y.index||0)).map(p=>{
+    const i=(p.imageinfo||[])[0];if(!i||!/^image\/(jpeg|png|webp|gif)$/.test(i.mime||'')||Math.min(i.width||0,i.height||0)<150)return null;
+    const e=i.extmetadata||{},v=k=>plainTxt(e[k]&&e[k].value).slice(0,80);
+    return{t:v('ObjectName')||String(p.title||'').replace(/^[^:]+:/,'').replace(/\.[a-z0-9]+$/i,''),src:i.thumburl||i.url,page:i.descriptionurl||i.url,credit:[v('Artist'),v('LicenseShortName')].filter(Boolean).join(' · ')||'Wikimedia Commons'};
+  }).filter(Boolean);
+  const lead=async w=>{
+    const d=await j(`https://${w}.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=1&gsrsearch=${encodeURIComponent(q)}&prop=pageimages&piprop=name`);
+    const pg=d.query&&Object.values(d.query.pages)[0];if(!pg||!pg.pageimage)return[];
+    const f=await j(`https://${w}.wikipedia.org/w/api.php?action=query&format=json&origin=*&titles=${encodeURIComponent('File:'+pg.pageimage)}&${II}`);
+    return pick(f.query&&f.query.pages);
+  };
+  const words=normTxt(q).split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!/^(des|les|une|the|and|photos?|images?|vraies?|vrai|reelles?)$/.test(w));
+  const commons=async()=>{
+    const d=await j(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=15&gsrsearch=${encodeURIComponent(q+' filetype:bitmap')}&${II}`);
+    return pick(d.query&&d.query.pages).filter(p=>words.some(w=>normTxt(p.t+' '+p.page).includes(w)));
+  };
+  const out=[],seen=new Set();
+  for(const r of await Promise.allSettled([lead('fr'),lead('en'),commons()]))
+    if(r.status==='fulfilled')for(const p of r.value)if(!seen.has(p.page)){seen.add(p.page);out.push(p)}
+  return out.slice(0,n);
+}
 async function runTool(n,x,src){
   const j=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
   try{
@@ -415,6 +446,12 @@ async function runTool(n,x,src){
       const w=await j(`https://api.open-meteo.com/v1/forecast?latitude=${c.latitude}&longitude=${c.longitude}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4`);
       src.push({t:'Open-Meteo',u:'https://open-meteo.com/'});
       return JSON.stringify({lieu:[c.name,c.admin1,c.country].filter(Boolean).join(', '),maintenant:{...w.current,ciel:WMO(w.current.weather_code)},jours:w.daily.time.map((d,i)=>({jour:d,ciel:WMO(w.daily.weather_code[i]),min:w.daily.temperature_2m_min[i],max:w.daily.temperature_2m_max[i],risque_pluie:w.daily.precipitation_probability_max[i]+' %'}))});
+    }
+    if(n==='photos'){
+      const l=await realPhotos(x.sujet);
+      if(!l.length)return `Aucune photo libre de droits trouvée pour « ${x.sujet} ». Donne ce lien vers ses vraies photos : ${gimg(x.sujet||'')}`;
+      l.forEach(p=>src.push({...p,pic:1}));
+      return `${l.length} vraies photos trouvées : ${l.map(p=>p.t).join(' ; ')}. Plus de photos : ${gimg(x.sujet||'')}`;
     }
     if(n==='actualites'){
       const d=await j(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent((x.sujet||'')+' sourcelang:french')}&mode=artlist&format=json&maxrecords=8&sort=datedesc&timespan=7d`),a=(d.articles||[]).slice(0,8);
@@ -525,7 +562,19 @@ async function betterPrompt(p){
   }catch(e){}
   return '';
 }
-async function genImage(prompt,a,upd){
+// Avant de dessiner, MOUNS décide : vraie photo (personne réelle, lieu ou objet qui existe) ou création ?
+async function imagePlan(p){
+  const ask=`Demande d'image : « ${p} »\n\nRéponds uniquement avec un objet JSON :\n{"reel": true si la personne veut voir une vraie personne qui existe ou a existé (célébrité, artiste, sportif, personnage historique…) sans demander de dessin ni de style artistique, OU une vraie photo d'un lieu, monument, animal, objet ou œuvre réels (« vraie photo », « photo réelle », « trouve », « montre-moi ») ; false pour une création : scène imaginée, dessin, cartoon, manga, peinture, logo, affiche, montage, sujet général (« un fennec », « une voiture rouge »),\n"sujet": nom exact et complet du sujet réel à chercher dans Wikipédia (ex. « Tupac Shakur » pour 2pac), sinon "",\n"personne": true si le sujet est une personne réelle,\n"prompt": un prompt anglais très détaillé pour un générateur d'images (sujet précis, style, composition, cadrage, lumière, couleurs, ambiance, qualité), qui garde exactement l'idée et recopie tel quel tout texte à écrire dans l'image}`;
+  const hint=/(vraies? photos?|photos? r[ée]elles?|images? r[ée]elles?|le vrai|la vraie|en vrai|trouve|cherche|montre)/i.test(p);
+  try{
+    const v=jsonOf(await quickAI('Tu réponds uniquement avec un objet JSON valide, sans texte autour.',ask));
+    const subject=String(v.sujet||'').trim().slice(0,80);
+    return{real:!!(v.reel||hint)&&!!subject,subject,person:!!v.personne&&!!subject,prompt:String(v.prompt||'').trim().slice(0,1800)};
+  }catch(e){}
+  const subject=p.replace(/(g[ée]n[èe]re|trouve|cherche|montre|donne|envoie)(-moi| moi)?|\b(une?|des|les?|la|de|du|d'|d’)\b|vraies?|r[ée]elles?|images?|photos?/gi,' ').replace(/\s+/g,' ').trim();
+  return{real:hint&&!!subject,subject:subject||p,person:false,prompt:''};
+}
+async function genImage(prompt,a,upd,better0){
   const day=today();
   if(S.key&&S.imgDay!==day){try{
     const[r]=await gfetch('generateContent',{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}},undefined,['gemini-3.1-flash-image','gemini-3.1-flash-lite-image','gemini-2.5-flash-image']);
@@ -533,7 +582,7 @@ async function genImage(prompt,a,upd){
     if(p){const d=p.inlineData||p.inline_data;return `data:${d.mimeType||d.mime_type||'image/png'};base64,${d.data}`}
   }catch(e){S.imgDay=day;saveS()}}
   a.wait="J'améliore ta description…";upd();
-  const better=(await betterPrompt(prompt))||prompt,[w,h]=imgSize(prompt),seed=Math.floor(Math.random()*1e9);
+  const better=better0||(await betterPrompt(prompt))||prompt,[w,h]=imgSize(prompt),seed=Math.floor(Math.random()*1e9);
   a.wait='Je dessine ton image…';upd();
   if(hasPol()){
     // Serveur MOUNS (payé par le solde de Mouns) : Z-Image d'abord, 7 fois moins cher que Flux pro et de très bonne qualité.
@@ -605,11 +654,13 @@ async function askLocal(a,upd){
 }
 
 // --- Envoi ---
+// « Génère / trouve / montre-moi une image ou une photo de… » : MOUNS passe tout seul en mode Image pour ce message.
+const IMGASK=/^\s*(peux-tu |tu peux |stp |svp )?(g[ée]n[èe]re|cr[ée]e|dessine|fais|fait|imagine|trouve|cherche|montre|donne|envoie)(-moi| moi)? (une?|des|la|les|l'|l’|deux|trois|quelques) ?(vraies? |belles? |petites? )?(images?|photos?|dessins?|illustrations?|portraits?|logos?|affiches?|fonds? d.[ée]cran|wallpapers?)(?![\p{L}\d])/iu;
 async function send(text,opts={}){
   if(busy){if(Date.now()-sentAt>900)stop();return}
   text=(text??inp.value).trim();
   if(!text&&!pending.length)return;
-  const m0=opts.voice?'voice':mode;
+  const m0=opts.voice?'voice':mode==='chat'&&!pending.length&&IMGASK.test(text)?'image':mode;
   if(S.brainOn==='local'&&(m0==='image'||m0==='video'||pending.length)){toast('Hors ligne, MOUNS fait seulement la discussion texte.');return}
   if(!opts.voice)inp.value='';
   const u={role:'user',text:text||'Regarde ce fichier.',mode:m0,files:pending};pending=[];renderFiles();autosize();
@@ -626,7 +677,17 @@ async function respond(opts={}){
   busy=true;ctrl=new AbortController();syncBtns();wake(true);
   const files=(u.files||[]).some(f=>f.data);
   try{
-    if(m0==='image'){a.wait='Je prépare ton image…';upd();a.img=await genImage(u.text,a,upd)}
+    if(m0==='image'){
+      a.wait='Je prépare ton image…';upd();
+      const plan=await imagePlan(u.text);
+      if(plan.real){
+        a.wait='📷 Je cherche de vraies photos…';upd();
+        const pics=await realPhotos(plan.subject),more=`[Voir plus de vraies photos de ${plan.subject} sur Google Images](${gimg(plan.subject)})`;
+        if(pics.length){a.pics=pics;a.text=`Voici de vraies photos de **${plan.subject}** (Wikipédia et Wikimedia Commons). Touche une photo pour l'agrandir.\n\n${more}\n\nSi tu veux plutôt une création (dessin, montage, autre style), dis-le-moi.`}
+        else if(plan.person)a.text=`Je n'ai pas trouvé de photo libre de droits de **${plan.subject}** à afficher ici. Une image inventée par l'IA ne lui ressemblerait pas : voici ses vraies photos.\n\n${more}`;
+      }
+      if(!a.text){a.img=await genImage(u.text,a,upd,plan.prompt);if(plan.person&&!a.note)a.note=`Image inventée par l'IA : elle ne reproduit pas le vrai visage de ${plan.subject}. Pour ses vraies photos, demande « vraies photos de ${plan.subject} ».`}
+    }
     else if(m0==='video'){a.wait='Je tourne ta vidéo… (1 à 3 minutes)';upd();a.video=await genVideo(u.text,ctrl.signal)}
     else{
       a.wait=S.deep?'Je réfléchis en profondeur…':'Je réfléchis…';upd();
@@ -638,7 +699,7 @@ async function respond(opts={}){
         a.wait='🔎 Je cherche…';upd();
         for(const pr of researchers()){
           const src=[];
-          try{const t=await toolChat(pr,base.slice(),ctrl.signal,s=>{a.wait=s;upd()},src);if(t){a.text=t;a.model=pr[2];if(src.length)a.src=uniqSrc(src);return}}catch(e){if(e.name==='AbortError')throw e}
+          try{const t=await toolChat(pr,base.slice(),ctrl.signal,s=>{a.wait=s;upd()},src);if(t){a.text=t;a.model=pr[2];const pics=src.filter(x=>x.pic),l=uniqSrc(src.filter(x=>!x.pic));if(l.length)a.src=l;if(pics.length)a.pics=pics.slice(0,6);return}}catch(e){if(e.name==='AbortError')throw e}
         }
       };
       if(S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&ASKWEB.test(u.text||'')){
@@ -946,7 +1007,7 @@ const mWait=new Set();
 async function groupAI(user){
   const base=[{role:'system',content:GROUP_SYS+RSYS},{role:'user',content:user}];
   for(const pr of [S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],hasPol()&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-5.4-nano'],[FREE,{},'openai-fast']].filter(Boolean)){
-    const src=[];try{const t=await toolChat(pr,base.slice(),null,null,src);if(t){const l=uniqSrc(src).slice(0,3);return t+(l.length?'\n\nSources : '+l.map(x=>x.u).join(' · '):'')}}catch(e){}
+    const src=[];try{const t=await toolChat(pr,base.slice(),null,null,src);if(t){const l=uniqSrc(src.map(x=>x.pic?{t:x.t,u:x.page}:x)).slice(0,3);return t+(l.length?'\n\nSources : '+l.map(x=>x.u).join(' · '):'')}}catch(e){}
   }
   return quickAI(GROUP_SYS,user);
 }
