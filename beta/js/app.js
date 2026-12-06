@@ -703,8 +703,17 @@ async function askLocal1(a,upd){
   const e=await loadLocal();
   const msgs=[{role:'system',content:sys(true)},...contents(6).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n').slice(-1500)||'…'}))];
   a.model='hors ligne';const st=await e.chat.completions.create({messages:msgs,stream:true,temperature:.5,top_p:.9,frequency_penalty:.3,max_tokens:700});
-  for await(const ch of st){a.text+=(ch.choices[0]&&ch.choices[0].delta&&ch.choices[0].delta.content)||'';if(a.text)a.wait='';upd()}
+  for await(const ch of st){a.text+=(ch.choices[0]&&ch.choices[0].delta&&ch.choices[0].delta.content)||'';if(a.text)a.wait='';upd();if(a.text.length>30&&GARB(a.text)){try{e.interruptGenerate()}catch(_){}break}}
+  if(GARB(a.text)){
+    // Charabia : la carte graphique du téléphone calcule mal en demi-précision. On passe à la version 32 bits, plus fiable.
+    a.text='';const id=S.localModel||'',f32=id.replace('q4f16_1','q4f32_1');
+    if(f32===id)throw new Error('Le cerveau hors ligne a mal répondu. Touche « Refaire ».');
+    S.localModel=f32;S.localReady=false;saveS();try{await e.unload()}catch(_){}engine=null;loading=null;
+    if(!navigator.onLine)throw new Error("Le cerveau hors ligne n'est pas adapté à ton téléphone. Reconnecte-toi une fois au Wi-Fi : MOUNS téléchargera une version plus fiable, puis il marchera en mode avion.");
+    a.wait='Je m’adapte à ton téléphone (téléchargement, une seule fois)…';upd();return askLocal1(a,upd);
+  }
 }
+const GARB=t=>{const n=(t.match(/[\p{Script=Han}\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Hebrew}\uFFFD]/gu)||[]).length;return n>=3&&n/t.length>.03};
 
 // --- Envoi ---
 // « Génère / trouve / montre-moi une image ou une photo de… » : MOUNS passe tout seul en mode Image pour ce message.
