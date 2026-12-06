@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem('mouns.'+k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){try{localStorage.setItem('mouns.'+k,JSON.stringify(v));return true}catch(e){return false}}};
-const S=Object.assign({key:'',groq:'',pol:'',lang:'fr-FR',read:false,about:'',web:true,deep:false,brainOn:'cloud',localReady:false,theme:'auto',voice:'fr-FR-Soleil'},LS.get('settings',{}));
+const S=Object.assign({key:'',groq:'',oll:'',ollKey:'',ollModel:'',pol:'',lang:'fr-FR',read:false,about:'',web:true,deep:false,brainOn:'cloud',localReady:false,theme:'auto',voice:'fr-FR-Soleil'},LS.get('settings',{}));
 const saveS=()=>LS.set('settings',S),today=()=>new Date().toDateString();
 let MEM=LS.get('mem',[]);
 let chats=LS.get('chats',[]).filter(c=>c&&Array.isArray(c.msgs));
@@ -14,7 +14,7 @@ const SAFE=['HARASSMENT','HATE_SPEECH','SEXUALLY_EXPLICIT','DANGEROUS_CONTENT'].
 const ICO={send:'<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',stop:'<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>'};
 const PH={chat:"Demande à MOUNS…",image:"Décris l'image à créer…",video:"Décris la vidéo à créer…",app:"Décris l'appli ou le jeu à créer…"};
 const TAG={image:'Image',video:'Vidéo',app:'Appli / jeu'};
-const BN={groq:'Turbo',pol:'Génie',cloud:'Google',free:'Gratuit',local:'Hors ligne'};
+const BN={oll:'Perso',groq:'Turbo',pol:'Génie',cloud:'Google',free:'Gratuit',local:'Hors ligne'};
 const APPNOTE="\n\n[Mode appli : livre un seul fichier HTML complet et autonome dans un bloc ```html, prévu pour un téléphone tactile.]";
 const VOICENOTE="\n\n[Réponse orale : courte et naturelle, sans markdown, sans liste, sans emoji.]";
 const SUG=[['Dessine-moi','un fennec mignon style dessin animé','image'],['Crée-moi un jeu','de course de motos sur téléphone','app'],['Explique-moi','un courrier : joins une photo','file'],['Aide-moi','à lancer un business rentable','chat'],['Quoi de neuf','sur GTA 6 cette semaine ?','chat'],['Écris-moi','5 idées de vidéos TikTok virales','chat']];
@@ -360,6 +360,15 @@ async function askGroq(a,upd,signal,m0){
     }
   }
   throw last;
+}
+
+// --- API perso compatible OpenAI (Featherless, Ollama, etc.) ---
+async function askOll(a,upd,signal){
+  const msgs=[{role:'system',content:sys()},...contents().map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')}))];
+  let r;try{r=await fetch(S.oll.replace(/\/+$/,'')+'/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',...(S.ollKey?{Authorization:'Bearer '+S.ollKey}:{})},body:JSON.stringify({model:S.ollModel,messages:msgs,stream:true}),signal})}catch(e){if(e.name==='AbortError')throw e;throw new Error('API perso injoignable : vérifie l\'adresse.')}
+  if(!r.ok)throw new Error('API perso : erreur '+r.status+(r.status===401?' (clé invalide)':' (modèle ou abonnement ?)'));
+  await readSSE(r,j=>{const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(d&&d.content){a.text+=d.content;a.wait='';upd()}});
+  if(!a.text)throw new Error('Pas de réponse. Réessaie.');a.model=S.ollModel;
 }
 
 // --- Gratuit, sans clé ni compte : Pollinations anonyme (texte seulement, débit limité) ---
@@ -718,7 +727,7 @@ async function respond(opts={}){
       else{
         // Chaîne de secours : si un cerveau est surchargé ou en panne, MOUNS passe tout seul au suivant.
         const first=usePol?'pol':(S.brainOn==='groq'||fresh)&&S.groq&&!files?'groq':S.brainOn==='cloud'&&!S.key?'free':S.brainOn;
-        const can={pol:hasPol(),cloud:!!S.key,groq:!!S.groq&&!files,free:true},ASK={pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
+        const can={oll:!!S.oll&&!!S.ollModel&&!files,pol:hasPol(),cloud:!!S.key,groq:!!S.groq&&!files,free:true},ASK={oll:askOll,pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
         const chain=[first,'pol','cloud','groq','free'].filter((b,k,l)=>l.indexOf(b)===k&&can[b]);
         for(let k=0;k<chain.length;k++){
           try{await ASK[chain[k]](a,upd,ctrl.signal,m0);break}
@@ -834,12 +843,12 @@ function browserSpeak(clean,after){
 
 // --- Réglages et cerveaux ---
 function openSettings(msg){
-  $('#sTheme').value=S.theme||'auto';$('#sNotif').checked=!!S.notif;$('#sMem').checked=S.memOn!==false;memDraw();$('#sVoice').value=S.voice||'fr-FR-Soleil';polInfo();$('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sRead').checked=S.read;$('#sAbout').value=S.about;
+  $('#sTheme').value=S.theme||'auto';$('#sNotif').checked=!!S.notif;$('#sMem').checked=S.memOn!==false;memDraw();$('#sVoice').value=S.voice||'fr-FR-Soleil';polInfo();$('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sOll').value=S.oll||'';$('#sOllKey').value=S.ollKey||'';$('#sOllModel').value=S.ollModel||'';$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sRead').checked=S.read;$('#sAbout').value=S.about;
   $('#setMsg').className='hint err';$('#setMsg').textContent=msg||'';$('#setMsg').hidden=!msg;
   $('#localInfo').textContent=engine?'Cerveau hors ligne prêt.':S.localReady?'Déjà téléchargé : il se recharge en quelques secondes.':'';
   ($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)('#setSheet');
 }
-function brains(){const b=[hasPol()&&'pol',S.groq&&'groq',S.key&&'cloud'].filter(Boolean);if(!b.length)b.push('free');if(S.localReady||engine)b.push('local');return b}
+function brains(){const b=[hasPol()&&'pol',S.oll&&S.ollModel&&'oll',S.groq&&'groq',S.key&&'cloud'].filter(Boolean);if(!b.length)b.push('free');if(S.localReady||engine)b.push('local');return b}
 function syncBrain(){
   const l=brains();if(l.length&&!l.includes(S.brainOn))S.brainOn=l[0];
   $('#modeTxt').textContent=BN[S.brainOn]||'En ligne';$('#bMode').dataset.b=S.brainOn;$('#bWeb').hidden=S.brainOn==='local'||S.brainOn==='free';
@@ -869,9 +878,9 @@ function showCrea(){
 }
 
 
-for(const id of ['sKey','sGroq','sPol','sLang','sRead','sAbout','sTheme','sVoice','sMem','sNotif'])$('#'+id).addEventListener('input',()=>{
+for(const id of ['sKey','sGroq','sOll','sOllKey','sOllModel','sPol','sLang','sRead','sAbout','sTheme','sVoice','sMem','sNotif'])$('#'+id).addEventListener('input',()=>{
   const had=!!S.groq;
-  S.key=$('#sKey').value.trim();S.groq=$('#sGroq').value.trim();S.pol=$('#sPol').value.trim();S.lang=$('#sLang').value;S.read=$('#sRead').checked;S.about=$('#sAbout').value.trim();S.theme=$('#sTheme').value;S.notif=$('#sNotif').checked;S.memOn=$('#sMem').checked;S.voice=$('#sVoice').value;applyTheme();
+  S.key=$('#sKey').value.trim();S.groq=$('#sGroq').value.trim();S.oll=$('#sOll').value.trim();S.ollKey=$('#sOllKey').value.trim();S.ollModel=$('#sOllModel').value.trim();S.pol=$('#sPol').value.trim();S.lang=$('#sLang').value;S.read=$('#sRead').checked;S.about=$('#sAbout').value.trim();S.theme=$('#sTheme').value;S.notif=$('#sNotif').checked;S.memOn=$('#sMem').checked;S.voice=$('#sVoice').value;applyTheme();
   if(!had&&S.groq)S.brainOn='groq';
   saveS();syncBrain();if(!cur.msgs.length)render();
 });
