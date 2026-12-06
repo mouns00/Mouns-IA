@@ -64,19 +64,23 @@
   <p class="hint err" id="setMsg" hidden></p>
   <button class="big red" id="bPaste">Coller ma clé</button>
   <p class="hint">Copie ta clé sur le site, reviens ici et touche ce bouton : MOUNS la range toute seule au bon endroit.</p>
-  <label for="sGroq">1. Clé Groq : mode Turbo ultra rapide (gratuite)</label>
+  <label>1. Pollinations : le Génie (GPT-6.2), les belles images et la voix naturelle</label>
+  <button class="big" id="bPolConnect">Connecter Pollinations</button>
+  <p class="hint" id="polInfo">Un seul bouton, sans clé à copier : connecte-toi avec GitHub ou Google, accepte, et tu reviens ici. Des crédits gratuits sont offerts chaque jour ; au-delà, Pollinations te demande avant de faire payer.</p>
+  <details class="adv"><summary>Clé Pollinations manuelle (avancé)</summary><input id="sPol" type="password" autocomplete="off" spellcheck="false" placeholder="Clé secrète sk_…"></details>
+  <label for="sGroq">2. Clé Groq : mode Turbo ultra rapide (gratuite)</label>
   <input id="sGroq" type="password" autocomplete="off" spellcheck="false" placeholder="Colle ta clé Groq ici (gsk_…)">
   <p class="hint">Sur <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>, connecte-toi avec Google puis touche « Create API Key ».</p>
-  <label for="sKey">2. Clé Google Gemini : photos et documents (gratuite)</label>
+  <label for="sKey">3. Clé Google Gemini : photos et documents (gratuite)</label>
   <input id="sKey" type="password" autocomplete="off" spellcheck="false" placeholder="Colle ta clé Google ici (AIza…)">
   <p class="hint">Sur <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Avec la facturation activée, tu débloques aussi la recherche web Google, les images Google et les vidéos.</p>
-  <label for="sPol">3. Clé Pollinations : belles images (gratuite)</label>
-  <input id="sPol" type="password" autocomplete="off" spellcheck="false" placeholder="Colle ta clé Pollinations ici (pk_…)">
-  <p class="hint">Sur <a href="https://enter.pollinations.ai" target="_blank" rel="noopener">enter.pollinations.ai</a>, connecte-toi avec GitHub et crée une clé publique (pk_).</p>
   <label for="sTheme">Thème</label>
   <select id="sTheme"><option value="auto">Automatique (comme le téléphone)</option><option value="dark">Sombre</option><option value="light">Clair</option></select>
   <label for="sLang">Langue de la voix</label>
   <select id="sLang"><option value="fr-FR">Français</option><option value="ar-DZ">العربية (الجزائر)</option><option value="en-US">English</option><option value="es-ES">Español</option></select>
+  <label for="sVoice">Voix de MOUNS</label>
+  <div class="row2"><select id="sVoice"><option value="fr-FR-Soleil">Soleil (femme, naturelle)</option><option value="fr-FR-Harper">Harper (femme, posée)</option><option value="fr-FR-Marc">Marc (homme, naturel)</option><option value="fr-FR-Grant">Grant (homme, grave)</option><option value="browser">Voix du téléphone</option></select><button class="tb" id="bVoiceTest" type="button">Écouter</button></div>
+  <p class="hint">Les voix naturelles demandent Pollinations connecté. En arabe, MOUNS utilise la voix du téléphone.</p>
   <label class="check"><input type="checkbox" id="sRead"> Lire toutes les réponses à voix haute</label>
   <label for="sAbout">Ce que MOUNS doit savoir sur toi</label>
   <textarea id="sAbout" placeholder="Ex. : je m'appelle Mouns, je vis près d'Avignon, je crée des vidéos GTA 6…"></textarea>
@@ -88,7 +92,7 @@
   <p class="hint">Un fichier avec tes conversations, ta mémoire et tes réglages, sans tes clés API. Garde-le en sécurité.</p>
   <button class="big red" id="bWipe">Effacer toutes les conversations</button>
   <p class="hint">Tes clés et tes conversations restent dans ce navigateur. Elles ne sont envoyées qu'au fournisseur IA que tu utilises.</p>
-  <p class="hint">MOUNS AI v2.4 · © 2026 Mounir Ouali</p>
+  <p class="hint">MOUNS AI v2.5 · © 2026 Mounir Ouali</p>
 </div></div>
 
 <div id="msgView" role="dialog" aria-modal="true" aria-label="Messages">
