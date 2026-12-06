@@ -18,7 +18,8 @@
 <body>
 <header>
   <button class="ib" id="bMenu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
-  <div class="brand"><img src="icon-192.png" alt="">MOUNS<small>AI</small><span id="betaTag" hidden>BÊTA</span></div>
+  <div class="brand"><img src="icon-192.png" alt=""><span class="bt">MOUNS<small>AI</small></span><span id="betaTag" hidden>BÊTA</span></div>
+  <button class="ib" id="bMsg" aria-label="Messages"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><i id="msgDot" hidden></i></button>
   <button class="pill" id="bMode" aria-label="Changer de cerveau"><span class="dot"></span><span id="modeTxt">En ligne</span></button>
   <button class="ib" id="bSet" aria-label="Réglages"><svg viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button>
 </header>
@@ -87,9 +88,14 @@
   <p class="hint">Un fichier avec tes conversations, ta mémoire et tes réglages, sans tes clés API. Garde-le en sécurité.</p>
   <button class="big red" id="bWipe">Effacer toutes les conversations</button>
   <p class="hint">Tes clés et tes conversations restent dans ce navigateur. Elles ne sont envoyées qu'au fournisseur IA que tu utilises.</p>
-  <p class="hint">MOUNS AI v2.3 · © 2026 Mounir Ouali</p>
+  <p class="hint">MOUNS AI v2.4 · © 2026 Mounir Ouali</p>
 </div></div>
 
+<div id="msgView" role="dialog" aria-modal="true" aria-label="Messages">
+  <div class="bar"><button class="ib" id="mBack" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="mTitle">Messages</b><button class="ib" id="mMe" aria-label="Mon profil"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></button><button class="ib" id="mNew" aria-label="Nouvelle discussion"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+  <div id="mBody"></div>
+  <form id="mForm" hidden><textarea id="mInp" rows="1" placeholder="Message… (@MOUNS pour l'IA)" aria-label="Message"></textarea><button class="ib send" aria-label="Envoyer"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form>
+</div>
 <div id="runner" role="dialog" aria-modal="true" aria-label="Appli créée par MOUNS">
   <div class="bar"><button class="tb" id="rClose">Fermer</button><span style="flex:1"></span><button class="tb" id="rReload">Relancer</button><button class="tb" id="rSave">Télécharger</button></div>
   <iframe id="frame" title="Appli créée par MOUNS" sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock allow-popups allow-downloads" allow="fullscreen; autoplay; gamepad"></iframe>
