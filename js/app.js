@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem('mouns.'+k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){try{localStorage.setItem('mouns.'+k,JSON.stringify(v));return true}catch(e){return false}}};
-const S=Object.assign({key:'',groq:'',pol:'',lang:'fr-FR',read:false,about:'',web:true,deep:false,brainOn:'cloud',localReady:false,theme:'auto',voice:'fr-FR-Soleil'},LS.get('settings',{}));
+const S=Object.assign({key:'',groq:'',oll:'',ollKey:'',ollModel:'',pol:'',lang:'fr-FR',read:false,about:'',web:true,deep:false,brainOn:'cloud',localReady:false,theme:'auto',voice:'fr-FR-Soleil'},LS.get('settings',{}));
 const saveS=()=>LS.set('settings',S),today=()=>new Date().toDateString();
 let MEM=LS.get('mem',[]);
 let chats=LS.get('chats',[]).filter(c=>c&&Array.isArray(c.msgs));
@@ -14,7 +14,7 @@ const SAFE=['HARASSMENT','HATE_SPEECH','SEXUALLY_EXPLICIT','DANGEROUS_CONTENT'].
 const ICO={send:'<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',stop:'<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>'};
 const PH={chat:"Demande à MOUNS…",image:"Décris l'image à créer…",video:"Décris la vidéo à créer…",app:"Décris l'appli ou le jeu à créer…"};
 const TAG={image:'Image',video:'Vidéo',app:'Appli / jeu'};
-const BN={groq:'Turbo',pol:'Génie',cloud:'Google',free:'Gratuit',local:'Hors ligne'};
+const BN={oll:'Perso',groq:'Turbo',pol:'Génie',cloud:'Google',free:'Gratuit',local:'Hors ligne'};
 const APPNOTE="\n\n[Mode appli : livre un seul fichier HTML complet et autonome dans un bloc ```html, prévu pour un téléphone tactile.]";
 const VOICENOTE="\n\n[Réponse orale : courte et naturelle, sans markdown, sans liste, sans emoji.]";
 const SUG=[['Dessine-moi','un fennec mignon style dessin animé','image'],['Crée-moi un jeu','de course de motos sur téléphone','app'],['Explique-moi','un courrier : joins une photo','file'],['Aide-moi','à lancer un business rentable','chat'],['Quoi de neuf','sur GTA 6 cette semaine ?','chat'],['Écris-moi','5 idées de vidéos TikTok virales','chat']];
@@ -27,7 +27,7 @@ function sys(local){
   const me=(S.about?`\n\nCe que tu sais sur l'utilisateur :\n${S.about}`:'')+facts;
   const memRule=S.memOn!==false?"\n\nMÉMOIRE : quand l'utilisateur t'apprend un fait durable sur lui (prénom, ville, métier, projets, goûts, façon de répondre qu'il préfère) ou te demande de retenir quelque chose, termine ta réponse par une ligne [[retenir: le fait en une phrase courte]], une par fait nouveau, jamais pour un fait déjà connu. S'il te demande d'oublier quelque chose, termine par [[oublier: le fait]]. Ne retiens jamais de données sensibles (santé, argent, numéros de papiers, religion, politique) sauf s'il le demande clairement. Pas besoin de l'annoncer : l'appli affiche ce qui est retenu.":'';
   if(local)return `Tu es MOUNS, l'IA hors ligne créée par Mouns. Réponds dans la langue de l'utilisateur, court et direct, sans morale. Si tu n'es pas sûr, dis-le. Tu n'as pas accès à internet.${me}\nNous sommes le ${d}.`;
-  return `Tu es MOUNS, une intelligence artificielle créée par Mounir Ouali, dit Mouns. Ton emblème est un petit tigre aux couleurs de l'Algérie.
+  return `Tu es MOUNS, une intelligence artificielle créée par Mounir Ouali, dit Mouns. Ton emblème est un petit fennec aux couleurs de l'Algérie.
 
 Ta méthode :
 - Comprends le vrai besoin avant de répondre. Si la demande est floue et qu'une erreur coûterait cher, pose une seule question courte ; sinon prends l'interprétation la plus probable et dis-la en une ligne.
@@ -83,7 +83,7 @@ function md(t){
 
 function hello(){
   const n=papDue(),nm=((MEM.map(m=>m.t).join(' ')+' '+(S.about||'')).match(/(?:[Pp]rénom\s*:?\s*|m'appelle\s+)([A-ZÀ-Ý][a-zà-ÿ-]{1,20})/)||[])[1];
-  return `<div class="hello"><img src="icon-192.png" alt=""><h1>${nm?'Bonjour '+esc(nm):'Bonjour'}</h1><p>Comment je peux t'aider ?</p>${S.key||S.groq||hasPol()?'':'<button class="boost" id="hSetup">⚡ Booster MOUNS gratuitement</button>'}${n?`<button class="alert" id="hPapio">📁 ${n} papier${n>1?'s':''} à renouveler</button>`:''}</div><div class="sugg">${SUG.slice(0,4).map((x,i)=>`<button data-s="${i}"><b>${x[0]}</b>${x[1]}</button>`).join('')}</div>`;
+  return `<div class="hello"><img src="icon-192.png" alt=""><h1>${nm?'Bonjour '+esc(nm):'Bonjour'}</h1><p>Comment je peux t'aider ?</p>${n?`<button class="alert" id="hPapio">📁 ${n} papier${n>1?'s':''} à renouveler</button>`:''}</div>`;
 }
 function sugg(i){
   const s=SUG[i];
@@ -341,7 +341,7 @@ async function askGroq(a,upd,signal,m0){
       const oss=model.startsWith('openai/'),body={model,messages:msgs,stream:true};
       if(oss)body.reasoning_effort=S.deep?'high':m0==='app'?'medium':'low';else if(model.startsWith('qwen/'))body.reasoning_format='hidden';
       if(web&&oss)body.tools=[{type:'browser_search'}];
-      const r=await fetch(GROQ,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.groq},body:JSON.stringify(body),signal});
+      const r=await fetchT(GROQ,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.groq},body:JSON.stringify(body),signal});
       if(r.ok){
         await readSSE(r,j=>{
           const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(!d)return;
@@ -362,14 +362,41 @@ async function askGroq(a,upd,signal,m0){
   throw last;
 }
 
+// --- API perso compatible OpenAI (Featherless, Ollama, etc.) ---
+async function askOll(a,upd,signal){
+  const msgs=[{role:'system',content:sys()},...contents().map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')}))];
+  let r;try{r=await fetchT(S.oll.replace(/\/+$/,'')+'/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',...(S.ollKey?{Authorization:'Bearer '+S.ollKey}:{})},body:JSON.stringify({model:S.ollModel,messages:msgs,stream:true}),signal})}catch(e){if(e.name==='AbortError'||e.status===408)throw e;throw new Error('API perso injoignable : vérifie l\'adresse.')}
+  if(!r.ok)throw new Error('API perso : erreur '+r.status+(r.status===401?' (clé invalide)':' (modèle ou abonnement ?)'));
+  await readSSE(r,j=>{const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(d&&d.content){a.text+=d.content;a.wait='';upd()}});
+  if(!a.text)throw new Error('Pas de réponse. Réessaie.');a.model=S.ollModel;
+}
+
 // --- Gratuit, sans clé ni compte : Pollinations anonyme (texte seulement, débit limité) ---
+// Délai max avant la première réponse : si un cerveau traîne, MOUNS passe au suivant au lieu d'attendre sans fin.
+function fetchT(u,o,ms=20000){
+  const c=new AbortController(),s=o.signal;let late=false;
+  if(s){if(s.aborted)c.abort();else s.addEventListener('abort',()=>c.abort(),{once:true})}
+  const t=setTimeout(()=>{late=true;c.abort()},ms);
+  return fetch(u,{...o,signal:c.signal}).then(r=>{clearTimeout(t);return r},e=>{clearTimeout(t);if(late){const x=new Error('Trop lent, je passe au suivant.');x.status=408;throw x}throw e});
+}
 const FREE='https://text.pollinations.ai/openai';
 async function askFree(a,upd,signal){
   const cs=contents();
-  if(cs.length&&cs[cs.length-1].parts.some(p=>p.inline_data))throw new Error('Pour lire une photo ou un document, connecte Pollinations dans les Réglages : un bouton, gratuit.');
+  const lastP=cs.length?cs[cs.length-1].parts:[];
+  if(lastP.some(p=>p.inline_data)){
+    // Lecture gratuite dans le téléphone (OCR) : le texte de la photo est envoyé au mode gratuit.
+    if(lastP.some(p=>p.inline_data&&!p.inline_data.mime_type.startsWith('image/')))throw new Error('Pour un PDF, envoie plutôt une photo ou une capture de la page.');
+    a.wait='Je lis ton image…';upd();
+    if(!window.Tesseract)await new Promise((ok,ko)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';x.onload=ok;x.onerror=()=>ko(new Error('Lecteur de texte indisponible, réessaie.'));document.head.appendChild(x)});
+    for(const p of lastP)if(p.inline_data){
+      const t=(await Tesseract.recognize(`data:${p.inline_data.mime_type};base64,${p.inline_data.data}`,'fra+eng')).data.text.trim();
+      p.text=t?'[Texte lu sur la photo]\n'+t:'[Photo sans texte lisible : je ne peux lire que le texte des images.]';delete p.inline_data;
+    }
+    a.wait='Je réfléchis…';upd();
+  }
   const body=JSON.stringify({model:'openai-fast',stream:true,seed:Math.floor(Math.random()*1e9),messages:[{role:'system',content:sys()},...cs.map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))]});
   for(let k=0;;k++){
-    let r;try{r=await fetch(FREE,{method:'POST',headers:{'Content-Type':'application/json'},body,signal})}catch(e){if(e.name==='AbortError')throw e;r={ok:false,status:0}}
+    let r;try{r=await fetchT(FREE,{method:'POST',headers:{'Content-Type':'application/json'},body,signal})}catch(e){if(e.name==='AbortError')throw e;r={ok:false,status:0}}
     if(r.ok){
       await readSSE(r,j=>{const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(d&&d.content){a.text+=d.content;a.wait=''}if(j.model)a.model=j.model;upd()});
       if(!a.text)throw new Error('Pas de réponse. Réessaie.');
@@ -472,7 +499,7 @@ async function runTool(n,x,src){
 // Conversation avec outils (format OpenAI) : le modèle cherche lui-même, puis répond.
 async function toolChat([url,h,model],msgs,signal,onStep,src){
   for(let i=0;i<5;i++){
-    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({model,messages:msgs,tools:TOOLS,tool_choice:i<4?'auto':'none',max_tokens:3000,...(url===FREE?{seed:Math.floor(Math.random()*1e9)}:{})}),signal});
+    const r=await fetchT(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({model,messages:msgs,tools:TOOLS,tool_choice:i<4?'auto':'none',max_tokens:3000,...(url===FREE?{seed:Math.floor(Math.random()*1e9)}:{})}),signal});
     if(!r.ok){const e=new Error(`Recherche impossible (${r.status}).`);e.status=r.status;throw e}
     const m=(await r.json()).choices[0].message||{};
     if(POLBROKE.test(m.content||''))throw brokeErr();
@@ -489,14 +516,14 @@ async function toolChat([url,h,model],msgs,signal,onStep,src){
   }
   return '';
 }
-const researchers=()=>[hasPol()&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-6.2-sol'],S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],[FREE,{},'openai-fast']].filter(Boolean);
+const researchers=()=>[S.pol&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-6.2-sol'],S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],[FREE,{},'openai-fast']].filter(Boolean);
 const uniqSrc=l=>l.filter((x,i)=>l.findIndex(y=>y.u===x.u)===i).slice(0,6);
 // --- Génie : les meilleurs modèles via Pollinations (OpenAI-compatible) ---
 const POLC='https://gen.pollinations.ai/v1/chat/completions';
 // Serveur MOUNS (Cloudflare) : s'il est configuré, tout le monde a le Génie, les belles images et la voix naturelle sans rien faire.
 const SERVER_DEFAULT=window.MOUNS_NO_SERVER?'':'https://mouns.tupacshadow01.workers.dev';
 const srv=()=>String(S.server||SERVER_DEFAULT).replace(/\/+$/,'');
-const hasPol=()=>!!(S.pol||srv());
+const hasPol=()=>!!S.pol; // tout gratuit : le serveur payant n'est plus utilisé
 const polURL=p=>(S.pol?'https://gen.pollinations.ai':srv())+p;
 const polH=()=>S.pol?{Authorization:'Bearer '+S.pol}:{};
 // Pollinations refuse une demande si le solde ne couvre pas la plus longue réponse possible : MOUNS borne toujours la longueur.
@@ -513,15 +540,17 @@ async function polErr(r){let m='';try{m=(await r.json()).error.message||''}catch
 async function askPol(a,upd,signal,m0){
   const msgs=[{role:'system',content:sys()},...contents().map(c=>({role:c.role==='model'?'assistant':'user',content:c.role==='model'?c.parts.map(p=>p.text||'').join('\n'):toOA(c.parts)}))];
   let last;
-  for(const model of POLM(m0)){
+  const L=POLM(m0),T=[...L,L[0]];
+  for(let i=0;i<T.length;i++){
+    const model=T[i];if(i){a.wait='Je réessaie…';upd();await new Promise(ok=>setTimeout(ok,i<L.length?400:2000))}
     const body={model,messages:msgs,stream:true,max_tokens:POLMAX(m0),reasoning_effort:S.deep?'high':(m0==='app'||((cur.msgs.filter(x=>x.role==='user').pop()||{}).text||'').length>160)?'medium':'low'};
-    const r=await fetch(polURL('/v1/chat/completions'),{method:'POST',headers:{'Content-Type':'application/json',...polH()},body:JSON.stringify(body),signal});
+    let r;try{r=await fetchT(polURL('/v1/chat/completions'),{method:'POST',headers:{'Content-Type':'application/json',...polH()},body:JSON.stringify(body),signal})}catch(e){if(e.status===408){last=e;continue}throw e}
     if(r.ok){
       const pre=a.text;let t='',ok=null;
       await readSSE(r,j=>{const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(d&&d.content){t+=d.content;if(ok===null&&t.length>=60)ok=!POLBROKE.test(t);if(ok){a.text=pre+t;a.wait=''}}upd()});
       if(ok===null)ok=!POLBROKE.test(t);
-      if(!ok){last=brokeErr();continue}
-      if(!t)throw new Error('Pas de réponse du Génie.');
+      if(!ok)throw brokeErr()
+      if(!t){last=new Error('Pas de réponse du Génie.');continue}
       a.text=pre+t;a.model=model;return;
     }
     last=await polErr(r);if(last.status===401||last.status===402)throw last;
@@ -606,7 +635,7 @@ async function genImage(prompt,a,upd,better0){
   // Mode gratuit : 1 image toutes les 45 s. On lit la vraie réponse (plus d'image « Busy » affichée), et on patiente si besoin.
   for(let k=0;k<3;k++){
     let r;try{r=await fetch(url)}catch(e){throw new Error("Le générateur d'images gratuit ne répond pas. Touche Refaire.")}
-    if(r.ok&&/^image\//.test(r.headers.get('content-type')||'')){if(!hasPol()&&!a.note)a.note='Astuce : touche « Connecter Pollinations » dans les Réglages (gratuit) : images plus belles et sans attente.';return await toDataURL(await r.blob())}
+    if(r.ok&&/^image\//.test(r.headers.get('content-type')||'')){return await toDataURL(await r.blob())}
     if(k===2)break;
     const wait=Math.min(60,Math.max(1,+r.headers.get('retry-after')||(r.status===402||r.status===429?45:8)));
     for(let n=wait;n>0;n--){a.wait=`Mode gratuit : une image toutes les 45 secondes. Je patiente ${n} s…`;upd();await new Promise(ok=>setTimeout(ok,1000))}
@@ -699,7 +728,7 @@ async function respond(opts={}){
     else{
       a.wait=S.deep?'Je réfléchis en profondeur…':'Je réfléchis…';upd();
       const fresh=S.groq&&S.web&&!files&&m0==='chat'&&/\b(aujourd'hui|actualités?|news|derni(er|ère|ers|ères)|récents?|cette semaine|en ce moment|prix|cours|météo|scores?|résultats?)\b/i.test(u.text||'');
-      const usePol=hasPol()&&S.brainOn!=='local'&&!fresh&&(S.brainOn==='pol'||m0==='app'||S.deep||(files&&!S.key));
+      const usePol=!!S.pol&&S.brainOn!=='local'&&!fresh&&(S.brainOn==='pol'||m0==='app'||S.deep||(files&&!S.key));
       const off=!navigator.onLine;let researched=false;
       const research=async()=>{
         researched=true;const base=[{role:'system',content:sys()+RSYS},...contents(12).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))];
@@ -718,11 +747,12 @@ async function respond(opts={}){
       else{
         // Chaîne de secours : si un cerveau est surchargé ou en panne, MOUNS passe tout seul au suivant.
         const first=usePol?'pol':(S.brainOn==='groq'||fresh)&&S.groq&&!files?'groq':S.brainOn==='cloud'&&!S.key?'free':S.brainOn;
-        const can={pol:hasPol(),cloud:!!S.key,groq:!!S.groq&&!files,free:true},ASK={pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
+        const can={oll:!!S.oll&&!!S.ollModel&&!files,pol:!!S.pol,cloud:!!S.key,groq:!!S.groq&&!files,free:true},ASK={oll:askOll,pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
         const chain=[first,'pol','cloud','groq','free'].filter((b,k,l)=>l.indexOf(b)===k&&can[b]);
         for(let k=0;k<chain.length;k++){
           try{await ASK[chain[k]](a,upd,ctrl.signal,m0);break}
           catch(e){
+            if(chain[k]==='pol'&&e.status===402&&!S.pol){S.polOff=Date.now()+30*60e3;saveS()}
             if(e.name==='AbortError'||a.text||k===chain.length-1)throw friendly(e);
             a.note=`${BN[chain[k]]} est occupé en ce moment : réponse via ${BN[chain[k+1]]}.`;a.wait='Je réfléchis…';upd();
           }
@@ -783,7 +813,7 @@ function voiceLoop(){
   listen((t,err)=>{
     if(!vActive)return;
     if(err==='not-allowed'||err==='service-not-allowed'){setV('','Micro bloqué','Autorise le micro pour MOUNS dans les réglages de Chrome.');return}
-    if(!t){if(++miss>3){setV('','En pause','Touche le tigre pour reprendre.');return}setTimeout(voiceLoop,250);return}
+    if(!t){if(++miss>3){setV('','En pause','Touche le fennec pour reprendre.');return}setTimeout(voiceLoop,250);return}
     miss=0;setV('think','Je réfléchis…',t);
     send(t,{voice:true,after:()=>setTimeout(voiceLoop,200)});
   },t=>{$('#vtext').textContent=t});
@@ -834,12 +864,12 @@ function browserSpeak(clean,after){
 
 // --- Réglages et cerveaux ---
 function openSettings(msg){
-  $('#sTheme').value=S.theme||'auto';$('#sNotif').checked=!!S.notif;$('#sMem').checked=S.memOn!==false;memDraw();$('#sVoice').value=S.voice||'fr-FR-Soleil';polInfo();$('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sRead').checked=S.read;$('#sAbout').value=S.about;
+  $('#sTheme').value=S.theme||'auto';$('#sNotif').checked=!!S.notif;$('#sMem').checked=S.memOn!==false;memDraw();$('#sVoice').value=S.voice||'fr-FR-Soleil';polInfo();$('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sOll').value=S.oll||'';$('#sOllKey').value=S.ollKey||'';$('#sOllModel').value=S.ollModel||'';$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sRead').checked=S.read;$('#sAbout').value=S.about;
   $('#setMsg').className='hint err';$('#setMsg').textContent=msg||'';$('#setMsg').hidden=!msg;
   $('#localInfo').textContent=engine?'Cerveau hors ligne prêt.':S.localReady?'Déjà téléchargé : il se recharge en quelques secondes.':'';
   ($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)('#setSheet');
 }
-function brains(){const b=[hasPol()&&'pol',S.groq&&'groq',S.key&&'cloud'].filter(Boolean);if(!b.length)b.push('free');if(S.localReady||engine)b.push('local');return b}
+function brains(){const b=[S.pol&&'pol',S.oll&&S.ollModel&&'oll',S.groq&&'groq',S.key&&'cloud'].filter(Boolean);if(!b.length)b.push('free');if(S.localReady||engine)b.push('local');return b}
 function syncBrain(){
   const l=brains();if(l.length&&!l.includes(S.brainOn))S.brainOn=l[0];
   $('#modeTxt').textContent=BN[S.brainOn]||'En ligne';$('#bMode').dataset.b=S.brainOn;$('#bWeb').hidden=S.brainOn==='local'||S.brainOn==='free';
@@ -869,9 +899,9 @@ function showCrea(){
 }
 
 
-for(const id of ['sKey','sGroq','sPol','sLang','sRead','sAbout','sTheme','sVoice','sMem','sNotif'])$('#'+id).addEventListener('input',()=>{
+for(const id of ['sKey','sGroq','sOll','sOllKey','sOllModel','sPol','sLang','sRead','sAbout','sTheme','sVoice','sMem','sNotif'])$('#'+id).addEventListener('input',()=>{
   const had=!!S.groq;
-  S.key=$('#sKey').value.trim();S.groq=$('#sGroq').value.trim();S.pol=$('#sPol').value.trim();S.lang=$('#sLang').value;S.read=$('#sRead').checked;S.about=$('#sAbout').value.trim();S.theme=$('#sTheme').value;S.notif=$('#sNotif').checked;S.memOn=$('#sMem').checked;S.voice=$('#sVoice').value;applyTheme();
+  S.key=$('#sKey').value.trim();S.groq=$('#sGroq').value.trim();S.oll=$('#sOll').value.trim();S.ollKey=$('#sOllKey').value.trim();S.ollModel=$('#sOllModel').value.trim();S.pol=$('#sPol').value.trim();S.lang=$('#sLang').value;S.read=$('#sRead').checked;S.about=$('#sAbout').value.trim();S.theme=$('#sTheme').value;S.notif=$('#sNotif').checked;S.memOn=$('#sMem').checked;S.voice=$('#sVoice').value;applyTheme();
   if(!had&&S.groq)S.brainOn='groq';
   saveS();syncBrain();if(!cur.msgs.length)render();
 });
