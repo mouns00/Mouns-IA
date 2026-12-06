@@ -277,7 +277,7 @@ async function readSSE(r,on){
 async function apiErr(r){
   let msg='';try{msg=(await r.json()).error.message||''}catch(e){}
   const k=r.status,fr=k===429?'Limite gratuite de Google atteinte sur tous les modèles. Réessaie dans une minute (la limite du jour repart à zéro à 9 h).':k===400&&/api key/i.test(msg)?"Ta clé Google n'est pas valide. Vérifie-la dans les réglages.":k===403?'Ta clé Google est refusée pour ce service.':'';
-  const e=new Error(k===429?fr:((fr?fr+'\n':'')+`(${k}) ${msg}`).trim());e.status=k;return e;
+  const e=new Error(k===429?fr:k>=500?`Google est surchargé en ce moment (erreur ${k}).`:((fr?fr+'\n':'')+`(${k}) ${msg}`).trim());e.status=k;return e;
 }
 async function gfetch(path,body,signal,list){
   let last,dropped=false;
@@ -291,7 +291,7 @@ async function gfetch(path,body,signal,list){
       if(r.status===400&&g&&g.thinkingConfig&&/think/i.test(last.message)){delete g.thinkingConfig;continue}
       break;
     }
-    if(last.status!==404&&last.status!==429)throw last;
+    if(![404,429,500,502,503,504].includes(last.status))throw last;
   }
   throw last||new Error('Aucun modèle disponible.');
 }
@@ -473,7 +473,7 @@ async function polConnect(){
   const v=b64url(crypto.getRandomValues(new Uint8Array(32))),st=b64url(crypto.getRandomValues(new Uint8Array(16)));
   const ch=b64url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))));
   try{sessionStorage.setItem('mouns.pkce',JSON.stringify({v,st}))}catch(e){}
-  location.href=`https://enter.pollinations.ai/authorize?response_type=code&redirect_uri=${encodeURIComponent(here())}&scope=usage&models=text,image,audio&expiry=30&budget=5&state=${st}&code_challenge=${ch}&code_challenge_method=S256`;
+  location.href=`https://enter.pollinations.ai/authorize?response_type=code&redirect_uri=${encodeURIComponent(here())}&scope=usage&models=text,image,audio&expiry=365&budget=50&state=${st}&code_challenge=${ch}&code_challenge_method=S256`;
 }
 async function polCallback(){
   const q=new URLSearchParams(location.search),code=q.get('code');if(!code)return;
@@ -528,9 +528,16 @@ async function genImage(prompt,a,upd){
     }
   }
   const url=`https://image.pollinations.ai/prompt/${encodeURIComponent(better.slice(0,1500))}?width=${w}&height=${h}&nologo=true&seed=${seed}`;
-  await new Promise((ok,ko)=>{const im=new Image(),t=setTimeout(()=>ko(new Error("Le générateur d'images ne répond pas. Touche Refaire.")),120000);im.onload=()=>{clearTimeout(t);ok()};im.onerror=()=>{clearTimeout(t);ko(new Error("Le générateur d'images gratuit est saturé. Touche Refaire dans un instant."))};im.src=url});
-  if(!S.pol&&!a.note)a.note='Astuce : ajoute ta clé Pollinations gratuite dans les réglages pour des images bien plus belles.';
-  return url;
+  // Mode gratuit : 1 image toutes les 45 s. On lit la vraie réponse (plus d'image « Busy » affichée), et on patiente si besoin.
+  for(let k=0;k<3;k++){
+    let r;try{r=await fetch(url)}catch(e){throw new Error("Le générateur d'images gratuit ne répond pas. Touche Refaire.")}
+    if(r.ok&&/^image\//.test(r.headers.get('content-type')||'')){if(!S.pol&&!a.note)a.note='Astuce : touche « Connecter Pollinations » dans les Réglages (gratuit) : images plus belles et sans attente.';return await toDataURL(await r.blob())}
+    if(k===2)break;
+    const wait=Math.min(60,Math.max(1,+r.headers.get('retry-after')||(r.status===402||r.status===429?45:8)));
+    for(let n=wait;n>0;n--){a.wait=`Mode gratuit : une image toutes les 45 secondes. Je patiente ${n} s…`;upd();await new Promise(ok=>setTimeout(ok,1000))}
+    a.wait='Je dessine ton image…';upd();
+  }
+  throw new Error("Le générateur d'images gratuit est saturé. Connecte Pollinations dans les Réglages (gratuit, un bouton) pour ne plus attendre.");
 }
 async function genVideo(prompt,signal){
   if(!S.key)throw new Error('Ajoute ta clé Google dans les réglages.');
@@ -615,16 +622,19 @@ async function respond(opts={}){
       if(off&&S.brainOn!=='local'&&!S.localReady)throw new Error("Pas d'internet. Pour parler à MOUNS sans connexion, télécharge une fois le cerveau hors ligne dans les Réglages (avec le Wi-Fi).");
       if(a.text){}
       else if(S.brainOn==='local'||off)await askLocal(a,upd);
-      else if(usePol){
-        try{await askPol(a,upd,ctrl.signal,m0)}
-        catch(e){if(e.name==='AbortError'||a.text||!(S.groq||S.key))throw e;a.note=e.message+' Réponse via un autre cerveau.';if(S.groq&&!files)await askGroq(a,upd,ctrl.signal,m0);else await askGemini(a,upd,ctrl.signal,m0)}
+      else{
+        // Chaîne de secours : si un cerveau est surchargé ou en panne, MOUNS passe tout seul au suivant.
+        const first=usePol?'pol':(S.brainOn==='groq'||fresh)&&S.groq&&!files?'groq':S.brainOn==='cloud'&&!S.key?'free':S.brainOn;
+        const can={pol:!!S.pol,cloud:!!S.key,groq:!!S.groq&&!files,free:true},ASK={pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
+        const chain=[first,'pol','cloud','groq','free'].filter((b,k,l)=>l.indexOf(b)===k&&can[b]);
+        for(let k=0;k<chain.length;k++){
+          try{await ASK[chain[k]](a,upd,ctrl.signal,m0);break}
+          catch(e){
+            if(e.name==='AbortError'||a.text||k===chain.length-1)throw friendly(e);
+            a.note=`${BN[chain[k]]} est occupé en ce moment : réponse via ${BN[chain[k+1]]}.`;a.wait='Je réfléchis…';upd();
+          }
+        }
       }
-      else if((S.brainOn==='groq'||fresh)&&S.groq&&!files){
-        try{await askGroq(a,upd,ctrl.signal,m0)}
-        catch(e){if(e.name==='AbortError'||!S.key||a.text)throw e;a.note='Turbo indisponible pour le moment : réponse via Google.';await askGemini(a,upd,ctrl.signal,m0)}
-      }
-      else if(!S.key)await askFree(a,upd,ctrl.signal);
-      else await askGemini(a,upd,ctrl.signal,m0);
     }
   }catch(e){
     if(e.name==='AbortError')a.text+=(a.text?'\n\n':'')+'_(arrêté)_';
@@ -639,6 +649,11 @@ async function respond(opts={}){
   if(opts.voice&&vActive)setV('speak','Je te réponds…','');
   if(sp){if(rawT)sp.feed(rawT,true);else speak(a.err||'',opts.after)}
   else if(say&&(S.read||opts.voice))speak(say,opts.after);else if(opts.after)opts.after();
+}
+function friendly(e){
+  const m=String(e&&e.message||e);
+  if(e&&e.name!=='AbortError'&&!e.free&&/high demand|overload|surcharg|\(5\d\d\)|erreur 5\d\d|unavailable/i.test(m)){const n=new Error('MOUNS est très demandé en ce moment : tous ses cerveaux sont occupés. Réessaie dans une minute.');return n}
+  return e;
 }
 function stop(){if(ctrl)ctrl.abort();try{if(engine)engine.interruptGenerate()}catch(e){}}
 function redo(){if(busy)return;if(cur.msgs.length&&cur.msgs[cur.msgs.length-1].role==='model')cur.msgs.pop();if(cur.msgs.length)respond()}

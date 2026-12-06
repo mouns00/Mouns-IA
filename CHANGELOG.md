@@ -1,5 +1,13 @@
 # Journal des versions de MOUNS
 
+## 2.13 (6 décembre 2026, validée par Mouns : images gratuites fiables, chaîne de secours, Papio testé)
+- Plus d'image « Busy right now » ou « Free limit reached » : MOUNS lit la vraie réponse du service gratuit, patiente le temps demandé (compte à rebours affiché) puis montre la vraie image.
+- Si le service gratuit reste saturé, MOUNS le dit clairement et propose « Connecter Pollinations » (gratuit, sans attente).
+- Chaîne de secours : si un cerveau est surchargé (comme Google en « 503 high demand »), MOUNS passe tout seul au suivant (Génie, Google, Turbo, Gratuit) et le signale en une ligne. Plus de message d'erreur en anglais.
+- Google : un modèle surchargé fait passer au modèle suivant au lieu d'abandonner.
+- Connexion Pollinations valable un an (au lieu de 30 jours).
+- Papio testé en détail (tests/test_papio.py, 12 scénarios) : lecture par le Génie, par Google et sans clé, formats de date, PDF, fichier trop lourd, ajout, modification, suppression, pastilles, alerte, rappel quotidien, fichier agenda, boutons adaptés, export.
+
 ## 2.12 (6 décembre 2026, validée par Mouns : MOUNS cherche lui-même, mode vocal de groupe)
 - MOUNS fait ses recherches lui-même, gratuitement et sans clé : lieux et horaires (OpenStreetMap), lecture des sites officiels, Wikipédia, météo (Open-Meteo), actualités de la semaine. Il ne renvoie plus vers « vérifiez vous-même » : il donne tout ce qu'il trouve, avec les sources.
 - Dans la discussion : recherche lancée toute seule pour les questions d'horaires, d'adresse, de prix, de météo, d'actualité… (« 🔎 Je cherche… » pendant ce temps).
