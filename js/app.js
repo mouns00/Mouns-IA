@@ -379,7 +379,9 @@ async function askFree(a,upd,signal){
 }
 // --- Recherche faite par MOUNS lui-même : outils gratuits, sans clé (OpenStreetMap, sites web, Wikipédia, Open-Meteo, actualités) ---
 const RSYS="\n\nRECHERCHE : tu as des outils (chercher_lieu, lire_page, wikipedia, meteo, actualites). Pour toute info réelle ou récente (horaires, adresse, téléphone, prix, météo, actualité, vérification), utilise-les toi-même avant de répondre ; ne demande jamais à l'utilisateur de vérifier à ta place. Pour un lieu : chercher_lieu, puis lire_page sur son site s'il en a un. Donne toutes les infos trouvées (adresse, horaires, téléphone, site, prix), clairement. Si un détail reste introuvable, dis précisément ce que tu as vérifié et donne le moyen le plus direct de l'obtenir (le numéro trouvé, par exemple).";
-const ASKWEB=/\b(horaires?|ouvert|ouverture|fermé|fermeture|adresse|t[ée]l[ée]phone|num[ée]ro|o[uù] (se trouve|est|sont)|pr[eè]s d|autour d|itin[ée]raire|m[ée]t[ée]o|temps qu.il fait|pleuvoir|pluie|actualit[ée]s?|news|aujourd.hui|ce soir|demain|ce week-?end|cette semaine|derni[eè]re?s?|r[ée]cents?|prix|tarifs?|co[uû]te|v[ée]rifie|cherche|trouve|recherche|r[ée]sultats?|scores?|matchs?|programme|restaurants?|fermes?|mus[ée]es?|magasins?|boutiques?|parcs?|zoo|piscines?|cin[ée]ma|qui est)\b/i;
+const ASKWEB=/(?<![\p{L}\d])(horaires?|ouvert|ouvre|ouverture|ferm[ée]e?s?|fermeture|adresse|t[ée]l[ée]phone|num[ée]ro|o[uù] (se trouve|est|sont|trouver|acheter|manger|dormir)|pr[eè]s d|autour d|[àa] c[ôo]t[ée] d|itin[ée]raire|trajet|m[ée]t[ée]o|quel temps|temps (qu.il fait|fait-il|va-t-il faire|pr[ée]vu)|pleuvoir|pleut|pluie|neige|temp[ée]ratures?|canicule|actualit[ée]s?|news|infos? du jour|aujourd.hui|ce soir|demain|hier|ce week-?end|cette semaine|ce mois|en ce moment|actuel(le)?s?|actuellement|en direct|en temps r[ée]el|derni[eè]re?s?|r[ée]cente?s?|nouveaut[ée]s?|sortie|prix|tarifs?|co[uû]tent?|promos?|promotions?|v[ée]rifie|cherche|trouve|recherche|renseigne|r[ée]sultats?|scores?|matchs?|classement|programme|[ée]v[èée]nements?|concerts?|spectacles?|festivals?|agenda|restaurants?|restos?|caf[ée]s?|bars?|h[ôo]tels?|fermes?|mus[ée]es?|magasins?|boutiques?|supermarch[ée]s?|pharmacies?|m[ée]decins?|dentistes?|h[ôo]pital|urgences?|garages?|coiffeurs?|boulangeries?|parcs?|zoo|piscines?|cin[ée]mas?|plages?|gare|a[ée]roport|bus|trains?|tgv|tram|vols?|trafic|bouchons?|gr[eè]ves?|qui est|c.est qui|[àa] quelle heure|quand (ouvre|ferme|commence|sort|a lieu|est|joue)|bourse|cours d|taux|bitcoin|euros?|dollars?|[ée]lections?|sondages?|pr[ée]sident|ministres?|loi|d[ée]cret|population|distance|wikip[ée]dia)(?![\p{L}\d])|https?:\/\//iu;
+// Filet de sécurité : si un cerveau répond qu'il ne peut pas chercher, MOUNS fait la recherche lui-même.
+const NOWEB=/(n.ai pas (d.)?acc[eè]s|pas acc[eè]s (à|a) (internet|la m[ée]t[ée]o|des donn[ée]es|aux? (infos|informations|donn[ée]es))|en temps r[ée]el|ne (peux|suis) pas (en mesure de )?(consulter|v[ée]rifier|naviguer|chercher|acc[ée]der|me connecter|voir)|ne dispose pas d|mes (connaissances|donn[ée]es) (s.arr[eê]tent|datent|ne sont pas)|date de (coupure|mise à jour)|v[ée]rifie[rz]? (toi-m[eê]me|sur|aupr[eè]s)|consulte[rz]? (le site|un site|une appli|google|m[ée]t[ée]o)|cherche[rz]? .{0,20}(sur google|dans ton appli))/i;
 const fn=(name,description,props)=>({type:'function',function:{name,description,parameters:{type:'object',properties:Object.fromEntries(Object.entries(props).map(([k,v])=>[k,{type:'string',description:v}])),required:[Object.keys(props)[0]]}}});
 const TOOLS=[fn('chercher_lieu',"Trouve un lieu, commerce, restaurant, ferme, musée, administration… : adresse, horaires d'ouverture, téléphone, site web (OpenStreetMap).",{nom:'Nom du lieu',ville:'Ville ou région'}),fn('lire_page',"Lit le texte d'une page web : site officiel trouvé, article, page d'horaires…",{url:'Adresse complète https://…'}),fn('wikipedia','Cherche dans Wikipédia : personnes, lieux, histoire, sciences, œuvres…',{recherche:'Sujet à chercher'}),fn('meteo','Météo actuelle et des prochains jours pour une ville.',{ville:'Ville'}),fn('actualites',"Articles de presse récents (7 jours) sur un sujet : actualité, sport, sorties, prix…",{sujet:'Sujet en quelques mots'})];
 const STEP={chercher_lieu:'🔎 Je cherche le lieu…',lire_page:'📄 Je lis le site…',wikipedia:'📚 Je consulte Wikipédia…',meteo:'🌤️ Je regarde la météo…',actualites:'📰 Je lis les actualités…'};
@@ -609,7 +611,7 @@ async function respond(opts={}){
   const u=cur.msgs[cur.msgs.length-1],m0=u.mode,a={role:'model',text:'',live:true};
   cur.msgs.push(a);render();
   const el=$('#chat').lastElementChild.querySelector('.body');
-  const sp=(opts.voice&&vActive)||(S.read&&m0!=='image'&&m0!=='video')?speaker(opts.after):null;let sv=false;
+  let sp=(opts.voice&&vActive)||(S.read&&m0!=='image'&&m0!=='video')?speaker(opts.after):null,sv=false;
   const upd=throttle(()=>{if(a.live){fill(el,a);scrollEnd()}if(sp&&a.text&&sp.feed(a.text)&&!sv){sv=true;if(opts.voice&&vActive)setV('speak','Je te réponds…','')}},60);
   busy=true;ctrl=new AbortController();syncBtns();wake(true);
   const files=(u.files||[]).some(f=>f.data);
@@ -620,11 +622,14 @@ async function respond(opts={}){
       a.wait=S.deep?'Je réfléchis en profondeur…':'Je réfléchis…';upd();
       const fresh=S.groq&&S.web&&!files&&m0==='chat'&&/\b(aujourd'hui|actualités?|news|derni(er|ère|ers|ères)|récents?|cette semaine|en ce moment|prix|cours|météo|scores?|résultats?)\b/i.test(u.text||'');
       const usePol=hasPol()&&S.brainOn!=='local'&&!fresh&&(S.brainOn==='pol'||m0==='app'||S.deep||(files&&!S.key));
-      const off=!navigator.onLine;
-      if(S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&ASKWEB.test(u.text||'')){
-        const src=[],pr=researcher(),msgs=[{role:'system',content:sys()+RSYS},...contents(12).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))];
+      const off=!navigator.onLine;let researched=false;
+      const research=async()=>{
+        researched=true;const src=[],pr=researcher(),msgs=[{role:'system',content:sys()+RSYS},...contents(12).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))];
         a.wait='🔎 Je cherche…';upd();
-        try{a.text=await toolChat(pr,msgs,ctrl.signal,s=>{a.wait=s;upd()},src);if(a.text){a.model=pr[2];if(src.length)a.src=uniqSrc(src)}}catch(e){if(e.name==='AbortError')throw e}
+        try{const t=await toolChat(pr,msgs,ctrl.signal,s=>{a.wait=s;upd()},src);if(t){a.text=t;a.model=pr[2];if(src.length)a.src=uniqSrc(src)}}catch(e){if(e.name==='AbortError')throw e}
+      };
+      if(S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&ASKWEB.test(u.text||'')){
+        await research();
       }
       if(off&&S.brainOn!=='local'&&!S.localReady)throw new Error("Pas d'internet. Pour parler à MOUNS sans connexion, télécharge une fois le cerveau hors ligne dans les Réglages (avec le Wi-Fi).");
       if(a.text){}
@@ -640,6 +645,10 @@ async function respond(opts={}){
             if(e.name==='AbortError'||a.text||k===chain.length-1)throw friendly(e);
             a.note=`${BN[chain[k]]} est occupé en ce moment : réponse via ${BN[chain[k+1]]}.`;a.wait='Je réfléchis…';upd();
           }
+        }
+        if(!researched&&S.web&&!files&&(m0==='chat'||m0==='voice')&&NOWEB.test(a.text||'')){
+          const old={text:a.text,model:a.model};if(sp){stopSpeak();sp=null}
+          a.text='';await research();if(!a.text)Object.assign(a,old);
         }
       }
     }

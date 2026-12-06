@@ -1,7 +1,11 @@
 # Journal des versions de MOUNS
 
 ## 2.15 bêta (serveur MOUNS branché)
-- Serveur MOUNS en ligne (mouns.tupacshadow01.workers.dev) et branché par défaut : Génie, belles images et voix naturelle pour tous, sans clé ni compte.
+- Serveur MOUNS en ligne (mouns.tupacshadow01.workers.dev) et branché par défaut : Génie, belles images et voix naturelle pour tous, sans clé ni compte. Vérifié en vrai sur la bêta : discussion, 4 cerveaux texte, images, voix française, tous OK.
+- Recherche automatique déclenchée beaucoup plus souvent (« quel temps fait-il », « en ce moment », lieux, transports, événements, prix, liens…), et correction des mots accentués (« fermé »…) qui passaient à côté.
+- Filet de sécurité : si un cerveau répond qu'il n'a pas accès à internet, MOUNS fait la recherche lui-même et remplace ce refus.
+- Étiquette BÊTA de l'en-tête lisible (elle était rouge sur rouge).
+- Données envoyées aux services tiers documentées (README) et note de confidentialité des Réglages à jour.
 
 ## 2.14 bêta (serveur MOUNS prêt)
 - Serveur MOUNS (dossier server/, Cloudflare Worker) : relaie vers Pollinations avec la clé de Mouns rangée dans Cloudflare, réservé à l'appli, modèles gratuits seulement, 30 demandes par minute et par appareil. Testé sans Cloudflare (server/test-worker.mjs).

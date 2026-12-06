@@ -410,6 +410,25 @@ with sync_playwright() as p:
     assert p2.inner_text('#modeTxt') == 'Génie' and p2.locator('#hSetup').count() == 0
     p2.fill('#inp', 'Bonjour'); p2.dispatch_event('#inp', 'input'); p2.click('#bSend'); p2.wait_for_selector('.msg.m .mact', timeout=8000)
     assert 'Via le serveur MOUNS' in p2.inner_text('.msg.m .body') and scap and scap[-1][0] == 'https://mouns.tupacshadow01.workers.dev/v1/chat/completions' and scap[-1][1] is None
+    # 2.15 : « Quel temps fait-il… en ce moment » déclenche la recherche ; et si un cerveau répond
+    # qu'il n'a pas accès à internet, MOUNS fait la recherche lui-même et remplace ce refus.
+    s2 = []
+    def srv2(route):
+        r = route.request
+        if r.method == 'OPTIONS':
+            return route.fulfill(status=204, headers=CORS)
+        bd = json.loads(r.post_data); s2.append(bd)
+        if bd.get('tools'):
+            return route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps({"choices": [{"message": {"role": "assistant", "content": "Trouvé : il fait 12 °C à Avignon."}}]}))
+        return route.fulfill(status=200, headers={**CORS, 'content-type': 'text/event-stream'}, body='data: ' + json.dumps({"choices": [{"delta": {"content": "Je n’ai pas accès à internet en temps réel, vérifie sur le site officiel."}}]}) + '\n\ndata: [DONE]\n\n')
+    ctx2.unroute('https://mouns.tupacshadow01.workers.dev/**'); ctx2.route('https://mouns.tupacshadow01.workers.dev/**', srv2)
+    p2.click('#bNew2')
+    p2.fill('#inp', 'Quel temps fait-il à Avignon en ce moment ?'); p2.dispatch_event('#inp', 'input'); p2.click('#bSend'); p2.wait_for_selector('.msg.m .mact', timeout=8000)
+    assert 'il fait 12 °C' in p2.inner_text('.msg.m .body') and s2[0].get('tools'), s2
+    p2.click('#bNew2'); n0 = len(s2)
+    p2.fill('#inp', 'Parle-moi de la Fête des Lumières de Lyon'); p2.dispatch_event('#inp', 'input'); p2.click('#bSend'); p2.wait_for_selector('.msg.m .mact', timeout=8000)
+    body = p2.inner_text('.msg.m .body')
+    assert 'il fait 12 °C' in body and 'accès' not in body and not s2[n0].get('tools') and s2[n0 + 1].get('tools'), body
     ctx2.close()
     b.close()
 srv.terminate()
