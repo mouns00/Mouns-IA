@@ -1,6 +1,6 @@
 # Journal des versions de MOUNS
 
-## 2.2 bêta (branche `dev`, publiée sur `/beta/`)
+## 2.2 (6 décembre 2026)
 - Corrige `sw.js`, vide depuis la v2 : l'appli s'ouvre de nouveau hors ligne. La bêta a son propre cache.
 - Bouton « Exporter mes données » : conversations, mémoire et réglages en JSON, sans les clés API.
 - Badge « BÊTA » quand l'appli tourne depuis `/beta/`.
