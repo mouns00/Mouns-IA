@@ -116,7 +116,7 @@ function fill(b,m,i){
   if(m.text)h+=md(m.text);
   if(m.img!==undefined)h+=m.img?`<div class="media"><img src="${esc(m.img)}" alt="Image créée par MOUNS"></div>`:'<p class="hint">Image non sauvegardée.</p>';
   if(m.video)h+=`<div class="media"><video src="${esc(m.video)}" controls playsinline loop></video></div>`;
-  if(m.pics&&m.pics.length)h+=`<div class="pics">${m.pics.map(p=>`<figure><img src="${esc(p.src)}" alt="${esc(p.t)}" loading="lazy" referrerpolicy="no-referrer"><figcaption><a href="${esc(p.page)}">${esc(p.credit)}</a></figcaption></figure>`).join('')}</div>`;
+  if(m.pics&&m.pics.length)h+=`<div class="pics">${m.pics.map(p=>`<figure><img src="${esc(p.src)}" data-alt="${esc(p.alt||'')}" alt="${esc(p.t)}" loading="lazy" referrerpolicy="no-referrer"><figcaption><a href="${esc(p.page)}">${esc(p.credit)}</a></figcaption></figure>`).join('')}</div>`;
   if(m.after)h+=md(m.after);
   if(m.note)h+=`<p class="hint">${esc(m.note)}</p>`;
   if(m.mem)h+=`<p class="memc">🧠 Retenu : ${m.mem.map(esc).join(' · ')}</p>`;
@@ -124,7 +124,7 @@ function fill(b,m,i){
   if(m.wait)h+=`<p class="hint"><span class="dots"><i></i><i></i><i></i></span>${esc(m.wait)}</p>`;else if(m.live)h+='<span class="typing"></span>';
   b.innerHTML=h;
   b.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener'});
-  b.querySelectorAll('.pics img').forEach(im=>{im.onclick=()=>view(im.src);im.onerror=()=>im.parentElement.remove()});
+  b.querySelectorAll('.pics img').forEach(im=>{im.onclick=()=>view(im.src);im.onerror=()=>{const x=im.dataset.alt;if(x&&im.src!==x)im.src=x;else im.parentElement.remove()}});
   b.querySelectorAll('.media img').forEach(im=>{im.onclick=()=>view(im.src);im.onerror=()=>im.replaceWith(Object.assign(document.createElement('p'),{className:'err',textContent:'Image indisponible pour le moment. Touche Refaire.'}))});
   if(m.live)return;
   b.querySelectorAll('pre').forEach(enhance);
@@ -392,6 +392,7 @@ const WMO=c=>c===0?'ciel dégagé':c<=3?'partiellement nuageux':c<=48?'brouillar
 // --- Vraies photos : photo principale de l'article Wikipédia, puis Wikimedia Commons et Openverse (libres de droits, auteur et licence affichés) ---
 const gimg=q=>'https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q);
 const plainTxt=t=>String(t||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
+const who=t=>plainTxt(t).replace(/\([^)]*\)|https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim().slice(0,50);
 const normTxt=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 async function realPhotos(q,n=6){
   q=String(q||'').trim();if(!q)return[];
@@ -400,7 +401,7 @@ async function realPhotos(q,n=6){
   const pick=pages=>Object.values(pages||{}).sort((x,y)=>(x.index||0)-(y.index||0)).map(p=>{
     const i=(p.imageinfo||[])[0];if(!i||!/^image\/(jpeg|png|webp|gif)$/.test(i.mime||'')||Math.min(i.width||0,i.height||0)<150)return null;
     const e=i.extmetadata||{},v=k=>plainTxt(e[k]&&e[k].value).slice(0,80);
-    return{t:v('ObjectName')||String(p.title||'').replace(/^[^:]+:/,'').replace(/\.[a-z0-9]+$/i,''),src:i.thumburl||i.url,page:i.descriptionurl||i.url,credit:[v('Artist'),v('LicenseShortName')].filter(Boolean).join(' · ')||'Wikimedia Commons'};
+    return{t:v('ObjectName')||String(p.title||'').replace(/^[^:]+:/,'').replace(/\.[a-z0-9]+$/i,''),src:i.thumburl||i.url,page:i.descriptionurl||i.url,credit:[who(e.Artist&&e.Artist.value),v('LicenseShortName')].filter(Boolean).join(' · ')||'Wikimedia Commons'};
   }).filter(Boolean);
   const lead=async w=>{
     const d=await j(`https://${w}.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=1&gsrsearch=${encodeURIComponent(q)}&prop=pageimages&piprop=name`);
@@ -415,8 +416,8 @@ async function realPhotos(q,n=6){
   };
   const lic=r=>{const l=String(r.license||'').toLowerCase();return l==='cc0'?'CC0':l==='pdm'?'Domaine public':l?('CC '+l.toUpperCase()+' '+(r.license_version||'')).trim():''};
   const openverse=async()=>{
-    const d=await j(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=12&mature=false`);
-    return(d.results||[]).map(r=>({t:plainTxt(r.title).slice(0,80),src:r.thumbnail||r.url,page:r.foreign_landing_url||r.url,credit:[plainTxt(r.creator).slice(0,60),lic(r)].filter(Boolean).join(' · ')||'Openverse'})).filter(p=>p.src&&p.page&&words.some(w=>normTxt(p.t).includes(w)));
+    const d=await j(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=12&mature=false&license_type=commercial`);
+    return(d.results||[]).map(r=>({t:plainTxt(r.title).slice(0,80),src:r.thumbnail||r.url,alt:r.url,page:r.foreign_landing_url||r.url,credit:[who(r.creator),lic(r)].filter(Boolean).join(' · ')||'Openverse'})).filter(p=>p.src&&p.page&&words.some(w=>normTxt(p.t).includes(w)));
   };
   const out=[],seen=new Set(),key=p=>normTxt(p.t).replace(/\.[a-z0-9]+$/,'').replace(/[^a-z0-9]/g,'');
   for(const r of await Promise.allSettled([lead('fr'),lead('en'),commons(),openverse()]))
