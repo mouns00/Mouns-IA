@@ -1,5 +1,14 @@
 # Journal des versions de MOUNS
 
+## 2.7 bêta (mémoire, quotidien, appli Android)
+- Mémoire : MOUNS retient ce que tu lui apprends sur toi (prénom, ville, projets, goûts, façon de répondre) et s'en sert dans les conversations suivantes. Chaque souvenir s'affiche sous la réponse ; la liste est dans Réglages, avec ✕ pour oublier, et « oublie que… » marche aussi. Désactivable. Rien de sensible sans demande claire.
+- Modifier un message envoyé (MOUNS répond à nouveau) et renommer une conversation (✎ dans le menu).
+- Accueil : « Ton quotidien » avec Papio, Budget, Démarches et Travail.
+- Budget : tickets de caisse en photo, total du mois par catégorie, conseils pour économiser, export pour Excel (CSV).
+- Démarches : aides CAF, impôts, carte d'identité ou passeport, France Travail, lettre à une administration, contester ou réclamer.
+- Travail : CV d'une page prêt en PDF, lettre de motivation, entretien, salaire brut et net, création d'entreprise.
+- Appli Android (APK) à télécharger depuis les Réglages ; elle ouvre MOUNS en plein écran avec les mêmes données que Chrome.
+
 ## 2.6 (6 décembre 2026, validée par Mouns : Papio)
 - Nouveau module Papio, sur l'accueil et dans le menu : carte d'identité, passeport, permis, véhicule, assurance, garanties et abonnements, avec leur date de fin.
 - Ajout par photo : le Génie (ou Google) lit le nom et la date, tu vérifies avant d'enregistrer. Ticket de caisse : garantie légale de 2 ans calculée. Les numéros de pièce d'identité ne sont jamais recopiés.

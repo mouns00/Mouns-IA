@@ -49,6 +49,7 @@ def groq(route):
     ch = [{"choices": [{"delta": {"content": "Turbo "}}]}, {"choices": [{"delta": {"content": "OK **rapide**"}}]}]
     return route.fulfill(status=200, headers={**CORS, 'content-type': 'text/event-stream'}, body="".join("data: " + json.dumps(c) + "\n\n" for c in ch) + "data: [DONE]\n\n")
 pcap = []; pbody = []
+TODAY = datetime.date.today().isoformat()
 DUE = (datetime.date.today() + datetime.timedelta(days=45)).isoformat()
 def pol(route):
     r = route.request
@@ -58,8 +59,11 @@ def pol(route):
     if '/v1/chat/completions' in r.url:
         bd = json.loads(r.post_data); pbody.append(bd)
         if not bd.get('stream'):
-            return route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps({"choices": [{"message": {"content": "Voici : " + json.dumps({"nom": "Passeport de Mounir", "type": "passport", "date_fin": DUE, "note": "À renouveler en mairie."})}}]}))
+            doc = {"magasin": "Carrefour", "date": TODAY, "total": 23.5, "categorie": "courses"} if 'magasin' in r.post_data else {"nom": "Passeport de Mounir", "type": "passport", "date_fin": DUE, "note": "À renouveler en mairie."}
+            return route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps({"choices": [{"message": {"content": "Voici : " + json.dumps(doc)}}]}))
         ch = [{"choices": [{"delta": {"content": "Génie "}}]}, {"choices": [{"delta": {"content": "**répond**"}}]}]
+        if 'Retiens' in str(bd['messages'][-1]['content']):
+            ch.append({"choices": [{"delta": {"content": "\n\n[[retenir: Prénom : Mouns]]"}}]})
         return route.fulfill(status=200, headers={**CORS, 'content-type': 'text/event-stream'}, body="".join("data: " + json.dumps(c) + "\n\n" for c in ch) + "data: [DONE]\n\n")
     if '/v1/audio/speech' in r.url:
         pbody.append(json.loads(r.post_data))
@@ -211,6 +215,45 @@ with sync_playwright() as p:
     assert not pg.locator('#papio.open').count() and '1 à renouveler' in pg.inner_text('#hPapio')
     pg.click('#hPapio'); pg.click('#pStop'); pg.wait_for_timeout(500)
     assert not pg.locator('#papio.open').count() and pg.input_value('#inp').startswith('Aide-moi à résilier')
+    # 2.7 : mémoire, modifier un message, renommer, budget, démarches
+    pg.fill('#inp', "Retiens que je m'appelle Mouns"); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
+    pg.wait_for_selector('.memc', timeout=8000)
+    assert 'Prénom : Mouns' in pg.inner_text('.memc') and '[[' not in pg.inner_text('.msg.m .body')
+    assert json.loads(pg.evaluate("localStorage.getItem('mouns.mem')"))[0]['t'] == 'Prénom : Mouns'
+    pg.fill('#inp', 'Et moi ?'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
+    pg.wait_for_function("document.querySelectorAll('.msg.m .mact').length>=2", timeout=8000)
+    sysmsg = [x for x in pbody if x.get('stream')][-1]['messages'][0]['content']
+    assert 'Prénom : Mouns' in sysmsg and '[[retenir' in sysmsg
+    pg.locator('.msg.u .ued').nth(1).click()
+    assert pg.input_value('#inp') == 'Et moi ?' and pg.locator('.msg').count() == 2
+    pg.click('#bMenu'); pg.wait_for_selector('#histSheet.open')
+    pg.once('dialog', lambda dg: dg.accept('Ma conversation'))
+    pg.click('#hist [data-ren]'); pg.wait_for_selector('#hist >> text=Ma conversation')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    pg.click('#bSet'); pg.wait_for_selector('#setSheet.open')
+    assert 'Prénom : Mouns' in pg.inner_text('#memList') and pg.get_attribute('a.apk', 'href') == 'MOUNS-AI.apk'
+    pg.click('#memList [data-mi="0"]')
+    assert json.loads(pg.evaluate("localStorage.getItem('mouns.mem')")) == []
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    pg.click('#bMenu'); pg.wait_for_selector('#histSheet.open'); pg.click('#bNew'); pg.wait_for_selector('#hBudget')
+    pg.screenshot(path='/tmp/s7.png')
+    pg.click('#hBudget'); pg.wait_for_selector('#mod.open #uPhoto')
+    pg.set_input_files('#uFile', ROOT + '/icon-192.png'); pg.wait_for_selector('#uSave', timeout=8000)
+    assert pg.input_value('#uShop') == 'Carrefour' and pg.input_value('#uTot') == '23,5' and pg.input_value('#uCat') == 'courses'
+    pg.click('#uSave'); pg.wait_for_selector('.bitem')
+    assert '23,50' in pg.inner_text('.btot') and 'Carrefour' in pg.inner_text('.bitem') and '23,50' in pg.inner_text('#hBudget')
+    with pg.expect_download() as d:
+        pg.click('#uCsv')
+    csv = open(d.value.path(), encoding='utf-8-sig').read()
+    assert 'Carrefour;Courses;23,5' in csv, csv
+    pg.screenshot(path='/tmp/s8.png')
+    pg.click('#uTips'); pg.wait_for_function("document.querySelectorAll('.msg.m .mact').length>=1", timeout=8000)
+    assert 'Voici mes dépenses' in str([x for x in pbody if x.get('stream')][-1]['messages'][-1]['content'])
+    pg.click('#bMenu'); pg.wait_for_selector('#histSheet.open'); pg.click('#bNew'); pg.wait_for_selector('[data-mod=demarches]')
+    pg.click('[data-mod=demarches]'); pg.wait_for_selector('#mod.open .mlist')
+    assert pg.locator('.mlist button').count() == 6
+    pg.click('.mlist button[data-i="1"]'); pg.wait_for_timeout(500)
+    assert not pg.locator('#mod.open').count() and pg.input_value('#inp').startswith('Explique-moi simplement mes impôts')
     b.close()
 srv.terminate()
 print('ERRORS:', errs or 'none')
