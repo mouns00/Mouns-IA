@@ -24,6 +24,7 @@ MOUNS n'a pas de base de données : conversations, mémoire, Papio et budget res
 | Google Gemini | Cerveau Google (clé de l'utilisateur) | Messages, photos et documents joints. |
 | Groq | Cerveau Turbo (clé de l'utilisateur) | Messages. |
 | OpenStreetMap Nominatim, Wikipédia, Open-Meteo, GDELT, r.jina.ai | Recherches automatiques | Les mots recherchés, le nom d'un lieu ou l'adresse d'une page à lire. |
+| Wikipédia, Wikimedia Commons, Openverse | Vraies photos (personne, lieu, objet réel) | Le nom du sujet cherché. Les photos affichées sont libres de droits, avec auteur et licence. Le lien Google Images ne s'ouvre que si l'utilisateur le touche. |
 | Relais Nostr (`relay.damus.io`, `nos.lol`, `relay.primal.net`) | Messagerie | Messages chiffrés de bout en bout (NIP-17) ; les relais ne peuvent pas les lire. |
 | Blossom `nostr.download` | Photos, vidéos, fichiers et vocaux de la messagerie | Fichiers chiffrés dans le téléphone (AES-GCM) avant l'envoi. |
 | jsDelivr, Google Fonts, Hugging Face | Chargement de l'appli et du cerveau hors ligne | Rien de personnel : simples téléchargements de fichiers. |
