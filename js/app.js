@@ -336,11 +336,13 @@ async function groqErr(r){
 // Relais Turbo (Cloudflare) : Groq gratuit pour tout le monde, sans clé.
 const TURBO='https://mouns-turbo.tupacshadow01.workers.dev';
 async function askGroq(a,upd,signal,m0){
-  const msgs=[{role:'system',content:sys()},...contents().map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')}))];
+  // Relais Turbo partagé : historique court et messages raccourcis pour économiser le quota gratuit.
+  const relay=!S.groq,hist=contents(relay?8:24);
+  const msgs=[{role:'system',content:sys()},...hist.map((c,i)=>{const t=c.parts.map(p=>p.text||'').join('\n');return{role:c.role==='model'?'assistant':'user',content:relay&&i<hist.length-1&&t.length>1500?t.slice(0,1500)+' […]':t}})];
   let web=S.web,last;
   for(const model of ['openai/gpt-oss-120b','openai/gpt-oss-20b','qwen/qwen3.8-27b','llama-3.3-70b-versatile']){
     for(;;){
-      const oss=model.startsWith('openai/'),body={model,messages:msgs,stream:true};
+      const oss=model.startsWith('openai/'),body={model,messages:msgs,stream:true,...(relay?{max_tokens:m0==='app'?6000:1500}:{})};
       if(oss)body.reasoning_effort=S.deep?'high':m0==='app'?'medium':'low';else if(model.startsWith('qwen/'))body.reasoning_format='hidden';
       if(web&&oss&&S.groq)body.tools=[{type:'browser_search'}];
       const r=await fetchT(S.groq?GROQ:TURBO,{method:'POST',headers:{'Content-Type':'application/json',...(S.groq?{Authorization:'Bearer '+S.groq}:{})},body:JSON.stringify(body),signal});
