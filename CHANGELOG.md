@@ -1,5 +1,20 @@
 # Journal des versions de MOUNS
 
+## 2.5 (6 décembre 2026, validée par Mouns : fennec, Génie, voix naturelle)
+- Nouveau logo : un fennec aux couleurs de l'Algérie (oreilles vert et blanc, croissant et étoile rouges). Icônes refaites.
+- « Connecter Pollinations » : un seul bouton, sans clé à copier (OAuth avec PKCE, budget limité, expiration 30 jours). Une clé `pk_` collée est refusée avec une explication.
+- Nouveau cerveau « Génie » (Pollinations) : GPT-6.2 Sol, puis GPT-5.6 Sol et Kimi K3 en secours. Il prend la main pour les applis et jeux, le mode Réflexion, et les photos ou PDF sans clé Google. Le modèle utilisé s'affiche sous chaque réponse.
+- Voix naturelle (MAI Voice) : Soleil, Harper, Marc ou Grant, au choix dans les Réglages avec « Écouter ». La phrase suivante se prépare pendant la lecture. Voix du téléphone en secours, et toujours pour l'arabe.
+- Messagerie : lien d'invitation qui ajoute le contact et ouvre la discussion, même pour un ami sans compte ; avatars colorés, heure, en-tête vert, bulles plus nettes. @MOUNS fonctionne aussi avec Pollinations.
+- Images avec texte : FLUX.2 en premier.
+
+## 2.4 (messagerie chiffrée, mise en production avec la 2.5)
+- Messagerie entre amis et en groupe, chiffrée de bout en bout (Nostr : enveloppes scellées NIP-59, chiffrement NIP-44), sans numéro de téléphone ni serveur MOUNS.
+- « @MOUNS » dans une discussion : l'IA répond dans le groupe, avec la clé de la personne qui l'appelle (affiché « MOUNS AI · via … »).
+- Profil : code ami à partager, invitation, sauvegarde de la clé secrète ; contacts inconnus à ajouter ou bloquer.
+- Bibliothèque nostr-tools 2.26.1 embarquée dans `js/vendor/` (aucun CDN).
+- Test automatique à deux téléphones avec un relais local (`tests/test_messaging.py`).
+
 ## 2.3 (6 décembre 2026, phase 3 : interface)
 - Nouvelle accueil : « MOUNS AI », slogan et sous-titre, 4 raccourcis (Image, Appli / jeu, Document, Voix), missions, « Reprendre » les 3 dernières conversations. L'appli s'ouvre sur l'accueil.
 - Menu : Nouvelle conversation, Conversations avec recherche, Créations (applis et images retrouvées dans l'historique, à relancer ou télécharger), Réglages.
