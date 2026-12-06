@@ -1,6 +1,6 @@
 # Journal des versions de MOUNS
 
-## 2.13 bêta (images gratuites fiables, chaîne de secours, Papio testé)
+## 2.13 (6 décembre 2026, validée par Mouns : images gratuites fiables, chaîne de secours, Papio testé)
 - Plus d'image « Busy right now » ou « Free limit reached » : MOUNS lit la vraie réponse du service gratuit, patiente le temps demandé (compte à rebours affiché) puis montre la vraie image.
 - Si le service gratuit reste saturé, MOUNS le dit clairement et propose « Connecter Pollinations » (gratuit, sans attente).
 - Chaîne de secours : si un cerveau est surchargé (comme Google en « 503 high demand »), MOUNS passe tout seul au suivant (Génie, Google, Turbo, Gratuit) et le signale en une ligne. Plus de message d'erreur en anglais.
