@@ -237,3 +237,30 @@ footer{position:relative;border-top:1px solid var(--line);padding:8px 8px calc(8
 .papio .pi{font-size:26px}.papio div{flex:1}.papio b{display:block}.papio div span{font-size:13px;color:var(--mute)}
 .papio em{font-style:normal;background:var(--red);color:#fff;border-radius:99px;font-size:12px;padding:3px 9px;white-space:nowrap}
 .pap{flex-wrap:wrap}.pap>div{flex:1 1 180px}.pc{white-space:nowrap}
+
+/* v2.7 : quotidien, budget, mémoire */
+#mod{position:fixed;inset:0;z-index:26;background:var(--bg);display:none;flex-direction:column}
+#mod.open{display:flex}
+#mod .bar{display:flex;align-items:center;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 10px 6px 6px;background:linear-gradient(90deg,var(--green),#0a7a46);color:#fff}
+#mod .bar b{font-size:17px}#mod .bar .ib svg{stroke:#fff}
+#modBody{flex:1;overflow-y:auto;padding:12px 14px 28px;width:100%;max-width:780px;margin:0 auto}
+#modBody input,#modBody select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;color:var(--ink);font:16px Rubik,system-ui,sans-serif;padding:12px;margin:6px 0}
+#modBody label{display:block;font-size:14px;color:var(--mute);margin-top:10px}
+.daily{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:600px;margin:0 auto}
+.daily button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,rgba(0,98,51,.16),rgba(210,16,52,.06)),var(--panel);border:1px solid var(--line);text-align:left}
+.daily .pi{font-size:22px}.daily b{font-size:15px}.daily span{font-size:12.5px;color:var(--mute)}
+.daily em{font-style:normal;color:#fff;background:var(--red);border-radius:99px;padding:1px 8px}
+.mlist button{display:block;width:100%;text-align:left;padding:14px;margin:8px 0;border-radius:16px;background:var(--panel);border:1px solid var(--line)}
+.mlist b{display:block;font-size:15px}.mlist span{font-size:13px;color:var(--mute)}
+.bmon{display:flex;align-items:center;justify-content:space-between;text-transform:capitalize}.bmon .ib{font-size:26px}
+.btot{font-size:34px;font-weight:700;text-align:center;margin:4px 0 12px}
+.bcat{display:grid;grid-template-columns:1fr auto;gap:3px 8px;font-size:14px;margin:8px 0}
+.bcat i{grid-column:1/3;height:8px;border-radius:9px;background:var(--panel2);overflow:hidden}
+.bcat s{display:block;height:100%;background:linear-gradient(90deg,var(--green),var(--red));border-radius:9px}
+.bitem{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px;margin:6px 0;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.bitem .pi{font-size:22px}.bitem div{flex:1;min-width:0}.bitem div b{display:block}.bitem small{color:var(--mute);font-size:12.5px}
+.memc{font-size:12.5px;color:var(--mute);background:var(--panel2);border-radius:10px;padding:6px 10px;margin-top:8px}
+#memList{margin:4px 0 8px}.memi{display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}.memi span{flex:1}.memi button{width:36px;height:36px;color:var(--mute)}
+.msg.u{flex-wrap:wrap}.ued{flex-basis:100%;text-align:right;font-size:12px;color:var(--mute);padding:4px 6px}
+.hi button[data-ren]{width:40px;height:44px;color:var(--mute);flex:none}
+a.big.apk{display:flex;align-items:center;justify-content:center;text-decoration:none}

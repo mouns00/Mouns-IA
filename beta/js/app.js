@@ -5,6 +5,7 @@ const LS={get(k,d){try{const v=localStorage.getItem('mouns.'+k);return v?JSON.pa
   set(k,v){try{localStorage.setItem('mouns.'+k,JSON.stringify(v));return true}catch(e){return false}}};
 const S=Object.assign({key:'',groq:'',pol:'',lang:'fr-FR',read:false,about:'',web:true,deep:false,brainOn:'cloud',localReady:false,theme:'auto',voice:'fr-FR-Soleil'},LS.get('settings',{}));
 const saveS=()=>LS.set('settings',S),today=()=>new Date().toDateString();
+let MEM=LS.get('mem',[]);
 let chats=LS.get('chats',[]).filter(c=>c&&Array.isArray(c.msgs));
 let cur=newChat();
 let sentAt=0,mode='chat',pending=[],busy=false,ctrl=null,engine=null,loading=null,rec=null,vActive=false,miss=0,lastApp='',tt;
@@ -22,7 +23,9 @@ const inp=$('#inp'),sc=$('#scroller');
 
 function sys(local){
   const d=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  const me=S.about?`\n\nCe que tu sais sur l'utilisateur :\n${S.about}`:'';
+  const facts=S.memOn!==false&&MEM.length?`\n\nTu te souviens de ces faits sur l'utilisateur (notés lors de conversations précédentes ; utilise-les seulement quand c'est utile) :\n${MEM.slice(-60).map(m=>'- '+m.t).join('\n')}`:'';
+  const me=(S.about?`\n\nCe que tu sais sur l'utilisateur :\n${S.about}`:'')+facts;
+  const memRule=S.memOn!==false?"\n\nMÉMOIRE : quand l'utilisateur t'apprend un fait durable sur lui (prénom, ville, métier, projets, goûts, façon de répondre qu'il préfère) ou te demande de retenir quelque chose, termine ta réponse par une ligne [[retenir: le fait en une phrase courte]], une par fait nouveau, jamais pour un fait déjà connu. S'il te demande d'oublier quelque chose, termine par [[oublier: le fait]]. Ne retiens jamais de données sensibles (santé, argent, numéros de papiers, religion, politique) sauf s'il le demande clairement. Pas besoin de l'annoncer : l'appli affiche ce qui est retenu.":'';
   if(local)return `Tu es MOUNS, l'IA hors ligne créée par Mouns. Réponds dans la langue de l'utilisateur, court et direct, sans morale. Si tu n'es pas sûr, dis-le. Tu n'as pas accès à internet.${me}\nNous sommes le ${d}.`;
   return `Tu es MOUNS, une intelligence artificielle créée par Mounir Ouali, dit Mouns. Ton emblème est un petit tigre aux couleurs de l'Algérie.
 
@@ -53,7 +56,7 @@ Quand on te demande une appli, un site, un outil ou un jeu :
 - Conçu d'abord pour un téléphone tactile : boutons d'au moins 44 px, commandes tactiles pour les jeux, design moderne et soigné, animations fluides.
 - Aucune image externe : dessine en CSS, SVG ou canvas. Bibliothèques seulement depuis cdn.jsdelivr.net ou cdnjs.cloudflare.com.
 - Code entier et fonctionnel, jamais de « ... » ni de partie à compléter. Une phrase avant le code, une ou deux idées d'amélioration après.
-- Pour modifier une appli, tu renvoies le fichier complet mis à jour.${me}
+- Pour modifier une appli, tu renvoies le fichier complet mis à jour.${me}${memRule}
 
 Papio, sur l'accueil de MOUNS, suit les dates de fin des papiers (identité, permis, assurance, garanties, abonnements), crée des rappels dans l'agenda et aide à résilier : propose-le quand c'est utile.
 Nous sommes le ${d}.`;
@@ -70,7 +73,7 @@ function scrollEnd(force){if(force||sc.scrollHeight-sc.scrollTop-sc.clientHeight
 function throttle(f,ms){let t=0,q=0;return()=>{const n=Date.now();if(n-t>=ms){t=n;f()}else if(!q)q=setTimeout(()=>{q=0;t=Date.now();f()},ms-(n-t))}}
 
 function md(t){
-  t=t.replace(/【[^】]*】/g,'').replace(/<think>[\s\S]*?(<\/think>|$)/g,'');
+  t=t.replace(/【[^】]*】/g,'').replace(/<think>[\s\S]*?(<\/think>|$)/g,'').replace(/\[\[\s*(retenir|oublier)[^\]]*(\]\]|$)/gi,'').replace(/\[\[[a-z]*$/i,'');
   if(window.marked&&window.DOMPurify)return DOMPurify.sanitize(marked.parse(t,{breaks:true,gfm:true}));
   return t.split('```').map((p,i)=>{
     if(i%2){const n=p.indexOf('\n');return `<pre><code class="language-${esc(n>0?p.slice(0,n).trim():'')}">${esc(n>0?p.slice(n+1):p)}</code></pre>`}
@@ -81,7 +84,7 @@ function md(t){
 const TOOLS=[['image','Image','<path d="M4 5h16v14H4z"/><path d="m4 15 4-4 4 4 3-3 5 5"/><circle cx="15" cy="9" r="1.5"/>'],['app','Appli / jeu','<path d="m8 9-4 3 4 3M16 9l4 3-4 3M13 6l-2 12"/>'],['file','Document','<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>'],['voice','Voix','<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>']];
 function hello(){
   const rec=chats.filter(c=>c.msgs.length&&c!==cur).slice(0,3);
-  return `<div class="hello"><img src="icon-512.png" alt="Logo MOUNS AI"><h1>MOUNS <span>AI</span></h1><p class="slogan">Une IA. Plusieurs intelligences. Des résultats concrets.</p><p class="sub">Votre assistant intelligent pour réfléchir, créer, rechercher et développer vos projets.</p>${S.key||S.groq||S.pol?'':'<button class="big" id="hSetup">Activer MOUNS (gratuit)</button>'}<div class="tools4">${TOOLS.map(t=>`<button data-t="${t[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${t[2]}</svg>${t[1]}</button>`).join('')}</div>${papCard()}<p class="label">Missions</p><div class="sugg">${SUG.map((s,i)=>`<button data-s="${i}"><b>${s[0]}</b>${s[1]}</button>`).join('')}</div>${rec.length?`<p class="label">Reprendre</p><div class="recent">${rec.map(c=>`<button data-c="${esc(c.id)}">${esc(c.title)}</button>`).join('')}</div>`:''}</div>`;
+  return `<div class="hello"><img src="icon-512.png" alt="Logo MOUNS AI"><h1>MOUNS <span>AI</span></h1><p class="slogan">Une IA. Plusieurs intelligences. Des résultats concrets.</p><p class="sub">Votre assistant intelligent pour réfléchir, créer, rechercher et développer vos projets.</p>${S.key||S.groq||S.pol?'':'<button class="big" id="hSetup">Activer MOUNS (gratuit)</button>'}<div class="tools4">${TOOLS.map(t=>`<button data-t="${t[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${t[2]}</svg>${t[1]}</button>`).join('')}</div>${dailyCards()}<p class="label">Missions</p><div class="sugg">${SUG.map((s,i)=>`<button data-s="${i}"><b>${s[0]}</b>${s[1]}</button>`).join('')}</div>${rec.length?`<p class="label">Reprendre</p><div class="recent">${rec.map(c=>`<button data-c="${esc(c.id)}">${esc(c.title)}</button>`).join('')}</div>`:''}</div>`;
 }
 function sugg(i){
   const s=SUG[i];
@@ -97,12 +100,14 @@ function render(){
     box.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const t=b.dataset.t;if(t==='file')$('#fileIn').click();else if(t==='voice')startVoice();else{setMode(t);inp.focus()}});
     box.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cur=chats.find(c=>c.id===b.dataset.c)||cur;render()});
     $('#hPapio').onclick=()=>{papEdit=null;papDraw();openL('#papio')};
+    $('#hBudget').onclick=()=>{budEdit=null;budM=ymOf(new Date());budDraw();openL('#mod')};
+    box.querySelectorAll('[data-mod]').forEach(b=>b.onclick=()=>modOpen(b.dataset.mod));
     showHist();return;
   }
   box.innerHTML='';
   cur.msgs.forEach((m,i)=>{
     const el=document.createElement('div');
-    if(m.role==='user'){el.className='msg u';el.innerHTML=`<div class="bub">${TAG[m.mode]?`<span class="tag">${TAG[m.mode]}</span>`:''}${(m.files||[]).map(f=>`<span class="chip">${esc(f.name)}</span>`).join('')}${esc(m.text)}</div>`}
+    if(m.role==='user'){el.className='msg u';el.innerHTML=`<div class="bub">${TAG[m.mode]?`<span class="tag">${TAG[m.mode]}</span>`:''}${(m.files||[]).map(f=>`<span class="chip">${esc(f.name)}</span>`).join('')}${esc(m.text)}</div><button class="ued">Modifier</button>`;el.lastElementChild.onclick=()=>editMsg(i)}
     else{el.className='msg m';el.innerHTML='<div class="who"><img src="icon-192.png" alt="">MOUNS</div><div class="body"></div>';fill(el.lastElementChild,m,i)}
     box.appendChild(el);
   });
@@ -117,6 +122,8 @@ function fill(b,m,i){
   if(m.img!==undefined)h+=m.img?`<div class="media"><img src="${esc(m.img)}" alt="Image créée par MOUNS"></div>`:'<p class="hint">Image non sauvegardée.</p>';
   if(m.video)h+=`<div class="media"><video src="${esc(m.video)}" controls playsinline loop></video></div>`;
   if(m.note)h+=`<p class="hint">${esc(m.note)}</p>`;
+  if(m.mem)h+=`<p class="memc">🧠 Retenu : ${m.mem.map(esc).join(' · ')}</p>`;
+  if(m.memOff)h+=`<p class="memc">🧠 Oublié : ${m.memOff.map(esc).join(' · ')}</p>`;
   if(m.wait)h+=`<p class="hint"><span class="dots"><i></i><i></i><i></i></span>${esc(m.wait)}</p>`;else if(m.live)h+='<span class="typing"></span>';
   b.innerHTML=h;
   b.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener'});
@@ -129,6 +136,26 @@ function fill(b,m,i){
   act.innerHTML=(m.text?'<button data-a="copy">Copier</button><button data-a="say">Écouter</button>':'')+(m.img?'<button data-a="dl">Télécharger</button>':'')+(i===cur.msgs.length-1?'<button data-a="redo">Refaire</button>':'')+(m.model?`<span class="mdl">${esc(String(m.model).replace(/^[\w-]+\//,''))}</span>`:'');
   act.onclick=e=>{const a=e.target.dataset.a;if(a==='copy')copy(m.text,e.target);else if(a==='say')speak(m.text);else if(a==='dl')dl(m.img,'mouns-image.png');else if(a==='redo')redo()};
   b.appendChild(act);
+}
+function editMsg(i){
+  if(busy){toast('Attends la fin de la réponse.');return}
+  const m=cur.msgs[i];cur.msgs.splice(i);pending=(m.files||[]).filter(f=>f.data);renderFiles();
+  if(['chat','image','video','app'].includes(m.mode))setMode(m.mode);
+  inp.value=m.text==='Regarde ce fichier.'?'':m.text;saveChats();render();autosize();inp.focus();
+}
+function memTake(a){
+  if(!a.text||!a.text.includes('[['))return;
+  const add=[],del=[];
+  a.text=a.text.replace(/\[\[\s*(retenir|oublier)\s*:\s*([^\]]{2,200})\]\]/gi,(_,k,t)=>{(k.toLowerCase()==='retenir'?add:del).push(t.trim());return''}).replace(/\n{3,}/g,'\n\n').trim();
+  if(S.memOn===false||!(add.length||del.length))return;
+  for(const t of del){const w=t.toLowerCase();MEM=MEM.filter(m=>{const x=m.t.toLowerCase();return!x.includes(w)&&!w.includes(x)})}
+  for(const t of add)if(!MEM.some(m=>m.t.toLowerCase()===t.toLowerCase()))MEM.push({t,at:Date.now()});
+  MEM=MEM.slice(-200);LS.set('mem',MEM);if(add.length)a.mem=add;if(del.length)a.memOff=del;
+}
+function memDraw(){
+  const el=$('#memList');
+  el.innerHTML=MEM.length?MEM.map((m,i)=>`<div class="memi"><span>${esc(m.t)}</span><button type="button" data-mi="${i}" aria-label="Oublier ce souvenir">✕</button></div>`).join('')+'<button type="button" class="tb" id="memClear">Tout oublier</button>':`<p class="hint">Rien pour l'instant. Parle de toi à MOUNS ou dis « retiens que… ».</p>`;
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='memClear'){if(!confirm('Effacer toute la mémoire de MOUNS ?'))return;MEM=[]}else MEM.splice(+b.dataset.mi,1);LS.set('mem',MEM);memDraw()};
 }
 function enhance(pre){
   const code=pre.querySelector('code'),txt=(code||pre).textContent,lang=((code&&code.className.match(/language-([\w-]+)/))||[])[1]||'';
@@ -163,7 +190,7 @@ function run(code){
 }
 function view(src){$('#vwImg').src=src;openL('#viewer')}
 
-const LAYERS=['#setSheet','#histSheet','#msgView','#papio','#runner','#voice','#viewer'];
+const LAYERS=['#setSheet','#histSheet','#msgView','#papio','#mod','#runner','#voice','#viewer'];
 let lastFocus=null;
 const wide=()=>matchMedia('(min-width:1000px)').matches;
 function focusIn(id){const f=$(id).querySelector('[data-close],button,input,select,textarea');if(f)f.focus({preventScroll:true})}
@@ -492,7 +519,7 @@ async function respond(opts={}){
     if(e.name==='AbortError')a.text+=(a.text?'\n\n':'')+'_(arrêté)_';
     else a.err=e instanceof TypeError?'Connexion impossible. Vérifie internet et réessaie.':(e.message||String(e));
   }
-  delete a.live;delete a.wait;busy=false;ctrl=null;
+  delete a.live;delete a.wait;busy=false;ctrl=null;memTake(a);
   fill(el,a,cur.msgs.indexOf(a));syncBtns();saveChats();scrollEnd();
   const say=a.text||a.err;
   if(opts.voice&&vActive)setV('speak','Je te réponds…','');
@@ -572,7 +599,7 @@ function browserSpeak(clean,after){
 
 // --- Réglages et cerveaux ---
 function openSettings(msg){
-  $('#sTheme').value=S.theme||'auto';$('#sVoice').value=S.voice||'fr-FR-Soleil';polInfo();$('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sRead').checked=S.read;$('#sAbout').value=S.about;
+  $('#sTheme').value=S.theme||'auto';$('#sMem').checked=S.memOn!==false;memDraw();$('#sVoice').value=S.voice||'fr-FR-Soleil';polInfo();$('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sRead').checked=S.read;$('#sAbout').value=S.about;
   $('#setMsg').className='hint err';$('#setMsg').textContent=msg||'';$('#setMsg').hidden=!msg;
   $('#localInfo').textContent=engine?'Cerveau hors ligne prêt.':S.localReady?'Déjà téléchargé : il se recharge en quelques secondes.':'';
   ($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)('#setSheet');
@@ -591,7 +618,7 @@ function toggleBrain(){
 function showHist(){
   const q=($('#hSearch').value||'').trim().toLowerCase();
   const l=chats.filter(c=>c.msgs.length&&(!q||c.title.toLowerCase().includes(q)||c.msgs.some(m=>(m.text||'').toLowerCase().includes(q))));
-  $('#hist').innerHTML=l.map(c=>`<div class="hi${c===cur?' cur':''}"><button data-id="${esc(c.id)}">${esc(c.title)}</button><button data-del="${esc(c.id)}" aria-label="Supprimer ${esc(c.title)}">✕</button></div>`).join('')||`<p class="hint">${q?'Aucun résultat.':'Aucune conversation pour l’instant.'}</p>`;
+  $('#hist').innerHTML=l.map(c=>`<div class="hi${c===cur?' cur':''}"><button data-id="${esc(c.id)}">${esc(c.title)}</button><button data-ren="${esc(c.id)}" aria-label="Renommer ${esc(c.title)}">✎</button><button data-del="${esc(c.id)}" aria-label="Supprimer ${esc(c.title)}">✕</button></div>`).join('')||`<p class="hint">${q?'Aucun résultat.':'Aucune conversation pour l’instant.'}</p>`;
 }
 let crea=[];
 function showCrea(){
@@ -607,9 +634,9 @@ function showCrea(){
 }
 
 
-for(const id of ['sKey','sGroq','sPol','sLang','sRead','sAbout','sTheme','sVoice'])$('#'+id).addEventListener('input',()=>{
+for(const id of ['sKey','sGroq','sPol','sLang','sRead','sAbout','sTheme','sVoice','sMem'])$('#'+id).addEventListener('input',()=>{
   const had=!!S.groq;
-  S.key=$('#sKey').value.trim();S.groq=$('#sGroq').value.trim();S.pol=$('#sPol').value.trim();S.lang=$('#sLang').value;S.read=$('#sRead').checked;S.about=$('#sAbout').value.trim();S.theme=$('#sTheme').value;S.voice=$('#sVoice').value;applyTheme();
+  S.key=$('#sKey').value.trim();S.groq=$('#sGroq').value.trim();S.pol=$('#sPol').value.trim();S.lang=$('#sLang').value;S.read=$('#sRead').checked;S.about=$('#sAbout').value.trim();S.theme=$('#sTheme').value;S.memOn=$('#sMem').checked;S.voice=$('#sVoice').value;applyTheme();
   if(!had&&S.groq)S.brainOn='groq';
   saveS();syncBrain();if(!cur.msgs.length)render();
 });
@@ -663,12 +690,13 @@ $('#vwSave').onclick=()=>dl($('#vwImg').src,'mouns-image.png');
 $('#bLocal').onclick=()=>{$('#localInfo').textContent="Téléchargement… garde l'appli ouverte.";loadLocal().then(()=>{$('#localInfo').textContent='Cerveau hors ligne prêt. Touche le bouton du cerveau en haut pour basculer.'}).catch(e=>{$('#localInfo').textContent=e.message})};
 $('#bExport').onclick=()=>{
   const{key,groq,pol,...rest}=S;
-  dl(JSON.stringify({app:'MOUNS',format:1,exportedAt:new Date().toISOString(),settings:rest,chats:LS.get('chats',[]),papio:LS.get('papio',[])},null,1),'mouns-donnees-'+new Date().toLocaleDateString('fr-CA')+'.json','application/json');
+  dl(JSON.stringify({app:'MOUNS',format:1,exportedAt:new Date().toISOString(),settings:rest,chats:LS.get('chats',[]),papio:LS.get('papio',[]),budget:LS.get('budget',[]),memoire:LS.get('mem',[])},null,1),'mouns-donnees-'+new Date().toLocaleDateString('fr-CA')+'.json','application/json');
 };
 $('#bWipe').onclick=()=>{if(confirm('Effacer toutes les conversations ?')){chats=[];cur=newChat();LS.set('chats',[]);render();closeL()}};
 $('#bNew').onclick=()=>{if(cur.msgs.length)cur=newChat();render();closeL()};
 $('#hist').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.ren){const c=chats.find(x=>x.id===b.dataset.ren),t=c&&prompt('Nouveau nom de la conversation',c.title);if(t&&t.trim()){c.title=t.trim().slice(0,60);saveChats();showHist()}return}
   if(b.dataset.del){chats=chats.filter(c=>c.id!==b.dataset.del);if(!chats.includes(cur))cur=chats[0]||newChat();saveChats();showHist();render();return}
   cur=chats.find(c=>c.id===b.dataset.id)||cur;render();closeL();
 };
@@ -796,7 +824,6 @@ const savePap=()=>LS.set('papio',PAP);
 const KINDS={id:"🪪 Carte d'identité",passport:'🛂 Passeport',permit:'🚗 Permis de conduire',vehicle:'🔧 Véhicule (carte grise, contrôle technique)',insurance:'🛡️ Assurance',warranty:'🧾 Garantie',sub:'🔁 Abonnement',other:'📄 Autre'};
 const daysLeft=d=>{if(!d)return null;const t=new Date();t.setHours(12,0,0,0);return Math.round((new Date(d+'T12:00:00')-t)/864e5)};
 const papDue=()=>PAP.filter(p=>{const n=daysLeft(p.date);return n!==null&&n<=60}).length;
-function papCard(){const n=papDue();return `<button class="papio" id="hPapio"><span class="pi">📁</span><div><b>Papio</b><span>Papiers, garanties, courriers, résiliations</span></div>${n?`<em>${n} à renouveler</em>`:''}</button>`}
 function papChip(p){const n=daysLeft(p.date);if(n===null)return '<i class="pc">Sans date</i>';const d=new Date(p.date+'T12:00:00').toLocaleDateString('fr-FR');return n<0?`<i class="pc bad">Expiré le ${d}</i>`:n<=60?`<i class="pc warn">${n?'Dans '+n+' j':"Aujourd'hui"} · ${d}</i>`:`<i class="pc ok">Valable · ${d}</i>`}
 function papDraw(){
   const b=$('#pBody');
@@ -829,8 +856,9 @@ function papIcs(items){
   toast("Ouvre le fichier téléchargé pour l'ajouter à ton agenda : alerte 2 mois puis 2 semaines avant.");
 }
 const PAP_SYS='Tu lis la photo d\'un papier (document officiel, contrat, facture ou ticket de caisse). Réponds uniquement avec un objet JSON : {"nom": nom court et clair (ex. « Passeport de Mounir », « Lave-linge Bosch, Darty »), "type": "id", "passport", "permit", "vehicle", "insurance", "warranty", "sub" ou "other", "date_fin": date de fin de validité ou d\'échéance au format AAAA-MM-JJ, ou null si absente, "note": une phrase utile (où renouveler, préavis, numéro de contrat)}. Ticket de caisse ou facture d\'un produit neuf : type "warranty" et date_fin = date d\'achat + 2 ans (garantie légale de conformité), sauf garantie plus longue écrite. Carte d\'identité française délivrée entre 2004 et 2013 à un majeur : elle reste valable 5 ans après la date imprimée ; mets la vraie date et explique-le dans note. Ne recopie jamais un numéro de pièce d\'identité.';
-async function papAI(f){
-  const parts=[{text:PAP_SYS},{inline_data:{mime_type:f.mime,data:f.data}}];
+const jsonOf=t=>{const m=String(t).match(/\{[\s\S]*\}/);return JSON.parse(m?m[0]:t)};
+async function visionAI(prompt,f){
+  const parts=[{text:prompt},{inline_data:{mime_type:f.mime,data:f.data}}];
   if(S.pol){
     const r=await fetch(POLC,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.pol},body:JSON.stringify({model:'openai/gpt-6.2-sol',reasoning_effort:'low',messages:[{role:'user',content:toOA(parts)}]})});
     if(r.ok)return(await r.json()).choices[0].message.content||'';
@@ -847,12 +875,84 @@ $('#pFile').onchange=async e=>{
   if(f.size>20e6){toast('Fichier trop lourd (20 Mo max).');return}
   $('#pBody').innerHTML='<div class="card"><p class="hint">Papio lit ton papier…</p></div>';
   let v;
-  try{const t=await papAI(await readFile(f)),m=t.match(/\{[\s\S]*\}/);v=JSON.parse(m?m[0]:t)}
+  try{v=jsonOf(await visionAI(PAP_SYS,await readFile(f)))}
   catch(err){papEdit={hint:'Lecture automatique impossible ('+err.message+'). Remplis à la main.'};papDraw();return}
   papEdit={name:String(v.nom||'').slice(0,80),kind:KINDS[v.type]?v.type:'other',date:/^\d{4}-\d{2}-\d{2}$/.test(v.date_fin||'')?v.date_fin:'',note:String(v.note||'').slice(0,200),hint:'Vérifie surtout la date, puis enregistre.'};papDraw();
 };
 $('#pBack').onclick=closeL;
 $('#bPapio').onclick=()=>{papEdit=null;papDraw();switchL('#papio')};
+// --- Quotidien : budget, démarches, travail ---
+let BUD=LS.get('budget',[]),budEdit=null;
+const ymOf=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'),dayOf=d=>ymOf(d)+'-'+String(d.getDate()).padStart(2,'0');
+let budM=ymOf(new Date());
+const CATS={courses:'🛒 Courses',resto:'🍽️ Restaurant',transport:'🚗 Transport',logement:'🏠 Logement',sante:'💊 Santé',loisirs:'🎮 Loisirs',shopping:'🛍️ Shopping',factures:'📄 Factures',autre:'📦 Autre'};
+const eur=n=>n.toLocaleString('fr-FR',{style:'currency',currency:'EUR'}),cat=k=>CATS[k]||CATS.autre,catName=k=>cat(k).replace(/^\S+ /,'');
+const budOf=m=>BUD.filter(x=>x.date.startsWith(m)),budTotal=m=>budOf(m).reduce((s,x)=>s+x.total,0);
+function dailyCards(){const n=papDue(),t=budTotal(ymOf(new Date()));return `<p class="label">Ton quotidien</p><div class="daily"><button id="hPapio"><span class="pi">📁</span><b>Papio</b><span>${n?`<em>${n} à renouveler</em>`:'Papiers, garanties'}</span></button><button id="hBudget"><span class="pi">💶</span><b>Budget</b><span>${t?eur(t)+' ce mois':'Tickets, dépenses'}</span></button><button data-mod="demarches"><span class="pi">🏛️</span><b>Démarches</b><span>CAF, impôts, papiers</span></button><button data-mod="travail"><span class="pi">💼</span><b>Travail</b><span>CV, lettres, entretien</span></button></div>`}
+const BUD_SYS='Tu lis la photo d\'un ticket de caisse ou d\'une facture. Réponds uniquement avec un objet JSON : {"magasin": nom du magasin ou du service, "date": "AAAA-MM-JJ" ou null, "total": montant total payé en euros (nombre, ex. 23.5), "categorie": "courses", "resto", "transport", "logement", "sante", "loisirs", "shopping", "factures" ou "autre"}.';
+function budDraw(){
+  const b=$('#modBody');$('#modTitle').textContent='💶 Budget';b.onclick=null;
+  if(budEdit){
+    const e=budEdit;
+    b.innerHTML=`<div class="card"><b>${e.id?'Modifier la dépense':'Nouvelle dépense'}</b>${e.hint?`<p class="hint">${esc(e.hint)}</p>`:''}<label for="uShop">Magasin ou objet</label><input id="uShop" value="${esc(e.shop||'')}" placeholder="Ex. : Carrefour"><label for="uTot">Montant en euros</label><input id="uTot" inputmode="decimal" value="${e.total!=null?String(e.total).replace('.',','):''}" placeholder="Ex. : 23,50"><label for="uDate">Date</label><input id="uDate" type="date" value="${esc(e.date||dayOf(new Date()))}"><label for="uCat">Catégorie</label><select id="uCat">${Object.entries(CATS).map(([k,v])=>`<option value="${k}"${k===(e.cat||'courses')?' selected':''}>${v}</option>`).join('')}</select><button class="big" id="uSave">Enregistrer</button>${e.id?'<button class="big red" id="uDel">Supprimer</button>':''}<button class="big ghost" id="uNo">Annuler</button></div>`;
+    $('#uSave').onclick=()=>{const t=parseFloat($('#uTot').value.replace(/\s/g,'').replace(',','.')),d=$('#uDate').value;if(!(t>=0)||!d){toast('Indique le montant et la date.');return}const v={id:e.id||Date.now().toString(36),shop:($('#uShop').value.trim()||'Dépense').slice(0,60),total:Math.round(t*100)/100,date:d,cat:$('#uCat').value},i=BUD.findIndex(x=>x.id===v.id);if(i>=0)BUD[i]=v;else BUD.push(v);LS.set('budget',BUD);budM=d.slice(0,7);budEdit=null;budDraw();if(!cur.msgs.length)render()};
+    const del=$('#uDel');if(del)del.onclick=()=>{if(!confirm('Supprimer cette dépense ?'))return;BUD=BUD.filter(x=>x.id!==e.id);LS.set('budget',BUD);budEdit=null;budDraw();if(!cur.msgs.length)render()};
+    $('#uNo').onclick=()=>{budEdit=null;budDraw()};return;
+  }
+  const list=budOf(budM).sort((a,c)=>a.date<c.date?1:-1),tot=list.reduce((s,x)=>s+x.total,0),by={};
+  for(const x of list)by[x.cat]=(by[x.cat]||0)+x.total;
+  const cats=Object.entries(by).sort((a,c)=>c[1]-a[1]),mName=new Date(budM+'-15T12:00:00').toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  b.innerHTML=`<div class="bmon"><button class="ib" id="uPrev" aria-label="Mois précédent">‹</button><b>${mName}</b><button class="ib" id="uNext" aria-label="Mois suivant">›</button></div><p class="btot">${eur(tot)}</p>`
+    +cats.map(([k,v])=>`<div class="bcat"><span>${cat(k)}</span><b>${eur(v)}</b><i><s style="width:${Math.max(3,Math.round(v/tot*100))}%"></s></i></div>`).join('')
+    +`<div class="pact"><button id="uPhoto">📷<b>Ticket</b><span>en photo</span></button><button id="uHand">✍️<b>Ajouter</b><span>une dépense</span></button>${list.length?'<button id="uTips">💡<b>Conseils</b><span>pour économiser</span></button><button id="uCsv">⬇️<b>Exporter</b><span>tableau Excel (CSV)</span></button>':''}</div><p class="label">Dépenses${list.length?' · '+list.length:''}</p>`
+    +(list.map(x=>`<button class="bitem" data-ed="${esc(x.id)}"><span class="pi">${cat(x.cat).split(' ')[0]}</span><div><b>${esc(x.shop)}</b><small>${new Date(x.date+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} · ${catName(x.cat)}</small></div><b>${eur(x.total)}</b></button>`).join('')||'<div class="card"><p class="hint">Prends tes tickets de caisse en photo : MOUNS note le magasin, la date et le montant, et te montre où part ton argent.</p></div>')
+    +'<p class="hint">Tes dépenses restent dans ce téléphone. Une photo part seulement chez ton fournisseur IA pour lire le ticket.</p>';
+  const mv=k=>{const d=new Date(budM+'-15T12:00:00');d.setMonth(d.getMonth()+k);budM=ymOf(d);budDraw()};
+  $('#uPrev').onclick=()=>mv(-1);$('#uNext').onclick=()=>mv(1);
+  $('#uPhoto').onclick=()=>$('#uFile').click();
+  $('#uHand').onclick=()=>{budEdit={};budDraw()};
+  if(list.length){
+    $('#uTips').onclick=()=>modAsk(['','',`Voici mes dépenses de ${mName} : ${eur(tot)} au total, dont ${cats.map(([k,v])=>catName(k).toLowerCase()+' '+eur(v)).join(', ')}. Donne-moi 3 conseils concrets pour économiser, sans me juger, et un objectif simple pour le mois prochain.`,1]);
+    $('#uCsv').onclick=()=>dl('﻿Date;Magasin;Catégorie;Montant (€)\r\n'+[...BUD].sort((a,c)=>a.date<c.date?-1:1).map(x=>[x.date,x.shop.replace(/[;\r\n]/g,' '),catName(x.cat),String(x.total).replace('.',',')].join(';')).join('\r\n')+'\r\n','mouns-budget.csv','text/csv');
+  }
+  b.querySelectorAll('[data-ed]').forEach(x=>x.onclick=()=>{budEdit={...BUD.find(y=>y.id===x.dataset.ed)};budDraw()});
+}
+$('#uFile').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(f.size>20e6){toast('Fichier trop lourd (20 Mo max).');return}
+  $('#modBody').innerHTML='<div class="card"><p class="hint">MOUNS lit ton ticket…</p></div>';
+  let v;
+  try{v=jsonOf(await visionAI(BUD_SYS,await readFile(f)))}
+  catch(err){budEdit={hint:'Lecture automatique impossible ('+err.message+'). Remplis à la main.'};budDraw();return}
+  const t=parseFloat(String(v.total).replace(',','.'));
+  budEdit={shop:String(v.magasin||'').slice(0,60),total:t>=0?Math.round(t*100)/100:null,date:/^\d{4}-\d{2}-\d{2}$/.test(v.date||'')?v.date:dayOf(new Date()),cat:CATS[v.categorie]?v.categorie:'autre',hint:'Vérifie le montant, puis enregistre.'};budDraw();
+};
+const MODS={
+  demarches:['🏛️ Démarches',[
+    ['Aides de la CAF',"APL, prime d'activité, allocations…","À quelles aides de la CAF ai-je droit (APL, prime d'activité, allocations familiales, RSA…) ? Pose-moi d'abord les questions utiles, une à la fois, puis estime mes droits et donne le lien du simulateur officiel.",1],
+    ['Impôts','Déclarer, payer, comprendre',"Explique-moi simplement mes impôts : les dates de cette année, les cases importantes de la déclaration et les réductions possibles, avec les sources officielles. Ma situation : ",0],
+    ["Carte d'identité ou passeport",'Rendez-vous, pièces, délais',"Comment refaire ma carte d'identité ou mon passeport : pré-demande en ligne, rendez-vous en mairie, pièces à fournir, prix et délais actuels. Mon cas : ",0],
+    ['France Travail','Inscription, droits, actualisation',"Aide-moi avec France Travail (inscription, allocation chômage, actualisation, formation). Ma question : ",0],
+    ['Écrire à une administration','Une lettre claire et polie',"Écris-moi une lettre claire et polie à une administration. Destinataire et sujet : ",0],
+    ['Contester ou réclamer','Amende, facture, remboursement',"Aide-moi à contester ou à réclamer (amende, facture, remboursement, litige avec un vendeur) : mes droits, les délais, puis la lettre prête à envoyer. Ma situation : ",0]]],
+  travail:['💼 Travail',[
+    ['Mon CV','Une page pro, prête en PDF',"Crée mon CV professionnel et moderne sur une page, en HTML prêt à imprimer en PDF (avec un bouton Imprimer). Pose-moi d'abord les questions nécessaires : métier visé, expériences, diplômes, compétences, langues et coordonnées.",1,'app'],
+    ['Lettre de motivation','Adaptée à chaque offre',"Écris ma lettre de motivation, adaptée à l'offre, sans phrases toutes faites. L'offre et mon profil : ",0],
+    ['Préparer un entretien','Questions et bonnes réponses',"Prépare-moi à un entretien d'embauche : les questions probables, comment y répondre, et les questions à poser. Le poste : ",0],
+    ['Salaire brut et net','Calcul et explications',"Calcule mon salaire net à partir du brut (ou l'inverse) en France et explique simplement les cotisations. Mon salaire : ",0],
+    ['Créer mon entreprise','Statut, étapes, aides',"Aide-moi à créer mon entreprise : le bon statut (micro-entreprise, SASU, EURL…), les étapes, les coûts et les aides. Mon projet : ",0]]]
+};
+function modOpen(k){
+  const[t,items]=MODS[k],b=$('#modBody');$('#modTitle').textContent=t;
+  b.innerHTML=`<div class="mlist">${items.map((x,i)=>`<button data-i="${i}"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></button>`).join('')}</div><p class="hint">MOUNS cherche les règles à jour sur internet quand la recherche web est active. Vérifie toujours sur le site officiel avant d'agir.</p>`;
+  b.onclick=e=>{const x=e.target.closest('[data-i]');if(x)modAsk(items[+x.dataset.i])};
+  openL('#mod');
+}
+function modAsk([,,p,now,m]){
+  closeL();if(cur.msgs.length){cur=newChat();render()}setMode(m||'chat');
+  if(now)send(p);else{inp.value=p;autosize();setTimeout(()=>{inp.focus();inp.setSelectionRange(p.length,p.length)},350)}
+}
+$('#modBack').onclick=closeL;
 readInvite();
 if(pendingInvite())setTimeout(()=>$('#bMsg').click(),300);else if(M.nsec)msgStart().then(msgDot).catch(()=>{});
 if(location.pathname.includes('/beta/')){$('#betaTag').hidden=false;document.title='MOUNS bêta'}

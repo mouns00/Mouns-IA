@@ -85,15 +85,19 @@
   <label class="check"><input type="checkbox" id="sRead"> Lire toutes les réponses à voix haute</label>
   <label for="sAbout">Ce que MOUNS doit savoir sur toi</label>
   <textarea id="sAbout" placeholder="Ex. : je m'appelle Mouns, je vis près d'Avignon, je crée des vidéos GTA 6…"></textarea>
+  <label class="check"><input type="checkbox" id="sMem"> MOUNS se souvient de toi d'une conversation à l'autre</label>
+  <div id="memList"></div>
   <label>Cerveau hors ligne</label>
   <p class="hint">Une IA qui tourne dans ton téléphone, sans internet. Environ 2 Go à télécharger une seule fois, en Wi-Fi. Moins forte que le mode en ligne, sans recherche web, images ni vidéos.</p>
   <button class="big ghost" id="bLocal">Télécharger le cerveau hors ligne</button>
   <p class="hint" id="localInfo"></p>
+  <a class="big ghost apk" href="MOUNS-AI.apk" download>Télécharger l'appli Android (APK)</a>
+  <p class="hint">Ou dans Chrome : menu ⋮, puis « Installer l'appli ».</p>
   <button class="big ghost" id="bExport">Exporter mes données</button>
   <p class="hint">Un fichier avec tes conversations, ta mémoire et tes réglages, sans tes clés API. Garde-le en sécurité.</p>
   <button class="big red" id="bWipe">Effacer toutes les conversations</button>
   <p class="hint">Tes clés et tes conversations restent dans ce navigateur. Elles ne sont envoyées qu'au fournisseur IA que tu utilises.</p>
-  <p class="hint">MOUNS AI v2.6 · © 2026 Mounir Ouali</p>
+  <p class="hint">MOUNS AI v2.7 · © 2026 Mounir Ouali</p>
 </div></div>
 
 <div id="msgView" role="dialog" aria-modal="true" aria-label="Messages">
@@ -105,6 +109,11 @@
   <div class="bar"><button class="ib" id="pBack" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b>Papio</b><span class="sub2">tes papiers sous contrôle</span></div>
   <div id="pBody"></div>
   <input type="file" id="pFile" accept="image/*,application/pdf" hidden>
+</div>
+<div id="mod" role="dialog" aria-modal="true" aria-label="Module">
+  <div class="bar"><button class="ib" id="modBack" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="modTitle"></b></div>
+  <div id="modBody"></div>
+  <input type="file" id="uFile" accept="image/*,application/pdf" hidden>
 </div>
 <div id="runner" role="dialog" aria-modal="true" aria-label="Appli créée par MOUNS">
   <div class="bar"><button class="tb" id="rClose">Fermer</button><span style="flex:1"></span><button class="tb" id="rReload">Relancer</button><button class="tb" id="rSave">Télécharger</button></div>
