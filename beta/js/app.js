@@ -12,12 +12,12 @@ let sentAt=0,mode='chat',pending=[],busy=false,ctrl=null,engine=null,loading=nul
 const API='https://generativelanguage.googleapis.com/v1beta/',GROQ='https://api.groq.com/openai/v1/chat/completions',POL='https://gen.pollinations.ai/image/';
 const SAFE=['HARASSMENT','HATE_SPEECH','SEXUALLY_EXPLICIT','DANGEROUS_CONTENT'].map(c=>({category:'HARM_CATEGORY_'+c,threshold:'BLOCK_ONLY_HIGH'}));
 const ICO={send:'<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',stop:'<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>'};
-const PH={chat:"Demande-moi n'importe quoi…",image:"Décris l'image à créer…",video:"Décris la vidéo à créer…",app:"Décris l'appli ou le jeu à créer…"};
+const PH={chat:"Demande à MOUNS…",image:"Décris l'image à créer…",video:"Décris la vidéo à créer…",app:"Décris l'appli ou le jeu à créer…"};
 const TAG={image:'Image',video:'Vidéo',app:'Appli / jeu'};
 const BN={groq:'Turbo',pol:'Génie',cloud:'Google',free:'Gratuit',local:'Hors ligne'};
 const APPNOTE="\n\n[Mode appli : livre un seul fichier HTML complet et autonome dans un bloc ```html, prévu pour un téléphone tactile.]";
 const VOICENOTE="\n\n[Réponse orale : courte et naturelle, sans markdown, sans liste, sans emoji.]";
-const SUG=[['Crée-moi un jeu','de course de motos sur téléphone','app'],['Dessine','un petit tigre algérien style dessin animé','image'],['Quoi de neuf','sur GTA 6 cette semaine ?','chat'],['Explique-moi','un courrier : joins une photo','file'],['Écris-moi','5 idées de vidéos TikTok virales','chat'],['Aide-moi','à lancer un business rentable','chat']];
+const SUG=[['Dessine-moi','un fennec mignon style dessin animé','image'],['Crée-moi un jeu','de course de motos sur téléphone','app'],['Explique-moi','un courrier : joins une photo','file'],['Aide-moi','à lancer un business rentable','chat'],['Quoi de neuf','sur GTA 6 cette semaine ?','chat'],['Écris-moi','5 idées de vidéos TikTok virales','chat']];
 const SHIM='<script>(()=>{try{localStorage.getItem("x")}catch(e){const m={},s={getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]},clear:()=>{for(const k in m)delete m[k]},key:i=>Object.keys(m)[i]??null,get length(){return Object.keys(m).length}};for(const n of["localStorage","sessionStorage"])try{Object.defineProperty(window,n,{value:s,configurable:true})}catch(_){}}})()<\/script>';
 const inp=$('#inp'),sc=$('#scroller');
 
@@ -81,10 +81,9 @@ function md(t){
   }).join('');
 }
 
-const TOOLS=[['image','Image','<path d="M4 5h16v14H4z"/><path d="m4 15 4-4 4 4 3-3 5 5"/><circle cx="15" cy="9" r="1.5"/>'],['app','Appli / jeu','<path d="m8 9-4 3 4 3M16 9l4 3-4 3M13 6l-2 12"/>'],['file','Document','<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>'],['voice','Voix','<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>']];
 function hello(){
-  const rec=chats.filter(c=>c.msgs.length&&c!==cur).slice(0,3);
-  return `<div class="hello"><img src="icon-512.png" alt="Logo MOUNS AI"><h1>MOUNS <span>AI</span></h1><p class="slogan">Une IA. Plusieurs intelligences. Des résultats concrets.</p><p class="sub">Votre assistant intelligent pour réfléchir, créer, rechercher et développer vos projets.</p>${S.key||S.groq||S.pol?'':'<button class="boost" id="hSetup">⚡ MOUNS marche déjà, gratuitement. Touche ici pour le booster : Génie, lecture de photos, voix naturelle.</button>'}<div class="tools4">${TOOLS.map(t=>`<button data-t="${t[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${t[2]}</svg>${t[1]}</button>`).join('')}</div>${dailyCards()}<p class="label">Missions</p><div class="sugg">${SUG.map((s,i)=>`<button data-s="${i}"><b>${s[0]}</b>${s[1]}</button>`).join('')}</div>${rec.length?`<p class="label">Reprendre</p><div class="recent">${rec.map(c=>`<button data-c="${esc(c.id)}">${esc(c.title)}</button>`).join('')}</div>`:''}</div>`;
+  const n=papDue(),nm=((MEM.map(m=>m.t).join(' ')+' '+(S.about||'')).match(/(?:[Pp]rénom\s*:?\s*|m'appelle\s+)([A-ZÀ-Ý][a-zà-ÿ-]{1,20})/)||[])[1];
+  return `<div class="hello"><img src="icon-192.png" alt=""><h1>${nm?'Bonjour '+esc(nm):'Bonjour'}</h1><p>Comment je peux t'aider ?</p>${S.key||S.groq||S.pol?'':'<button class="boost" id="hSetup">⚡ Booster MOUNS gratuitement</button>'}${n?`<button class="alert" id="hPapio">📁 ${n} papier${n>1?'s':''} à renouveler</button>`:''}</div><div class="sugg">${SUG.slice(0,4).map((x,i)=>`<button data-s="${i}"><b>${x[0]}</b>${x[1]}</button>`).join('')}</div>`;
 }
 function sugg(i){
   const s=SUG[i];
@@ -97,11 +96,7 @@ function render(){
     box.innerHTML=hello();
     box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>sugg(+b.dataset.s));
     const k=$('#hSetup');if(k)k.onclick=()=>openSettings('Le plus simple : touche « Connecter Pollinations ». Tu peux aussi coller une clé Groq ou Google.');
-    box.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const t=b.dataset.t;if(t==='file')$('#fileIn').click();else if(t==='voice')startVoice();else{setMode(t);inp.focus()}});
-    box.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cur=chats.find(c=>c.id===b.dataset.c)||cur;render()});
-    $('#hPapio').onclick=()=>{papEdit=null;papDraw();openL('#papio')};
-    $('#hBudget').onclick=()=>{budEdit=null;budM=ymOf(new Date());budDraw();openL('#mod')};
-    box.querySelectorAll('[data-mod]').forEach(b=>b.onclick=()=>modOpen(b.dataset.mod));
+    const hp=$('#hPapio');if(hp)hp.onclick=()=>{papEdit=null;papDraw();openL('#papio')};
     showHist();return;
   }
   box.innerHTML='';
@@ -202,7 +197,7 @@ function run(code){
 }
 function view(src){$('#vwImg').src=src;openL('#viewer')}
 
-const LAYERS=['#setSheet','#histSheet','#msgView','#papio','#mod','#runner','#voice','#viewer'];
+const LAYERS=['#plusSheet','#setSheet','#histSheet','#msgView','#papio','#mod','#runner','#voice','#viewer'];
 let lastFocus=null;
 const wide=()=>matchMedia('(min-width:1000px)').matches;
 function focusIn(id){const f=$(id).querySelector('[data-close],button,input,select,textarea');if(f)f.focus({preventScroll:true})}
@@ -223,7 +218,8 @@ function applyTheme(){const t=S.theme==='light'||S.theme==='dark'?S.theme:mq.mat
 try{mq.addEventListener('change',applyTheme)}catch(e){}
 document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s||e.target.closest('[data-close]'))closeL()}));
 
-function setMode(m){mode=m;document.querySelectorAll('.mode[data-m]').forEach(x=>x.classList.toggle('on',x.dataset.m===m));inp.placeholder=PH[m]}
+function setMode(m){mode=m;document.querySelectorAll('#plusSheet [data-m]').forEach(x=>x.classList.toggle('on',x.dataset.m===m));inp.placeholder=PH[m];drawChips()}
+function drawChips(){const c=[];if(mode!=='chat')c.push(`<button data-x="mode">${{image:'🖼️ Image',app:'🎮 Appli / jeu',video:'🎬 Vidéo'}[mode]} ✕</button>`);if(S.deep)c.push('<button data-x="deep">💡 Réflexion ✕</button>');$('#chips').innerHTML=c.join('')}
 function autosize(){inp.style.height='auto';inp.style.height=Math.min(inp.scrollHeight,160)+'px';syncBtns()}
 function syncBtns(){
   const has=!!(inp.value.trim()||pending.length),b=$('#bSend');
@@ -697,20 +693,26 @@ $('#navTabs').onclick=e=>{
   $('#vHist').hidden=b.dataset.v!=='hist';$('#vCrea').hidden=b.dataset.v!=='crea';if(b.dataset.v==='crea')showCrea();
 };
 $('#vCrea').onclick=e=>{const el=e.target.closest('[data-k]');if(!el)return;const x=crea[+el.dataset.i];if(el.dataset.k==='run')run(x.app);else if(el.dataset.k==='dl')dl(x.app,'mouns-appli.html','text/html');else view(x.img)};
-$('#bSet2').onclick=()=>openSettings();
 $('#bPolConnect').onclick=polConnect;
 $('#bVoiceTest').onclick=()=>speak("Salut, moi c'est MOUNS. Voici ma voix. Elle te plaît ?");
 $('#bSend').onclick=()=>send();
 $('#bSet').onclick=()=>openSettings();
 $('#bMenu').onclick=()=>{$('#navTabs [data-v=hist]').click();showHist();openL('#histSheet')};
 $('#bMode').onclick=toggleBrain;
-$('#modes').onclick=e=>{
+$('#bPlus').onclick=()=>openL('#plusSheet');
+$('#plusSheet').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.id==='bWeb'){S.web=!S.web;saveS();b.classList.toggle('on',S.web);toast(S.web?'Recherche web activée.':'Recherche web désactivée.');return}
-  if(b.id==='bDeep'){S.deep=!S.deep;saveS();b.classList.toggle('on',S.deep);toast(S.deep?'Réflexion profonde : plus lent, plus malin.':'Réflexion rapide.');return}
-  setMode(b.dataset.m);
-};
-$('#bFile').onclick=()=>$('#fileIn').click();
+  if(b.id==='bDeep'){S.deep=!S.deep;saveS();b.classList.toggle('on',S.deep);drawChips();toast(S.deep?'Réflexion profonde : plus lent, plus malin.':'Réflexion rapide.');return}
+  closeL();
+  if(b.dataset.p==='file')$('#fileIn').click();
+  else if(b.dataset.m){setMode(b.dataset.m);setTimeout(()=>inp.focus(),350)}
+});
+$('#chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.x==='mode')setMode('chat');else{S.deep=false;saveS();$('#bDeep').classList.remove('on');drawChips()}};
+$('#bNew2').onclick=()=>{if(cur.msgs.length)cur=newChat();render();inp.focus()};
+const goL=id=>($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)(id);
+$('#bBudget').onclick=()=>{budEdit=null;budM=ymOf(new Date());budDraw();goL('#mod')};
+$('#navTools').addEventListener('click',e=>{const b=e.target.closest('[data-mod]');if(b)modOpen(b.dataset.mod)});
 $('#fileIn').onchange=async e=>{
   for(const f of e.target.files){if(f.size>20e6){toast(f.name+' : trop lourd (20 Mo max).');continue}try{pending.push({name:f.name,...await readFile(f)})}catch(err){toast('Lecture impossible : '+f.name)}}
   e.target.value='';renderFiles();
@@ -817,7 +819,7 @@ function applyInvite(){
   const r=ensureRoom([myPk,pk]);saveM();mRoom=r.id;mScreen='room';toast((v.n||'Ton ami')+' est dans tes contacts.');
 }
 const hue=pk=>parseInt(pk.slice(0,6),16)%360;
-function msgDot(){$('#msgDot').hidden=!Object.values(M.rooms).some(r=>r.unread)}
+function msgDot(){const u=Object.values(M.rooms).some(r=>r.unread);$('#msgDot').hidden=!u;$('#menuDot').hidden=!u}
 const timeOf=s=>new Date(s*1000).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 function msgDraw(){
   if(!$('#msgView').classList.contains('open'))return;
@@ -853,7 +855,7 @@ function msgDraw(){
     b.querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>{mRoom=x.dataset.r;mScreen='room';msgDraw()});
   }
 }
-$('#bMsg').onclick=async()=>{openL('#msgView');mScreen='list';mRoom=null;$('#mBody').innerHTML='<p class="hint">Chargement…</p>';try{await msgStart()}catch(e){$('#mBody').innerHTML=`<p class="err">${esc(e.message)}</p>`;return}applyInvite();msgDraw()};
+$('#bMsg').onclick=async()=>{goL('#msgView');mScreen='list';mRoom=null;$('#mBody').innerHTML='<p class="hint">Chargement…</p>';try{await msgStart()}catch(e){$('#mBody').innerHTML=`<p class="err">${esc(e.message)}</p>`;return}applyInvite();msgDraw()};
 $('#mBack').onclick=()=>{if(mScreen==='room'||mScreen==='me'||mScreen==='new'){if(M.nsec){mScreen='list';mRoom=null;msgDraw();return}}closeL()};
 $('#mMe').onclick=()=>{mScreen='me';msgDraw()};
 $('#mNew').onclick=()=>{mScreen='new';msgDraw()};
@@ -938,7 +940,6 @@ let budM=ymOf(new Date());
 const CATS={courses:'🛒 Courses',resto:'🍽️ Restaurant',transport:'🚗 Transport',logement:'🏠 Logement',sante:'💊 Santé',loisirs:'🎮 Loisirs',shopping:'🛍️ Shopping',factures:'📄 Factures',autre:'📦 Autre'};
 const eur=n=>n.toLocaleString('fr-FR',{style:'currency',currency:'EUR'}),cat=k=>CATS[k]||CATS.autre,catName=k=>cat(k).replace(/^\S+ /,'');
 const budOf=m=>BUD.filter(x=>x.date.startsWith(m)),budTotal=m=>budOf(m).reduce((s,x)=>s+x.total,0);
-function dailyCards(){const n=papDue(),t=budTotal(ymOf(new Date()));return `<p class="label">Ton quotidien</p><div class="daily"><button id="hPapio"><span class="pi">📁</span><b>Papio</b><span>${n?`<em>${n} à renouveler</em>`:'Papiers, garanties'}</span></button><button id="hBudget"><span class="pi">💶</span><b>Budget</b><span>${t?eur(t)+' ce mois':'Tickets, dépenses'}</span></button><button data-mod="demarches"><span class="pi">🏛️</span><b>Démarches</b><span>CAF, impôts, papiers</span></button><button data-mod="travail"><span class="pi">💼</span><b>Travail</b><span>CV, lettres, entretien</span></button></div>`}
 const BUD_SYS='Tu lis la photo d\'un ticket de caisse ou d\'une facture. Réponds uniquement avec un objet JSON : {"magasin": nom du magasin ou du service, "date": "AAAA-MM-JJ" ou null, "total": montant total payé en euros (nombre, ex. 23.5), "categorie": "courses", "resto", "transport", "logement", "sante", "loisirs", "shopping", "factures" ou "autre"}.';
 function budDraw(){
   const b=$('#modBody');$('#modTitle').textContent='💶 Budget';b.onclick=null;
@@ -996,7 +997,7 @@ function modOpen(k){
   const[t,items]=MODS[k],b=$('#modBody');$('#modTitle').textContent=t;
   b.innerHTML=`<div class="mlist">${items.map((x,i)=>`<button data-i="${i}"><b>${esc(x[0])}</b><span>${esc(x[1])}</span></button>`).join('')}</div><p class="hint">MOUNS cherche les règles à jour sur internet quand la recherche web est active. Vérifie toujours sur le site officiel avant d'agir.</p>`;
   b.onclick=e=>{const x=e.target.closest('[data-i]');if(x)modAsk(items[+x.dataset.i])};
-  openL('#mod');
+  goL('#mod');
 }
 function modAsk([,,p,now,m]){
   closeL();if(cur.msgs.length){cur=newChat();render()}setMode(m||'chat');
