@@ -294,3 +294,13 @@ footer{border-top:0;background:transparent}
 .nav2.foot{border-top:1px solid var(--line);margin-top:12px;padding-top:6px}
 #histSheet #msgDot{position:static;display:inline-block;margin-left:auto}
 .ph .dlogo{width:30px;height:30px;border-radius:9px}
+
+/* v2.11 : messagerie (fichiers, vocal, éphémère) */
+#mForm.rec #mRec{background:var(--red);color:#fff;border-radius:50%}
+#mForm.rec #mInp{pointer-events:none}
+.mm .b img{display:block;max-width:min(240px,60vw);max-height:300px;border-radius:12px}
+.mm .b video{display:block;max-width:min(260px,64vw);border-radius:12px}
+.mm .b audio{width:min(230px,58vw);height:40px}
+.fn{display:block;font-size:12px;opacity:.8;margin-top:2px}
+.msys{text-align:center;font-size:12.5px;color:var(--mute);margin:10px 0}
+.mspk{font-size:13px;padding:0 4px;vertical-align:middle}
