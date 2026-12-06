@@ -83,7 +83,7 @@ function md(t){
 
 function hello(){
   const n=papDue(),nm=((MEM.map(m=>m.t).join(' ')+' '+(S.about||'')).match(/(?:[Pp]rénom\s*:?\s*|m'appelle\s+)([A-ZÀ-Ý][a-zà-ÿ-]{1,20})/)||[])[1];
-  return `<div class="hello"><img src="icon-192.png" alt=""><h1>${nm?'Bonjour '+esc(nm):'Bonjour'}</h1><p>Comment je peux t'aider ?</p>${S.key||S.groq||hasPol()?'':'<button class="boost" id="hSetup">⚡ Booster MOUNS gratuitement</button>'}${n?`<button class="alert" id="hPapio">📁 ${n} papier${n>1?'s':''} à renouveler</button>`:''}</div>`;
+  return `<div class="hello"><img src="icon-192.png" alt=""><h1>${nm?'Bonjour '+esc(nm):'Bonjour'}</h1><p>Comment je peux t'aider ?</p>${n?`<button class="alert" id="hPapio">📁 ${n} papier${n>1?'s':''} à renouveler</button>`:''}</div>`;
 }
 function sugg(i){
   const s=SUG[i];
@@ -512,7 +512,7 @@ const POLC='https://gen.pollinations.ai/v1/chat/completions';
 // Serveur MOUNS (Cloudflare) : s'il est configuré, tout le monde a le Génie, les belles images et la voix naturelle sans rien faire.
 const SERVER_DEFAULT=window.MOUNS_NO_SERVER?'':'https://mouns.tupacshadow01.workers.dev';
 const srv=()=>String(S.server||SERVER_DEFAULT).replace(/\/+$/,'');
-const hasPol=()=>!!(S.pol||srv());
+const hasPol=()=>!!S.pol; // tout gratuit : le serveur payant n'est plus utilisé
 const polURL=p=>(S.pol?'https://gen.pollinations.ai':srv())+p;
 const polH=()=>S.pol?{Authorization:'Bearer '+S.pol}:{};
 // Pollinations refuse une demande si le solde ne couvre pas la plus longue réponse possible : MOUNS borne toujours la longueur.
@@ -624,7 +624,7 @@ async function genImage(prompt,a,upd,better0){
   // Mode gratuit : 1 image toutes les 45 s. On lit la vraie réponse (plus d'image « Busy » affichée), et on patiente si besoin.
   for(let k=0;k<3;k++){
     let r;try{r=await fetch(url)}catch(e){throw new Error("Le générateur d'images gratuit ne répond pas. Touche Refaire.")}
-    if(r.ok&&/^image\//.test(r.headers.get('content-type')||'')){if(!hasPol()&&!a.note)a.note='Astuce : touche « Connecter Pollinations » dans les Réglages (gratuit) : images plus belles et sans attente.';return await toDataURL(await r.blob())}
+    if(r.ok&&/^image\//.test(r.headers.get('content-type')||'')){return await toDataURL(await r.blob())}
     if(k===2)break;
     const wait=Math.min(60,Math.max(1,+r.headers.get('retry-after')||(r.status===402||r.status===429?45:8)));
     for(let n=wait;n>0;n--){a.wait=`Mode gratuit : une image toutes les 45 secondes. Je patiente ${n} s…`;upd();await new Promise(ok=>setTimeout(ok,1000))}
