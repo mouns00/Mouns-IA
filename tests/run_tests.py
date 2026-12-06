@@ -73,6 +73,7 @@ errs = []
 with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={'width': 360, 'height': 760}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    ctx.add_init_script("window.MOUNS_NO_SERVER=1")
     ctx.route('https://generativelanguage.googleapis.com/**', gem)
     if PK: ctx.route('https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js', lambda r: r.fulfill(path=PK + '/marked-12.0.2/package/marked.min.js', content_type='application/javascript'))
     if PK: ctx.route('https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js', lambda r: r.fulfill(path=PK + '/dompurify-3.1.6/package/dist/purify.min.js', content_type='application/javascript'))
@@ -399,6 +400,17 @@ with sync_playwright() as p:
     pg.click('#bVoiceTest'); pg.wait_for_timeout(800)
     assert any(u.endswith('/v1/audio/speech') and a is None for u, a, _ in scap)
     pg.keyboard.press('Escape')
+    # 2.15 : sans aucun réglage, l'appli passe d'office par le vrai serveur MOUNS
+    ctx2 = b.new_context(viewport={'width': 360, 'height': 760})
+    if PK: ctx2.route('https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js', lambda r: r.fulfill(path=PK + '/marked-12.0.2/package/marked.min.js', content_type='application/javascript'))
+    if PK: ctx2.route('https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js', lambda r: r.fulfill(path=PK + '/dompurify-3.1.6/package/dist/purify.min.js', content_type='application/javascript'))
+    ctx2.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='text/css', body=''))
+    scap.clear(); ctx2.route('https://mouns.tupacshadow01.workers.dev/**', srvmock)
+    p2 = ctx2.new_page(); p2.goto('http://localhost:8123/'); p2.wait_for_selector('.hello')
+    assert p2.inner_text('#modeTxt') == 'Génie' and p2.locator('#hSetup').count() == 0
+    p2.fill('#inp', 'Bonjour'); p2.dispatch_event('#inp', 'input'); p2.click('#bSend'); p2.wait_for_selector('.msg.m .mact', timeout=8000)
+    assert 'Via le serveur MOUNS' in p2.inner_text('.msg.m .body') and scap and scap[-1][0] == 'https://mouns.tupacshadow01.workers.dev/v1/chat/completions' and scap[-1][1] is None
+    ctx2.close()
     b.close()
 srv.terminate()
 print('ERRORS:', errs or 'none')

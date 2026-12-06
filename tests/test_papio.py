@@ -36,6 +36,7 @@ ok = lambda name: print('  ok :', name)
 with sync_playwright() as p:
     b = p.chromium.launch()
     ctx = b.new_context(viewport={'width': 360, 'height': 760}, accept_downloads=True)
+    ctx.add_init_script("window.MOUNS_NO_SERVER=1")
     ctx.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='text/css', body=''))
     if PK:
         ctx.route('https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js', lambda r: r.fulfill(path=PK + '/marked-12.0.2/package/marked.min.js', content_type='application/javascript'))

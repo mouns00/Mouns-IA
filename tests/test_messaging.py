@@ -78,6 +78,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(args=['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'])
     def client(name, key):
         ctx = b.new_context(viewport={'width': 360, 'height': 760}, permissions=['microphone'])
+        ctx.add_init_script("window.MOUNS_NO_SERVER=1")
         ctx.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='text/css', body=''))
         if PK:
             ctx.route('https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js', lambda r: r.fulfill(path=PK + '/marked-12.0.2/package/marked.min.js', content_type='application/javascript'))
@@ -134,6 +135,7 @@ with sync_playwright() as p:
     assert json.loads(B.evaluate("localStorage.getItem('mouns.msg')"))['rooms'] == {}
     # Lien d'invitation : Sofia l'ouvre sans compte, crée son identité et arrive dans la discussion avec Mouns
     ctx = b.new_context(viewport={'width': 360, 'height': 760})
+    ctx.add_init_script("window.MOUNS_NO_SERVER=1")
     ctx.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='text/css', body=''))
     C = ctx.new_page(); C.on('pageerror', lambda e: errs.append('Sofia: ' + str(e)))
     C.goto('http://localhost:8126/')

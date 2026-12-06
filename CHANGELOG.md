@@ -1,5 +1,8 @@
 # Journal des versions de MOUNS
 
+## 2.15 bêta (serveur MOUNS branché)
+- Serveur MOUNS en ligne (mouns.tupacshadow01.workers.dev) et branché par défaut : Génie, belles images et voix naturelle pour tous, sans clé ni compte.
+
 ## 2.14 bêta (serveur MOUNS prêt)
 - Serveur MOUNS (dossier server/, Cloudflare Worker) : relaie vers Pollinations avec la clé de Mouns rangée dans Cloudflare, réservé à l'appli, modèles gratuits seulement, 30 demandes par minute et par appareil. Testé sans Cloudflare (server/test-worker.mjs).
 - L'appli sait utiliser ce serveur : dès que son adresse est renseignée, tout le monde a le Génie, les belles images et la voix naturelle sans rien faire. Le compte Pollinations personnel reste possible et passe en premier.
