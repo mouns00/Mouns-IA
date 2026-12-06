@@ -1,5 +1,5 @@
 # Test de la messagerie chiffrée : deux téléphones simulés, un relais Nostr local, une réponse @MOUNS simulée.
-import asyncio, json, os, subprocess, sys, threading, time
+import hashlib, asyncio, json, os, subprocess, sys, threading, time
 import websockets
 from playwright.sync_api import sync_playwright
 
@@ -48,28 +48,52 @@ def groq(route):
     return route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'},
                          body=json.dumps({"choices": [{"message": {"content": "Bonjour Mouns, je suis là !"}}]}))
 
+blobs = {}
+def blossom(route):
+    r = route.request
+    if r.method == 'OPTIONS':
+        return route.fulfill(status=204, headers={**CORS, 'access-control-allow-methods': 'PUT, GET, DELETE', 'access-control-allow-headers': 'authorization, content-type'})
+    if r.method == 'PUT':
+        assert r.headers.get('authorization', '').startswith('Nostr ')
+        body = r.post_data_buffer; x = hashlib.sha256(body).hexdigest(); blobs[x] = body
+        return route.fulfill(status=201, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps({'url': 'https://nostr.download/' + x, 'sha256': x, 'size': len(body)}))
+    x = r.url.rsplit('/', 1)[-1]
+    if r.method == 'DELETE':
+        blobs.pop(x, None); return route.fulfill(status=204, headers=CORS)
+    if x in blobs:
+        return route.fulfill(status=200, headers={**CORS, 'content-type': 'application/octet-stream'}, body=blobs[x])
+    return route.fulfill(status=404, headers=CORS, body='')
+fcap = []
+def free(route):
+    if route.request.method == 'OPTIONS':
+        return route.fulfill(status=204, headers=CORS)
+    fcap.append(json.loads(route.request.post_data))
+    return route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps({"choices": [{"message": {"content": "Bonjour Mouns, je suis là !"}}]}))
+
 relay(8770)
 srv = subprocess.Popen([sys.executable, '-m', 'http.server', '8126', '-d', ROOT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 time.sleep(1)
 errs = []
 with sync_playwright() as p:
-    b = p.chromium.launch()
-    def client(name):
-        ctx = b.new_context(viewport={'width': 360, 'height': 760})
+    b = p.chromium.launch(args=['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'])
+    def client(name, key):
+        ctx = b.new_context(viewport={'width': 360, 'height': 760}, permissions=['microphone'])
         ctx.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='text/css', body=''))
         if PK:
             ctx.route('https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js', lambda r: r.fulfill(path=PK + '/marked-12.0.2/package/marked.min.js', content_type='application/javascript'))
             ctx.route('https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js', lambda r: r.fulfill(path=PK + '/dompurify-3.1.6/package/dist/purify.min.js', content_type='application/javascript'))
         ctx.route('https://api.groq.com/**', groq)
+        ctx.route('https://text.pollinations.ai/**', free)
+        ctx.route('https://nostr.download/**', blossom)
         pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(name + ': ' + str(e)))
         pg.goto('http://localhost:8126/')
-        pg.evaluate("localStorage.setItem('mouns.settings', JSON.stringify({groq:'G',relays:['ws://localhost:8770']}))")
+        pg.evaluate("localStorage.setItem('mouns.settings', JSON.stringify({%srelays:['ws://localhost:8770']}))" % ("groq:'G'," if key else ''))
         pg.reload(); pg.wait_for_selector('.hello')
         pg.click('#bMenu'); pg.click('#bMsg'); pg.wait_for_selector('#mCreate')
         pg.fill('#mName', name); pg.click('#mCreate'); pg.wait_for_selector('#mCode')
         return pg, pg.inner_text('#mCode')
-    A, codeA = client('Mouns')
-    B, codeB = client('Karim')
+    A, codeA = client('Mouns', True)
+    B, codeB = client('Karim', False)
     assert codeA.startswith('npub1') and codeA != codeB
     A.click('#mNew'); A.fill('#cCode', codeB); A.fill('#cName', 'Karim'); A.click('#cAdd')
     A.check('.pick input'); A.click('#cStart'); A.wait_for_selector('#mInp')
@@ -84,8 +108,27 @@ with sync_playwright() as p:
     B.wait_for_selector('.mm.ai .b >> text=Bonjour Mouns', timeout=10000)
     A.wait_for_selector('.mm.ai .b >> text=Bonjour Mouns', timeout=10000)
     assert 'via Karim' in A.inner_text('.mm.ai small')
+    assert fcap and fcap[-1]['model'] == 'openai-fast', 'invité sans clé : MOUNS répond quand même, via le mode gratuit'
     assert events and all(ev['kind'] == 1059 for ev in events), 'le relais ne doit recevoir que des enveloppes scellées'
     assert not any('Salut' in ev['content'] or 'Bonjour' in ev['content'] for ev in events), 'aucun texte en clair sur le relais'
+    # 2.11 : photo et message vocal chiffrés, messages éphémères, MOUNS qui parle, suppression
+    A.set_input_files('#mFile', ROOT + '/icon-192.png')
+    B.wait_for_function("[...document.querySelectorAll('.mm img')].some(i=>i.src.startsWith('blob:')&&i.naturalWidth>0)", timeout=15000)
+    assert blobs and all(b'JFIF' not in v and b'PNG' not in v for v in blobs.values()), 'le fichier doit être stocké chiffré'
+    A.click('#mRec'); A.wait_for_timeout(1700); A.click('#mRec')
+    B.wait_for_function("[...document.querySelectorAll('.mm audio')].some(a=>a.src.startsWith('blob:'))", timeout=15000)
+    assert '🎤' in A.inner_text('#mBody')
+    A.click('#mInfo'); A.select_option('#rTtl', '3600'); A.wait_for_selector('#mInp')
+    B.wait_for_selector('.msys', timeout=10000)
+    assert 'éphémères' in B.inner_text('.msys')
+    B.fill('#mInp', 'Message secret'); B.click('#mForm .send'); A.wait_for_selector('.mm .b >> text=Message secret', timeout=10000)
+    rm = list(json.loads(B.evaluate("localStorage.getItem('mouns.msg')"))['rooms'].values())[0]
+    assert rm['ttl'] == 3600 and any(m.get('exp') and m['text'] == 'Message secret' for m in rm['msgs']), rm['ttl']
+    assert any(any(tg[0] == 'expiration' for tg in ev['tags']) for ev in events), 'les enveloppes éphémères portent une date limite'
+    assert A.locator('.mspk').count() >= 1
+    A.screenshot(path='/tmp/msg_room.png')
+    B.click('#mInfo'); B.once('dialog', lambda d: d.accept()); B.click('#rDel'); B.wait_for_timeout(300)
+    assert json.loads(B.evaluate("localStorage.getItem('mouns.msg')"))['rooms'] == {}
     # Lien d'invitation : Sofia l'ouvre sans compte, crée son identité et arrive dans la discussion avec Mouns
     ctx = b.new_context(viewport={'width': 360, 'height': 760})
     ctx.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='text/css', body=''))

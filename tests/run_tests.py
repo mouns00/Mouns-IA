@@ -312,6 +312,13 @@ with sync_playwright() as p:
         pg.wait_for_timeout(100)
     said = [x['input'] for x in pbody if 'voice' in x][nv:]
     assert said == ['Génie répond'], said
+    ctx.set_offline(True)
+    pg.fill('#inp', 'Tu es là ?'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
+    pg.wait_for_selector('.msg.m:last-child .err', timeout=8000)
+    assert "Pas d'internet" in pg.inner_text('.msg.m:last-child .err')
+    pg.click('#bMic'); pg.wait_for_timeout(200)
+    assert 'internet' in pg.inner_text('#status')
+    ctx.set_offline(False)
     b.close()
 srv.terminate()
 print('ERRORS:', errs or 'none')

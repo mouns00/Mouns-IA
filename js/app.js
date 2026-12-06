@@ -490,16 +490,24 @@ function loadLocal(){
     status('Préparation du cerveau hors ligne…');
     const w=await import('https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2/+esm');
     const ids=w.prebuiltAppConfig.model_list.map(m=>m.model_id);
-    const id=['Qwen2.5-3B-Instruct-q4f16_1-MLC','Llama-3.2-3B-Instruct-q4f16_1-MLC','Qwen2.5-1.5B-Instruct-q4f16_1-MLC'].find(x=>ids.includes(x));
+    const prog={initProgressCallback:p=>status(`Cerveau hors ligne : ${Math.round((p.progress||0)*100)} %`)};
+    let id=[S.localModel,'Qwen2.5-3B-Instruct-q4f16_1-MLC','Llama-3.2-3B-Instruct-q4f16_1-MLC','Qwen2.5-1.5B-Instruct-q4f16_1-MLC'].find(x=>x&&ids.includes(x));
     if(!id)throw new Error('Modèle hors ligne introuvable.');
-    engine=await w.CreateMLCEngine(id,{initProgressCallback:p=>status(`Cerveau hors ligne : ${Math.round((p.progress||0)*100)} %`)});
+    engine=await w.CreateMLCEngine(id,prog);
+    // Certains téléphones calculent mal en demi-précision (réponses incohérentes) : petit test, sinon version 32 bits.
+    if(!S.localModel){
+      let ok=true;try{const t=await engine.chat.completions.create({messages:[{role:'user',content:'Réponds seulement par le mot : bonjour'}],temperature:0,max_tokens:8});ok=/bonjour/i.test(t.choices[0].message.content||'')}catch(e){}
+      const f32=[id.replace('q4f16_1','q4f32_1'),'Qwen2.5-1.5B-Instruct-q4f32_1-MLC'].find(x=>x!==id&&ids.includes(x));
+      if(!ok&&f32){try{await engine.unload()}catch(e){}engine=null;status('Réglage du cerveau hors ligne pour ton téléphone…');id=f32;engine=await w.CreateMLCEngine(id,prog)}
+      S.localModel=id;
+    }
     S.localReady=true;saveS();status('');syncBrain();return engine;
   })().catch(e=>{loading=null;status('');throw e}));
 }
 async function askLocal(a,upd){
   const e=await loadLocal();
-  const msgs=[{role:'system',content:sys(true)},...contents(8).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')}))];
-  a.model='hors ligne';const st=await e.chat.completions.create({messages:msgs,stream:true,temperature:.7});
+  const msgs=[{role:'system',content:sys(true)},...contents(6).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n').slice(-1500)||'…'}))];
+  a.model='hors ligne';const st=await e.chat.completions.create({messages:msgs,stream:true,temperature:.5,top_p:.9,frequency_penalty:.3,max_tokens:700});
   for await(const ch of st){a.text+=(ch.choices[0]&&ch.choices[0].delta&&ch.choices[0].delta.content)||'';if(a.text)a.wait='';upd()}
 }
 
@@ -531,7 +539,9 @@ async function respond(opts={}){
       a.wait=S.deep?'Je réfléchis en profondeur…':'Je réfléchis…';upd();
       const fresh=S.groq&&S.web&&!files&&m0==='chat'&&/\b(aujourd'hui|actualités?|news|derni(er|ère|ers|ères)|récents?|cette semaine|en ce moment|prix|cours|météo|scores?|résultats?)\b/i.test(u.text||'');
       const usePol=S.pol&&S.brainOn!=='local'&&!fresh&&(S.brainOn==='pol'||m0==='app'||S.deep||(files&&!S.key));
-      if(S.brainOn==='local')await askLocal(a,upd);
+      const off=!navigator.onLine;
+      if(off&&S.brainOn!=='local'&&!S.localReady)throw new Error("Pas d'internet. Pour parler à MOUNS sans connexion, télécharge une fois le cerveau hors ligne dans les Réglages (avec le Wi-Fi).");
+      if(S.brainOn==='local'||off)await askLocal(a,upd);
       else if(usePol){
         try{await askPol(a,upd,ctrl.signal,m0)}
         catch(e){if(e.name==='AbortError'||a.text||!(S.groq||S.key))throw e;a.note=e.message+' Réponse via un autre cerveau.';if(S.groq&&!files)await askGroq(a,upd,ctrl.signal,m0);else await askGemini(a,upd,ctrl.signal,m0)}
@@ -572,12 +582,14 @@ function listen(onEnd,onPart){
 }
 function dictate(){
   if(rec){rec.stop();return}
+  if(!navigator.onLine){toast("La dictée a besoin d'internet. Écris ton message : MOUNS te répond aussi hors ligne.");return}
   const base=inp.value.trim()?inp.value.trim()+' ':'',b=$('#bMic');
   if(listen((t,err)=>{b.classList.remove('rec');if(t){inp.value=base+t;autosize()}if(err==='not-allowed')toast('Autorise le micro pour MOUNS dans Chrome.')},t=>{inp.value=base+t;autosize()}))b.classList.add('rec');
 }
 function setV(c,s,t){$('#voice').className='open'+(c?' '+c:'');$('#vstate').textContent=s;if(t!=null)$('#vtext').textContent=t}
 function startVoice(){
   if(!SR){toast('Le mode vocal demande Chrome.');return}
+  if(!navigator.onLine){toast("Le mode vocal a besoin d'internet pour t'entendre. Écris ton message : MOUNS te répond aussi hors ligne.");return}
   vActive=true;miss=0;openL('#voice');voiceLoop();
 }
 function voiceLoop(){
@@ -748,7 +760,7 @@ $('#hist').onclick=e=>{
 // --- Messagerie chiffrée de bout en bout (Nostr : messages scellés NIP-59, chiffrement NIP-44) ---
 // Chaque message est chiffré pour chaque membre, puis déposé sur des relais publics qui ne peuvent pas le lire.
 const RELAYS_DEFAULT=['wss://relay.damus.io','wss://nos.lol','wss://relay.primal.net'];
-const GROUP_SYS="Tu es MOUNS, l'assistant IA de la messagerie MOUNS AI, invité dans une discussion entre amis. Réponds au dernier message qui t'appelle (@MOUNS), dans la langue utilisée, court, utile et naturel, sans tableau ni titre. Ne révèle rien sur les participants que la discussion ne contient pas. Tu n'aides pas à blesser quelqu'un, à fabriquer des armes ou de la drogue, à pirater ou à arnaquer.";
+const GROUP_SYS="Tu es MOUNS, l'assistant IA de la messagerie MOUNS AI, invité dans une discussion entre amis. Réponds au dernier message qui t'appelle (@MOUNS), à la personne qui t'a appelé, dans la langue utilisée, en 1 à 4 phrases, utile et naturel, sans tableau ni titre. Ne révèle rien sur les participants que la discussion ne contient pas. Tu n'aides pas à blesser quelqu'un, à fabriquer des armes ou de la drogue, à pirater ou à arnaquer.";
 const M=Object.assign({nsec:'',name:'',contacts:[],rooms:{},since:0,blocked:[]},LS.get('msg',{}));
 const saveM=()=>LS.set('msg',M);
 let NT=null,pool=null,sk=null,myPk='',mSub=null,mRoom=null,mScreen='list';
@@ -760,53 +772,125 @@ function ensureRoom(members,subject){const id=[...new Set(members)].sort().join(
 const roomName=r=>r.name||r.members.filter(p=>p!==myPk).map(nameOf).join(', ')||'Moi';
 async function msgStart(){
   await loadNT();if(!M.nsec)return false;
-  sk=NT.nip19.decode(M.nsec).data;myPk=NT.getPublicKey(sk);
+  sk=NT.nip19.decode(M.nsec).data;myPk=NT.getPublicKey(sk);msgSweep();
   if(!pool)pool=new NT.SimplePool({enablePing:true,enableReconnect:true});
   if(!mSub)mSub=pool.subscribeMany(relays(),{kinds:[1059],'#p':[myPk],since:Math.max(0,(M.since||Math.floor(Date.now()/1000))-3*86400)},{onevent:onWrap,onauth:t=>Promise.resolve(NT.finalizeEvent(t,sk))});
   return true;
 }
 function onWrap(ev){
   let r;try{r=NT.nip59.unwrapEvent(ev,sk)}catch(e){return}
-  if(r.kind!==14||M.blocked.includes(r.pubkey))return;
+  if((r.kind!==14&&r.kind!==15)||M.blocked.includes(r.pubkey))return;
+  const tag=k=>(r.tags.find(t=>t[0]===k)||[])[1],now=Math.floor(Date.now()/1000),exp=+tag('expiration')||0;
+  if(exp&&exp<=now)return;
   const members=[r.pubkey,...r.tags.filter(t=>t[0]==='p').map(t=>t[1])];if(!members.includes(myPk))return;
   const nm=(r.tags.find(t=>t[0]==='name')||[])[1];if(nm&&r.pubkey!==myPk)(M.names=M.names||{})[r.pubkey]=String(nm).slice(0,40);
   const room=ensureRoom(members,(r.tags.find(t=>t[0]==='subject')||[])[1]);
   if(room.msgs.some(m=>m.id===r.id))return;
-  room.msgs.push({id:r.id,from:r.pubkey,text:String(r.content).slice(0,8000),at:r.created_at,ai:r.tags.some(t=>t[0]==='mouns')});
+  if(tag('sys')==='ttl'&&r.created_at>=(room.ttlAt||0)){room.ttl=Math.max(0,+tag('ttl')||0);room.ttlAt=r.created_at}
+  const m={id:r.id,from:r.pubkey,text:String(r.content).slice(0,8000),at:r.created_at,ai:r.tags.some(t=>t[0]==='mouns')};
+  if(exp)m.exp=exp;if(tag('sys'))m.sys=1;
+  if(r.kind===15){const u=String(r.content);if(!/^https:\/\//.test(u)||!/^[0-9a-f]{64}$/.test(tag('decryption-key')||'')||!/^[0-9a-f]{24}$/.test(tag('decryption-nonce')||''))return;m.text='';m.file={url:u,mime:String(tag('file-type')||'').slice(0,80),key:tag('decryption-key'),nonce:tag('decryption-nonce'),x:String(tag('x')||'').slice(0,64),size:+tag('size')||0,name:String(tag('filename')||'').slice(0,80),voice:+tag('voice')||0}}
+  room.msgs.push(m);
+  if(m.ai&&room.speak&&r.created_at>=now-60&&mRoom===room.id&&$('#msgView').classList.contains('open'))speak(m.text);
   room.msgs.sort((a,b)=>a.at-b.at);if(room.msgs.length>500)room.msgs.splice(0,room.msgs.length-500);
   room.t=Math.max(room.t,r.created_at);
   if(r.pubkey!==myPk&&!(mRoom===room.id&&mScreen==='room'&&$('#msgView').classList.contains('open')))room.unread++;
   M.since=Math.floor(Date.now()/1000);saveM();msgDraw();msgDot();
 }
-async function msgSend(room,text,ai){
-  const tags=room.members.filter(p=>p!==myPk).map(p=>['p',p]);
-  if(room.name)tags.push(['subject',room.name]);if(ai)tags.push(['mouns','1']);if(M.name)tags.push(['name',M.name]);
-  const ev={kind:14,content:text,tags,created_at:Math.floor(Date.now()/1000)};
-  const wraps=room.members.map(p=>[p,NT.nip59.wrapEvent(ev,sk,p)]);
+function wrapTo(ev,p,exp){
+  if(!exp)return NT.nip59.wrapEvent(ev,sk,p);
+  const seal=NT.nip59.createSeal(NT.nip59.createRumor(ev,sk),sk,p),rk=NT.generateSecretKey();
+  return NT.finalizeEvent({kind:1059,content:NT.nip44.encrypt(JSON.stringify(seal),NT.nip44.getConversationKey(rk,p)),created_at:Math.floor(Date.now()/1000)-Math.floor(Math.random()*172800),tags:[['p',p],['expiration',String(exp)]]},rk);
+}
+async function msgSend(room,text,ai,x={}){
+  const now=Math.floor(Date.now()/1000),exp=room.ttl?now+room.ttl:0,tags=room.members.filter(p=>p!==myPk).map(p=>['p',p]);
+  if(room.name)tags.push(['subject',room.name]);if(ai)tags.push(['mouns','1']);if(M.name)tags.push(['name',M.name]);if(exp)tags.push(['expiration',String(exp)]);if(x.tags)tags.push(...x.tags);
+  const ev={kind:x.kind||14,content:text,tags,created_at:now};
+  const wraps=room.members.map(p=>[p,wrapTo(ev,p,exp)]);
   onWrap(wraps.find(w=>w[0]===myPk)[1]);
   const res=await Promise.allSettled(wraps.flatMap(w=>pool.publish(relays(),w[1])));
-  if(!res.some(x=>x.status==='fulfilled'))toast("Message non envoyé : aucun relais n'a répondu. Réessaie.");
+  if(!res.some(r=>r.status==='fulfilled'))toast("Message non envoyé : aucun relais n'a répondu. Réessaie.");
 }
+// Le plus rapide d'abord : Groq, puis Pollinations (modèle rapide), puis le mode gratuit, puis Google.
 async function quickAI(sysTxt,user){
-  if(S.groq){
-    const r=await fetch(GROQ,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.groq},body:JSON.stringify({model:'openai/gpt-oss-120b',reasoning_effort:'low',messages:[{role:'system',content:sysTxt},{role:'user',content:user}]})});
-    if(r.ok){const t=(((await r.json()).choices[0].message.content)||'').trim();if(t)return t}
-  }
-  if(S.pol){
-    const r=await fetch(POLC,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.pol},body:JSON.stringify({model:'openai/gpt-5.6-sol',reasoning_effort:'low',messages:[{role:'system',content:sysTxt},{role:'user',content:user}]})});
-    if(r.ok){const t=(((await r.json()).choices[0].message.content)||'').trim();if(t)return t}
-  }
-  if(S.key){
-    const[r]=await gfetch('generateContent',{system_instruction:{parts:[{text:sysTxt}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{thinkingConfig:{thinkingLevel:'low'}}},undefined,models());
-    const j=await r.json();return((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(x=>x.text||'').join('').trim();
-  }
-  const r=await fetch(FREE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai-fast',seed:Math.floor(Math.random()*1e9),messages:[{role:'system',content:sysTxt},{role:'user',content:user}]})});
-  if(r.ok){const t=(((await r.json()).choices[0].message.content)||'').trim();if(t)return t}
+  const msgs=[{role:'system',content:sysTxt},{role:'user',content:user}];
+  const oa=async(url,h,b)=>{try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({...b,messages:msgs})});return r.ok?(((await r.json()).choices[0].message.content)||'').trim():''}catch(e){return''}};
+  let t='';
+  if(S.groq)t=await oa(GROQ,{Authorization:'Bearer '+S.groq},{model:'openai/gpt-oss-120b',reasoning_effort:'low'});
+  if(!t&&S.pol)t=await oa(POLC,{Authorization:'Bearer '+S.pol},{model:'openai/gpt-5.4-nano',reasoning_effort:'low'});
+  if(!t)t=await oa(FREE,{},{model:'openai-fast',seed:Math.floor(Math.random()*1e9)});
+  if(!t&&S.key){try{const[r]=await gfetch('generateContent',{system_instruction:{parts:[{text:sysTxt}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{thinkingConfig:{thinkingLevel:'low'}}},undefined,models());const j=await r.json();t=((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(x=>x.text||'').join('').trim()}catch(e){}}
+  if(t)return t;
   throw new Error('MOUNS ne peut pas répondre pour le moment. Réessaie dans un instant.');
 }
+const mWait=new Set();
+const asText=m=>m.file?(m.file.voice?'[message vocal]':`[fichier : ${m.file.name||m.file.mime}]`):m.text;
 async function mounsReply(room){
-  const hist=room.msgs.slice(-20).map(m=>`${m.ai?'MOUNS':nameOf(m.from)} : ${m.text}`).join('\n');
-  const t=await quickAI(GROUP_SYS,hist);if(t)await msgSend(room,t,true);
+  mWait.add(room.id);msgDraw();
+  try{
+    const hist=room.msgs.filter(m=>!m.sys).slice(-20).map(m=>`${m.ai?'MOUNS':nameOf(m.from)} : ${asText(m)}`).join('\n');
+    const t=await quickAI(GROUP_SYS,hist);mWait.delete(room.id);if(t)await msgSend(room,t,true);
+  }finally{mWait.delete(room.id);msgDraw()}
+}
+// --- Fichiers, photos, vidéos et messages vocaux : chiffrés dans le téléphone, puis stockés chiffrés ---
+const BLOSSOM='https://nostr.download';
+const hexOf=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''),unhex=h=>new Uint8Array((String(h).match(/../g)||[]).map(x=>parseInt(x,16)));
+const blossomAuth=(t,x)=>{const now=Math.floor(Date.now()/1000);return 'Nostr '+btoa(JSON.stringify(NT.finalizeEvent({kind:24242,created_at:now,content:t==='upload'?'Upload':'Delete',tags:[['t',t],['x',x],['expiration',String(now+3600)]]},sk)))};
+async function upFile(bytes){
+  const k=crypto.getRandomValues(new Uint8Array(32)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const key=await crypto.subtle.importKey('raw',k,'AES-GCM',false,['encrypt']);
+  const enc=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes)),x=hexOf(await crypto.subtle.digest('SHA-256',enc));
+  const r=await fetch(BLOSSOM+'/upload',{method:'PUT',headers:{Authorization:blossomAuth('upload',x),'Content-Type':'application/octet-stream'},body:enc});
+  if(!r.ok)throw new Error(`Envoi du fichier impossible (${r.status}). Réessaie.`);
+  let url='';try{url=(await r.json()).url||''}catch(e){}
+  return{url:/^https:\/\//.test(url)?url:`${BLOSSOM}/${x}`,x,key:hexOf(k),nonce:hexOf(iv),size:enc.length};
+}
+const fileCache={};
+async function getFile(f){
+  if(fileCache[f.x])return fileCache[f.x];
+  const r=await fetch(f.url);if(!r.ok)throw new Error('Fichier expiré ou introuvable.');
+  const key=await crypto.subtle.importKey('raw',unhex(f.key),'AES-GCM',false,['decrypt']);
+  const dec=await crypto.subtle.decrypt({name:'AES-GCM',iv:unhex(f.nonce)},key,await r.arrayBuffer());
+  return fileCache[f.x]=URL.createObjectURL(new Blob([dec],{type:f.mime||'application/octet-stream'}));
+}
+function delBlob(x){if(sk&&/^[0-9a-f]{64}$/.test(x))fetch(`${BLOSSOM}/${x}`,{method:'DELETE',headers:{Authorization:blossomAuth('delete',x)}}).catch(()=>{})}
+async function sendFile(room,file,name,voice){
+  if(!room)return;
+  if(file.size>50*1048576){toast('Fichier trop lourd : 50 Mo maximum.');return}
+  toast(voice?'Envoi du message vocal…':`Envoi de « ${name} »…`);
+  try{
+    let bytes,mime=file.type||'application/octet-stream';
+    if(!voice&&/^image\/(jpeg|png|webp)/.test(mime)){const f=await readFile(file);bytes=Uint8Array.from(atob(f.data),c=>c.charCodeAt(0));if(f.mime!==mime){mime=f.mime;name=name.replace(/\.\w+$/,'')+'.jpg'}}
+    else bytes=new Uint8Array(await file.arrayBuffer());
+    const u=await upFile(bytes),tags=[['file-type',mime],['encryption-algorithm','aes-gcm'],['decryption-key',u.key],['decryption-nonce',u.nonce],['x',u.x],['size',String(u.size)],['filename',name.slice(0,80)]];
+    if(voice)tags.push(['voice',String(voice)]);
+    await msgSend(room,u.url,false,{kind:15,tags});toast('');
+  }catch(e){toast(e.message||'Envoi impossible.')}
+}
+let mRecorder=null,mRecX=false,mRecTick=null;
+function recUI(t0){const on=!!mRecorder;$('#mForm').classList.toggle('rec',on);$('#mInp').placeholder=on?`● Enregistrement ${Math.floor((Date.now()-t0)/1000)} s… touche ■ pour envoyer`:"Message ou @MOUNS…";$('#mRecX').hidden=!on}
+async function recToggle(){
+  if(mRecorder){mRecorder.stop();return}
+  if(!window.MediaRecorder||!navigator.mediaDevices){toast("Ton téléphone ne permet pas d'enregistrer ici.");return}
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast('Micro refusé : autorise-le pour MOUNS.');return}
+  const mt=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(t=>MediaRecorder.isTypeSupported(t)),rec=new MediaRecorder(st,mt?{mimeType:mt,audioBitsPerSecond:32000}:{}),chunks=[],t0=Date.now(),room=M.rooms[mRoom];
+  mRecX=false;rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  rec.onstop=()=>{st.getTracks().forEach(t=>t.stop());clearInterval(mRecTick);mRecorder=null;recUI(t0);const d=Math.round((Date.now()-t0)/1000);if(mRecX||d<1)return;const type=(rec.mimeType||'audio/webm').split(';')[0];sendFile(room,new Blob(chunks,{type}),'message-vocal.'+(type.includes('mp4')?'m4a':'webm'),d)};
+  mRecorder=rec;rec.start();mRecTick=setInterval(()=>recUI(t0),500);recUI(t0);
+}
+function msgSweep(){
+  const n=Math.floor(Date.now()/1000);let ch=false;
+  for(const r of Object.values(M.rooms)){const keep=r.msgs.filter(m=>!m.exp||m.exp>n);if(keep.length!==r.msgs.length){for(const m of r.msgs)if(m.exp&&m.exp<=n&&m.file&&m.from===myPk)delBlob(m.file.x);r.msgs=keep;ch=true}}
+  if(ch){saveM();msgDraw()}
+}
+setInterval(msgSweep,30000);
+const TTLS=[[0,'Désactivés'],[3600,'1 heure'],[86400,'24 heures'],[604800,'7 jours']],ttlName=v=>(TTLS.find(x=>x[0]===v)||[0,v+' s'])[1].toLowerCase();
+function fileHtml(m,i){
+  const f=m.file,sz=f.size>1048576?(f.size/1048576).toFixed(1)+' Mo':Math.max(1,Math.round(f.size/1024))+' Ko';
+  if(f.voice)return `<audio controls preload="none" data-f="${i}"></audio><span class="fn">🎤 ${f.voice} s</span>`;
+  if(/^image\//.test(f.mime))return `<img data-f="${i}" alt="Photo">`;
+  if(/^video\//.test(f.mime))return `<button type="button" class="tb" data-fo="${i}">▶ Vidéo · ${sz}</button>`;
+  return `<button type="button" class="tb" data-fo="${i}">📄 ${esc(f.name||'Fichier')} · ${sz}</button>`;
 }
 function invite(btn){const t=`Discute avec moi sur MOUNS AI, la messagerie chiffrée : ${here()}#ami=${npub(myPk)}&n=${encodeURIComponent(M.name||'')}`;if(navigator.share)navigator.share({title:'MOUNS AI',text:t}).catch(()=>{});else copy(t,btn)}
 function readInvite(){if(!location.hash.startsWith('#ami='))return;const q=new URLSearchParams(location.hash.slice(1));try{sessionStorage.setItem('mouns.invite',JSON.stringify({c:q.get('ami'),n:(q.get('n')||'').slice(0,40)}))}catch(e){}history.replaceState(null,'',location.pathname+location.search)}
@@ -824,8 +908,8 @@ const timeOf=s=>new Date(s*1000).toLocaleTimeString('fr-FR',{hour:'2-digit',minu
 function msgDraw(){
   if(!$('#msgView').classList.contains('open'))return;
   const b=$('#mBody');if(!M.nsec)mScreen='setup';
-  $('#mForm').hidden=mScreen!=='room';$('#mMe').hidden=$('#mNew').hidden=!M.nsec;
-  $('#mTitle').textContent=mScreen==='room'?roomName(M.rooms[mRoom]):mScreen==='me'?'Mon profil':mScreen==='new'?'Nouvelle discussion':'Messages';
+  $('#mForm').hidden=mScreen!=='room';$('#mMe').hidden=$('#mNew').hidden=!M.nsec||mScreen==='room'||mScreen==='info';$('#mInfo').hidden=mScreen!=='room';
+  $('#mTitle').textContent=mScreen==='room'?roomName(M.rooms[mRoom]):mScreen==='info'?'Infos de la discussion':mScreen==='me'?'Mon profil':mScreen==='new'?'Nouvelle discussion':'Messages';
   if(mScreen==='setup'){
     const inv=pendingInvite();
     b.innerHTML=(inv?`<div class="card"><b>${esc(inv.n||'Un ami')} t'invite à discuter</b><p class="hint">Crée ton identité ci-dessous pour lui répondre.</p></div>`:'')+`<div class="card"><b>Ta messagerie chiffrée</b><p class="hint">Tes messages sont chiffrés de bout en bout : seuls toi et tes amis peuvent les lire. Pas besoin de numéro de téléphone.</p><label for="mName">Ton prénom ou pseudo</label><input id="mName" maxlength="40" placeholder="Ex. : Mouns"><button class="big" id="mCreate">Créer mon identité</button><button class="big ghost" id="mImport">J'ai déjà une identité</button></div>`;
@@ -844,24 +928,44 @@ function msgDraw(){
   }else if(mScreen==='room'){
     const r=M.rooms[mRoom];r.unread=0;saveM();msgDot();
     const unknown=r.members.filter(p=>p!==myPk&&!M.contacts.some(c=>c.pk===p));
-    b.innerHTML='<p class="hint">Chiffré de bout en bout. Avec @MOUNS, les 20 derniers messages partent chez ton fournisseur IA (Groq, Pollinations ou Google).</p>'+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button></div></div>`:'')+(r.msgs.map(m=>`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}">${m.from!==myPk||m.ai?`<small>${m.ai?'MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}<div class="b">${esc(m.text)}</div><small>${timeOf(m.at)}</small></div>`).join('')||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
+    b.innerHTML='<p class="hint">Chiffré de bout en bout, photos et fichiers compris (stockés chiffrés sur nostr.download). Avec @MOUNS, les 20 derniers messages partent chez un fournisseur IA (Groq, Pollinations ou Google).</p>'+(r.ttl?`<p class="hint">⏱️ Messages éphémères : effacés après ${ttlName(r.ttl)}.</p>`:'')+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button></div></div>`:'')+(r.msgs.map((m,i)=>m.sys?`<p class="msys">${esc(m.text)}</p>`:`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}">${m.from!==myPk||m.ai?`<small>${m.ai?'MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}<div class="b">${m.file?fileHtml(m,i):esc(m.text)}</div><small>${timeOf(m.at)}${m.exp?' · ⏱️':''}${m.ai?` <button type="button" class="mspk" data-say="${i}" aria-label="Écouter MOUNS">🔊</button>`:''}</small></div>`).join('')+(mWait.has(r.id)?'<div class="mm ai"><div class="b"><span class="dots"><i></i><i></i><i></i></span> MOUNS écrit…</div></div>':'')||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
     const ua=$('#uAdd');if(ua)ua.onclick=()=>{for(const p of unknown){const n=(prompt('Prénom de ce contact ?',(M.names||{})[p]||'')||'').trim();if(n)M.contacts.push({pk:p,name:n})}saveM();msgDraw()};
     const ub=$('#uBlock');if(ub)ub.onclick=()=>{M.blocked.push(...unknown);delete M.rooms[mRoom];mRoom=null;mScreen='list';saveM();msgDraw()};
+    b.querySelectorAll('[data-f]').forEach(el=>{const m=r.msgs[+el.dataset.f];if(m&&m.file)getFile(m.file).then(u=>{el.src=u}).catch(()=>el.replaceWith(Object.assign(document.createElement('span'),{className:'hint',textContent:'Fichier expiré ou introuvable.'})))});
+    b.onclick=async e=>{
+      const s=e.target.closest('[data-say]');if(s){const m=r.msgs[+s.dataset.say];if(m)speak(m.text);return}
+      const o=e.target.closest('[data-fo]');if(!o)return;const m=r.msgs[+o.dataset.fo];if(!m||!m.file)return;
+      o.disabled=true;o.textContent='Chargement…';
+      try{const u=await getFile(m.file);if(/^video\//.test(m.file.mime))o.replaceWith(Object.assign(document.createElement('video'),{src:u,controls:true,playsInline:true}));else{const a=document.createElement('a');a.href=u;a.download=m.file.name||'fichier';document.body.appendChild(a);a.click();a.remove();o.disabled=false;o.textContent='📄 '+(m.file.name||'Fichier')}}
+      catch(err){o.textContent=err.message}
+    };
     b.scrollTop=b.scrollHeight;
+  }else if(mScreen==='info'){
+    const r=M.rooms[mRoom];if(!r){mScreen='list';return msgDraw()}
+    b.innerHTML=`<div class="card"><b>${esc(roomName(r))}</b><p class="hint">${esc(r.members.map(nameOf).join(', '))}</p></div><div class="card"><label for="rTtl">⏱️ Messages éphémères</label><select id="rTtl">${TTLS.map(([v,l])=>`<option value="${v}"${(r.ttl||0)===v?' selected':''}>${l}</option>`).join('')}</select><p class="hint">Les nouveaux messages s'effacent tout seuls chez tout le monde après ce délai, comme sur Snapchat.</p></div><label class="check"><input type="checkbox" id="rSpeak"${r.speak?' checked':''}> 🔊 MOUNS lit ses réponses à voix haute</label><button class="big red" id="rDel">Supprimer la discussion</button><p class="hint">Elle disparaît de ton téléphone. Si quelqu'un t'écrit à nouveau, elle revient.</p>`;
+    $('#rTtl').onchange=e=>{const v=+e.target.value;r.ttl=v;r.ttlAt=Math.floor(Date.now()/1000);saveM();msgSend(r,`⏱️ ${M.name||'Quelqu’un'} a réglé les messages éphémères : ${ttlName(v)}.`,false,{tags:[['sys','ttl'],['ttl',String(v)]]}).catch(()=>{});mScreen='room';msgDraw()};
+    $('#rSpeak').onchange=e=>{r.speak=e.target.checked;saveM()};
+    $('#rDel').onclick=()=>{if(!confirm('Supprimer cette discussion de ton téléphone ?'))return;delete M.rooms[mRoom];mRoom=null;mScreen='list';saveM();msgDraw()};
   }else{
     const rooms=Object.values(M.rooms).sort((x,y)=>y.t-x.t);
-    b.innerHTML=rooms.map(r=>{const l=r.msgs.at(-1),o=r.members.filter(p=>p!==myPk),g=o.length>1;return `<button class="room" data-r="${esc(r.id)}"><span class="av2" style="background:${g?'var(--green)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span><div><b>${esc(roomName(r))}</b><span>${l?esc((l.ai?'MOUNS : ':'')+l.text):'Nouvelle discussion'}</span></div><i class="rt">${l?timeOf(l.at):''}${r.unread?`<em>${r.unread}</em>`:''}</i></button>`}).join('')||`<div class="card"><b>Commence à discuter</b><p class="hint">Envoie ton lien d'invitation à un ami : en l'ouvrant, il arrive directement dans ta discussion. Tout est chiffré.</p><button class="big" id="eInvite">Inviter un ami</button><button class="big ghost" id="eAdd">J'ai un code ami</button></div>`;
+    b.innerHTML=rooms.map(r=>{const l=r.msgs.at(-1),o=r.members.filter(p=>p!==myPk),g=o.length>1;return `<button class="room" data-r="${esc(r.id)}"><span class="av2" style="background:${g?'var(--green)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span><div><b>${esc(roomName(r))}</b><span>${l?esc((l.ai?'MOUNS : ':'')+(l.file?(l.file.voice?'🎤 Message vocal':'📎 '+(l.file.name||'Fichier')):l.text)):'Nouvelle discussion'}</span></div><i class="rt">${l?timeOf(l.at):''}${r.unread?`<em>${r.unread}</em>`:''}</i></button>`}).join('')||`<div class="card"><b>Commence à discuter</b><p class="hint">Envoie ton lien d'invitation à un ami : en l'ouvrant, il arrive directement dans ta discussion. Tout est chiffré.</p><button class="big" id="eInvite">Inviter un ami</button><button class="big ghost" id="eAdd">J'ai un code ami</button></div>`;
     const ei=$('#eInvite');if(ei){ei.onclick=e=>invite(e.target);$('#eAdd').onclick=()=>{mScreen='new';msgDraw()}}
     b.querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>{mRoom=x.dataset.r;mScreen='room';msgDraw()});
   }
 }
 $('#bMsg').onclick=async()=>{goL('#msgView');mScreen='list';mRoom=null;$('#mBody').innerHTML='<p class="hint">Chargement…</p>';try{await msgStart()}catch(e){$('#mBody').innerHTML=`<p class="err">${esc(e.message)}</p>`;return}applyInvite();msgDraw()};
-$('#mBack').onclick=()=>{if(mScreen==='room'||mScreen==='me'||mScreen==='new'){if(M.nsec){mScreen='list';mRoom=null;msgDraw();return}}closeL()};
+$('#mBack').onclick=()=>{if(mScreen==='info'){mScreen='room';msgDraw();return}if(mScreen==='room'||mScreen==='me'||mScreen==='new'){if(M.nsec){mScreen='list';mRoom=null;msgDraw();return}}closeL()};
 $('#mMe').onclick=()=>{mScreen='me';msgDraw()};
+$('#mInfo').onclick=()=>{mScreen='info';msgDraw()};
+$('#mAtt').onclick=()=>$('#mFile').click();
+$('#mFile').onchange=async e=>{const r=M.rooms[mRoom],fs=[...e.target.files];e.target.value='';for(const f of fs)await sendFile(r,f,f.name)};
+$('#mRec').onclick=recToggle;
+$('#mRecX').onclick=()=>{mRecX=true;if(mRecorder)mRecorder.stop()};
 $('#mNew').onclick=()=>{mScreen='new';msgDraw()};
 $('#mForm').onsubmit=async e=>{
   e.preventDefault();const t=$('#mInp').value.trim(),r=M.rooms[mRoom];if(!t||!r)return;$('#mInp').value='';
-  try{await msgSend(r,t,false);if(/@mouns\b/i.test(t)){toast('MOUNS réfléchit…');await mounsReply(r)}}catch(err){toast(err.message||'Envoi impossible.')}
+  msgSend(r,t,false).catch(err=>toast(err.message||'Envoi impossible.'));
+  if(/@mouns\b/i.test(t))mounsReply(r).catch(err=>toast(err.message||'MOUNS ne peut pas répondre.'));
 };
 $('#mInp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('#mForm').requestSubmit()}});
 // --- Papio : papiers, garanties, courriers, résiliations (tout reste dans le téléphone) ---

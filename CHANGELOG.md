@@ -1,5 +1,13 @@
 # Journal des versions de MOUNS
 
+## 2.11 bêta (groupes, fichiers, vocal, éphémère, hors ligne)
+- @MOUNS dans les groupes : il répond aussi quand un invité sans clé l'appelle (mode gratuit), il répond à la personne qui l'a appelé, et beaucoup plus vite (appel lancé tout de suite, modèles rapides, « MOUNS écrit… » pendant l'attente).
+- Photos, vidéos, PDF et tous les fichiers (50 Mo max), chiffrés dans le téléphone avant l'envoi puis stockés chiffrés sur nostr.download.
+- Messages vocaux : touche le micro, parle, touche à nouveau pour envoyer (✕ pour annuler).
+- MOUNS parle dans le chat : bouton 🔊 sous ses réponses, et option « MOUNS lit ses réponses à voix haute » dans ⓘ.
+- ⓘ dans chaque discussion : messages éphémères (1 heure, 24 heures ou 7 jours, pour tout le monde, comme Snapchat) et « Supprimer la discussion ».
+- Hors ligne : sans internet, MOUNS passe tout seul sur le cerveau hors ligne s'il est téléchargé ; petit test au chargement et version 32 bits si le téléphone donne des réponses incohérentes ; réglages de réponse plus stables. La voix et la dictée expliquent qu'elles ont besoin d'internet.
+
 ## 2.10 (validée par Mouns le 6 décembre 2026) (interface épurée)
 - Accueil façon ChatGPT : le fennec, « Bonjour » (avec ton prénom si MOUNS le connaît), 4 idées, et c'est tout. Une seule alerte discrète si un papier est à renouveler.
 - En-tête simple : menu, « MOUNS · cerveau » au centre (toucher pour changer), nouvelle conversation.
