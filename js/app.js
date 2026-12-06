@@ -161,7 +161,7 @@ function run(code){
 }
 function view(src){$('#vwImg').src=src;openL('#viewer')}
 
-const LAYERS=['#setSheet','#histSheet','#runner','#voice','#viewer'];
+const LAYERS=['#setSheet','#histSheet','#msgView','#runner','#voice','#viewer'];
 let lastFocus=null;
 const wide=()=>matchMedia('(min-width:1000px)').matches;
 function focusIn(id){const f=$(id).querySelector('[data-close],button,input,select,textarea');if(f)f.focus({preventScroll:true})}
@@ -594,6 +594,107 @@ $('#hist').onclick=e=>{
   cur=chats.find(c=>c.id===b.dataset.id)||cur;render();closeL();
 };
 
+// --- Messagerie chiffrée de bout en bout (Nostr : messages scellés NIP-59, chiffrement NIP-44) ---
+// Chaque message est chiffré pour chaque membre, puis déposé sur des relais publics qui ne peuvent pas le lire.
+const RELAYS_DEFAULT=['wss://relay.damus.io','wss://nos.lol','wss://relay.primal.net'];
+const GROUP_SYS="Tu es MOUNS, l'assistant IA de la messagerie MOUNS AI, invité dans une discussion entre amis. Réponds au dernier message qui t'appelle (@MOUNS), dans la langue utilisée, court, utile et naturel, sans tableau ni titre. Ne révèle rien sur les participants que la discussion ne contient pas. Tu n'aides pas à blesser quelqu'un, à fabriquer des armes ou de la drogue, à pirater ou à arnaquer.";
+const M=Object.assign({nsec:'',name:'',contacts:[],rooms:{},since:0,blocked:[]},LS.get('msg',{}));
+const saveM=()=>LS.set('msg',M);
+let NT=null,pool=null,sk=null,myPk='',mSub=null,mRoom=null,mScreen='list';
+const relays=()=>S.relays&&S.relays.length?S.relays:RELAYS_DEFAULT;
+function loadNT(){return NT?Promise.resolve(NT):new Promise((ok,ko)=>{const s=document.createElement('script');s.src='js/vendor/nostr.bundle.js';s.onload=()=>{NT=window.NostrTools;ok(NT)};s.onerror=()=>ko(new Error('Messagerie indisponible : vérifie ta connexion.'));document.head.appendChild(s)})}
+const npub=pk=>NT.nip19.npubEncode(pk);
+const nameOf=pk=>pk===myPk?(M.name||'Moi'):((M.contacts.find(c=>c.pk===pk)||{}).name||(M.names||{})[pk]||npub(pk).slice(0,12)+'…');
+function ensureRoom(members,subject){const id=[...new Set(members)].sort().join(',');if(!M.rooms[id])M.rooms[id]={id,members:id.split(','),name:subject||'',msgs:[],unread:0,t:0};else if(subject)M.rooms[id].name=subject;return M.rooms[id]}
+const roomName=r=>r.name||r.members.filter(p=>p!==myPk).map(nameOf).join(', ')||'Moi';
+async function msgStart(){
+  await loadNT();if(!M.nsec)return false;
+  sk=NT.nip19.decode(M.nsec).data;myPk=NT.getPublicKey(sk);
+  if(!pool)pool=new NT.SimplePool({enablePing:true,enableReconnect:true});
+  if(!mSub)mSub=pool.subscribeMany(relays(),{kinds:[1059],'#p':[myPk],since:Math.max(0,(M.since||Math.floor(Date.now()/1000))-3*86400)},{onevent:onWrap,onauth:t=>Promise.resolve(NT.finalizeEvent(t,sk))});
+  return true;
+}
+function onWrap(ev){
+  let r;try{r=NT.nip59.unwrapEvent(ev,sk)}catch(e){return}
+  if(r.kind!==14||M.blocked.includes(r.pubkey))return;
+  const members=[r.pubkey,...r.tags.filter(t=>t[0]==='p').map(t=>t[1])];if(!members.includes(myPk))return;
+  const nm=(r.tags.find(t=>t[0]==='name')||[])[1];if(nm&&r.pubkey!==myPk)(M.names=M.names||{})[r.pubkey]=String(nm).slice(0,40);
+  const room=ensureRoom(members,(r.tags.find(t=>t[0]==='subject')||[])[1]);
+  if(room.msgs.some(m=>m.id===r.id))return;
+  room.msgs.push({id:r.id,from:r.pubkey,text:String(r.content).slice(0,8000),at:r.created_at,ai:r.tags.some(t=>t[0]==='mouns')});
+  room.msgs.sort((a,b)=>a.at-b.at);if(room.msgs.length>500)room.msgs.splice(0,room.msgs.length-500);
+  room.t=Math.max(room.t,r.created_at);
+  if(r.pubkey!==myPk&&!(mRoom===room.id&&mScreen==='room'&&$('#msgView').classList.contains('open')))room.unread++;
+  M.since=Math.floor(Date.now()/1000);saveM();msgDraw();msgDot();
+}
+async function msgSend(room,text,ai){
+  const tags=room.members.filter(p=>p!==myPk).map(p=>['p',p]);
+  if(room.name)tags.push(['subject',room.name]);if(ai)tags.push(['mouns','1']);if(M.name)tags.push(['name',M.name]);
+  const ev={kind:14,content:text,tags,created_at:Math.floor(Date.now()/1000)};
+  const wraps=room.members.map(p=>[p,NT.nip59.wrapEvent(ev,sk,p)]);
+  onWrap(wraps.find(w=>w[0]===myPk)[1]);
+  const res=await Promise.allSettled(wraps.flatMap(w=>pool.publish(relays(),w[1])));
+  if(!res.some(x=>x.status==='fulfilled'))toast("Message non envoyé : aucun relais n'a répondu. Réessaie.");
+}
+async function quickAI(sysTxt,user){
+  if(S.groq){
+    const r=await fetch(GROQ,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.groq},body:JSON.stringify({model:'openai/gpt-oss-120b',reasoning_effort:'low',messages:[{role:'system',content:sysTxt},{role:'user',content:user}]})});
+    if(r.ok){const t=(((await r.json()).choices[0].message.content)||'').trim();if(t)return t}
+  }
+  if(S.key){
+    const[r]=await gfetch('generateContent',{system_instruction:{parts:[{text:sysTxt}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{thinkingConfig:{thinkingLevel:'low'}}},undefined,models());
+    const j=await r.json();return((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(x=>x.text||'').join('').trim();
+  }
+  throw new Error('Ajoute une clé Groq ou Google dans les réglages pour appeler MOUNS.');
+}
+async function mounsReply(room){
+  const hist=room.msgs.slice(-20).map(m=>`${m.ai?'MOUNS':nameOf(m.from)} : ${m.text}`).join('\n');
+  const t=await quickAI(GROUP_SYS,hist);if(t)await msgSend(room,t,true);
+}
+function msgDot(){$('#msgDot').hidden=!Object.values(M.rooms).some(r=>r.unread)}
+const timeOf=s=>new Date(s*1000).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+function msgDraw(){
+  if(!$('#msgView').classList.contains('open'))return;
+  const b=$('#mBody');if(!M.nsec)mScreen='setup';
+  $('#mForm').hidden=mScreen!=='room';$('#mMe').hidden=$('#mNew').hidden=!M.nsec;
+  $('#mTitle').textContent=mScreen==='room'?roomName(M.rooms[mRoom]):mScreen==='me'?'Mon profil':mScreen==='new'?'Nouvelle discussion':'Messages';
+  if(mScreen==='setup'){
+    b.innerHTML=`<div class="card"><b>Ta messagerie chiffrée</b><p class="hint">Tes messages sont chiffrés de bout en bout : seuls toi et tes amis peuvent les lire. Pas besoin de numéro de téléphone.</p><label for="mName">Ton prénom ou pseudo</label><input id="mName" maxlength="40" placeholder="Ex. : Mouns"><button class="big" id="mCreate">Créer mon identité</button><button class="big ghost" id="mImport">J'ai déjà une identité</button></div>`;
+    $('#mCreate').onclick=async()=>{const n=$('#mName').value.trim();if(!n){toast('Écris ton prénom ou pseudo.');return}M.nsec=NT.nip19.nsecEncode(NT.generateSecretKey());M.name=n;M.since=Math.floor(Date.now()/1000);saveM();await msgStart();mScreen='me';msgDraw()};
+    $('#mImport').onclick=async()=>{const v=(prompt('Colle ta clé secrète (nsec1…)')||'').trim();try{if(NT.nip19.decode(v).type!=='nsec')throw 0}catch(e){toast('Clé secrète invalide.');return}M.nsec=v;M.name=M.name||'Moi';saveM();await msgStart();mScreen='list';msgDraw()};
+  }else if(mScreen==='me'){
+    const code=npub(myPk);
+    b.innerHTML=`<div class="card"><b>${esc(M.name)}</b><p class="hint">Ton code ami : donne-le à tes amis pour qu'ils t'ajoutent.</p><div class="code" id="mCode">${code}</div><div class="tools"><button class="tb run" id="mShare">Inviter un ami</button><button class="tb" id="mCopy">Copier mon code</button></div></div><div class="card"><b>Sauvegarde</b><p class="hint">Ta clé secrète permet de retrouver ta messagerie sur un autre téléphone. Ne la donne jamais à personne.</p><button class="tb" id="mBackup">Copier ma clé secrète</button></div><p class="hint">Relais utilisés : ${esc(relays().join(', '))}. Ils transportent tes messages chiffrés sans pouvoir les lire, mais voient quand tu en envoies.</p>`;
+    $('#mCopy').onclick=e=>copy(code,e.target);
+    $('#mBackup').onclick=e=>copy(M.nsec,e.target);
+    $('#mShare').onclick=e=>{const t=`Rejoins-moi sur la messagerie chiffrée de MOUNS AI : ${location.origin+location.pathname} — mon code ami : ${code}`;if(navigator.share)navigator.share({title:'MOUNS AI',text:t}).catch(()=>{});else copy(t,e.target)};
+  }else if(mScreen==='new'){
+    b.innerHTML=`<div class="card"><b>Ajouter un contact</b><input id="cCode" placeholder="Code ami (npub1…)" autocomplete="off" spellcheck="false"><input id="cName" maxlength="40" placeholder="Son prénom"><button class="big ghost" id="cAdd">Ajouter</button></div><div class="card"><b>Choisir avec qui parler</b>${M.contacts.map(c=>`<label class="pick"><input type="checkbox" value="${esc(c.pk)}"> ${esc(c.name)}</label>`).join('')||'<p class="hint">Ajoute d\'abord un contact.</p>'}<input id="gName" maxlength="60" placeholder="Nom du groupe (si plusieurs amis)"><button class="big" id="cStart">Commencer</button></div>`;
+    $('#cAdd').onclick=()=>{let pk;try{const d=NT.nip19.decode($('#cCode').value.trim());if(d.type!=='npub')throw 0;pk=d.data}catch(e){toast('Code ami invalide : il commence par npub1.');return}const n=$('#cName').value.trim()||'Ami';if(pk===myPk){toast("C'est ton propre code.");return}M.contacts=M.contacts.filter(c=>c.pk!==pk).concat({pk,name:n});saveM();msgDraw();toast(n+' ajouté.')};
+    $('#cStart').onclick=()=>{const sel=[...b.querySelectorAll('.pick input:checked')].map(x=>x.value);if(!sel.length){toast('Choisis au moins un contact.');return}const r=ensureRoom([myPk,...sel],sel.length>1?($('#gName').value.trim()||'Groupe'):'');saveM();mRoom=r.id;mScreen='room';msgDraw()};
+  }else if(mScreen==='room'){
+    const r=M.rooms[mRoom];r.unread=0;saveM();msgDot();
+    const unknown=r.members.filter(p=>p!==myPk&&!M.contacts.some(c=>c.pk===p));
+    b.innerHTML='<p class="hint">Chiffré de bout en bout. Avec @MOUNS, les 20 derniers messages partent chez ton fournisseur IA (Groq ou Google).</p>'+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button></div></div>`:'')+(r.msgs.map(m=>`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}">${m.from!==myPk||m.ai?`<small>${m.ai?'MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}<div class="b">${esc(m.text)}</div><small>${timeOf(m.at)}</small></div>`).join('')||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
+    const ua=$('#uAdd');if(ua)ua.onclick=()=>{for(const p of unknown){const n=(prompt('Prénom de ce contact ?',(M.names||{})[p]||'')||'').trim();if(n)M.contacts.push({pk:p,name:n})}saveM();msgDraw()};
+    const ub=$('#uBlock');if(ub)ub.onclick=()=>{M.blocked.push(...unknown);delete M.rooms[mRoom];mRoom=null;mScreen='list';saveM();msgDraw()};
+    b.scrollTop=b.scrollHeight;
+  }else{
+    const rooms=Object.values(M.rooms).sort((x,y)=>y.t-x.t);
+    b.innerHTML=rooms.map(r=>{const l=r.msgs.at(-1);return `<button class="room" data-r="${esc(r.id)}"><span class="av2">${esc(roomName(r).slice(0,1).toUpperCase())}</span><div><b>${esc(roomName(r))}</b><span>${l?esc((l.ai?'MOUNS : ':'')+l.text):'Nouvelle discussion'}</span></div>${r.unread?`<em>${r.unread}</em>`:''}</button>`}).join('')||'<div class="card"><b>Aucune discussion</b><p class="hint">Donne ton code ami depuis ton profil, ajoute le code de tes amis, puis touche + pour écrire ou créer un groupe.</p></div>';
+    b.querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>{mRoom=x.dataset.r;mScreen='room';msgDraw()});
+  }
+}
+$('#bMsg').onclick=async()=>{openL('#msgView');mScreen='list';mRoom=null;$('#mBody').innerHTML='<p class="hint">Chargement…</p>';try{await msgStart()}catch(e){$('#mBody').innerHTML=`<p class="err">${esc(e.message)}</p>`;return}msgDraw()};
+$('#mBack').onclick=()=>{if(mScreen==='room'||mScreen==='me'||mScreen==='new'){if(M.nsec){mScreen='list';mRoom=null;msgDraw();return}}closeL()};
+$('#mMe').onclick=()=>{mScreen='me';msgDraw()};
+$('#mNew').onclick=()=>{mScreen='new';msgDraw()};
+$('#mForm').onsubmit=async e=>{
+  e.preventDefault();const t=$('#mInp').value.trim(),r=M.rooms[mRoom];if(!t||!r)return;$('#mInp').value='';
+  try{await msgSend(r,t,false);if(/@mouns\b/i.test(t)){toast('MOUNS réfléchit…');await mounsReply(r)}}catch(err){toast(err.message||'Envoi impossible.')}
+};
+$('#mInp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('#mForm').requestSubmit()}});
+if(M.nsec)msgStart().then(msgDot).catch(()=>{});
 if(location.pathname.includes('/beta/')){$('#betaTag').hidden=false;document.title='MOUNS bêta'}
 applyTheme();syncBrain();setMode('chat');$('#bWeb').classList.toggle('on',S.web);$('#bDeep').classList.toggle('on',S.deep);render();autosize();
 try{speechSynthesis.getVoices()}catch(e){}
