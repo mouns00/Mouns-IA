@@ -1,6 +1,6 @@
 # Journal des versions de MOUNS
 
-## 2.3 bêta (phase 3 : interface)
+## 2.3 (6 décembre 2026, phase 3 : interface)
 - Nouvelle accueil : « MOUNS AI », slogan et sous-titre, 4 raccourcis (Image, Appli / jeu, Document, Voix), missions, « Reprendre » les 3 dernières conversations. L'appli s'ouvre sur l'accueil.
 - Menu : Nouvelle conversation, Conversations avec recherche, Créations (applis et images retrouvées dans l'historique, à relancer ou télécharger), Réglages.
 - Thème clair, sombre ou automatique (Réglages → Thème).
