@@ -1,6 +1,6 @@
 # Journal des versions de MOUNS
 
-## 2.5 bêta (fennec, Génie, voix naturelle)
+## 2.5 (6 décembre 2026, validée par Mouns : fennec, Génie, voix naturelle)
 - Nouveau logo : un fennec aux couleurs de l'Algérie (oreilles vert et blanc, croissant et étoile rouges). Icônes refaites.
 - « Connecter Pollinations » : un seul bouton, sans clé à copier (OAuth avec PKCE, budget limité, expiration 30 jours). Une clé `pk_` collée est refusée avec une explication.
 - Nouveau cerveau « Génie » (Pollinations) : GPT-6.2 Sol, puis GPT-5.6 Sol et Kimi K3 en secours. Il prend la main pour les applis et jeux, le mode Réflexion, et les photos ou PDF sans clé Google. Le modèle utilisé s'affiche sous chaque réponse.
@@ -8,7 +8,7 @@
 - Messagerie : lien d'invitation qui ajoute le contact et ouvre la discussion, même pour un ami sans compte ; avatars colorés, heure, en-tête vert, bulles plus nettes. @MOUNS fonctionne aussi avec Pollinations.
 - Images avec texte : FLUX.2 en premier.
 
-## 2.4 bêta (messagerie chiffrée)
+## 2.4 (messagerie chiffrée, mise en production avec la 2.5)
 - Messagerie entre amis et en groupe, chiffrée de bout en bout (Nostr : enveloppes scellées NIP-59, chiffrement NIP-44), sans numéro de téléphone ni serveur MOUNS.
 - « @MOUNS » dans une discussion : l'IA répond dans le groupe, avec la clé de la personne qui l'appelle (affiché « MOUNS AI · via … »).
 - Profil : code ami à partager, invitation, sauvegarde de la clé secrète ; contacts inconnus à ajouter ou bloquer.
