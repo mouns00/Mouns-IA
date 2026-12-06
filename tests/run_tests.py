@@ -346,6 +346,19 @@ with sync_playwright() as p:
     pg.click('#bMic'); pg.wait_for_timeout(200)
     assert 'internet' in pg.inner_text('#status')
     ctx.set_offline(False)
+    # 2.13 : image gratuite limitée -> MOUNS patiente puis affiche la vraie image (jamais l'image « Busy »)
+    icap = []
+    def anon(route):
+        icap.append(route.request.url)
+        if len(icap) == 1:
+            return route.fulfill(status=402, headers={**CORS, 'content-type': 'application/json', 'retry-after': '2', 'access-control-expose-headers': 'Retry-After'}, body='{"error":"Free limit reached"}')
+        route.fulfill(status=200, headers={**CORS, 'content-type': 'image/png'}, body=open(ROOT + '/icon-192.png', 'rb').read())
+    ctx.route('https://image.pollinations.ai/**', anon)
+    pg.evaluate("localStorage.setItem('mouns.settings','{}')"); pg.reload(); pg.wait_for_selector('.hello')
+    pg.click('#bPlus'); pg.click('#plusSheet [data-m=image]'); pg.fill('#inp', 'un fennec'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
+    pg.wait_for_selector('.msg.m .body >> text=Je patiente', timeout=8000)
+    pg.wait_for_selector('.msg.m .media img', timeout=15000)
+    assert len(icap) == 2 and pg.get_attribute('.msg.m .media img', 'src').startswith('data:image/')
     b.close()
 srv.terminate()
 print('ERRORS:', errs or 'none')

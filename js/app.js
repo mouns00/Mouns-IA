@@ -528,9 +528,16 @@ async function genImage(prompt,a,upd){
     }
   }
   const url=`https://image.pollinations.ai/prompt/${encodeURIComponent(better.slice(0,1500))}?width=${w}&height=${h}&nologo=true&seed=${seed}`;
-  await new Promise((ok,ko)=>{const im=new Image(),t=setTimeout(()=>ko(new Error("Le générateur d'images ne répond pas. Touche Refaire.")),120000);im.onload=()=>{clearTimeout(t);ok()};im.onerror=()=>{clearTimeout(t);ko(new Error("Le générateur d'images gratuit est saturé. Touche Refaire dans un instant."))};im.src=url});
-  if(!S.pol&&!a.note)a.note='Astuce : ajoute ta clé Pollinations gratuite dans les réglages pour des images bien plus belles.';
-  return url;
+  // Mode gratuit : 1 image toutes les 45 s. On lit la vraie réponse (plus d'image « Busy » affichée), et on patiente si besoin.
+  for(let k=0;k<3;k++){
+    let r;try{r=await fetch(url)}catch(e){throw new Error("Le générateur d'images gratuit ne répond pas. Touche Refaire.")}
+    if(r.ok&&/^image\//.test(r.headers.get('content-type')||'')){if(!S.pol&&!a.note)a.note='Astuce : touche « Connecter Pollinations » dans les Réglages (gratuit) : images plus belles et sans attente.';return await toDataURL(await r.blob())}
+    if(k===2)break;
+    const wait=Math.min(60,Math.max(1,+r.headers.get('retry-after')||(r.status===402||r.status===429?45:8)));
+    for(let n=wait;n>0;n--){a.wait=`Mode gratuit : une image toutes les 45 secondes. Je patiente ${n} s…`;upd();await new Promise(ok=>setTimeout(ok,1000))}
+    a.wait='Je dessine ton image…';upd();
+  }
+  throw new Error("Le générateur d'images gratuit est saturé. Connecte Pollinations dans les Réglages (gratuit, un bouton) pour ne plus attendre.");
 }
 async function genVideo(prompt,signal){
   if(!S.key)throw new Error('Ajoute ta clé Google dans les réglages.');
