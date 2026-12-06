@@ -117,6 +117,7 @@ function fill(b,m,i){
   if(m.img!==undefined)h+=m.img?`<div class="media"><img src="${esc(m.img)}" alt="Image créée par MOUNS"></div>`:'<p class="hint">Image non sauvegardée.</p>';
   if(m.video)h+=`<div class="media"><video src="${esc(m.video)}" controls playsinline loop></video></div>`;
   if(m.pics&&m.pics.length)h+=`<div class="pics">${m.pics.map(p=>`<figure><img src="${esc(p.src)}" alt="${esc(p.t)}" loading="lazy" referrerpolicy="no-referrer"><figcaption><a href="${esc(p.page)}">${esc(p.credit)}</a></figcaption></figure>`).join('')}</div>`;
+  if(m.after)h+=md(m.after);
   if(m.note)h+=`<p class="hint">${esc(m.note)}</p>`;
   if(m.mem)h+=`<p class="memc">🧠 Retenu : ${m.mem.map(esc).join(' · ')}</p>`;
   if(m.memOff)h+=`<p class="memc">🧠 Oublié : ${m.memOff.map(esc).join(' · ')}</p>`;
@@ -388,7 +389,7 @@ const fn=(name,description,props)=>({type:'function',function:{name,description,
 const TOOLS=[fn('chercher_lieu',"Trouve un lieu, commerce, restaurant, ferme, musée, administration… : adresse, horaires d'ouverture, téléphone, site web (OpenStreetMap).",{nom:'Nom du lieu',ville:'Ville ou région'}),fn('lire_page',"Lit le texte d'une page web : site officiel trouvé, article, page d'horaires…",{url:'Adresse complète https://…'}),fn('wikipedia','Cherche dans Wikipédia : personnes, lieux, histoire, sciences, œuvres…',{recherche:'Sujet à chercher'}),fn('meteo','Météo actuelle et des prochains jours pour une ville.',{ville:'Ville'}),fn('actualites',"Articles de presse récents (7 jours) sur un sujet : actualité, sport, sorties, prix…",{sujet:'Sujet en quelques mots'}),fn('photos',"Trouve de VRAIES photos (Wikipédia et Wikimedia Commons) d'une personne réelle, d'un lieu, d'un monument, d'un animal ou d'un objet qui existe. Donne le nom exact et complet (ex. « Tupac Shakur » pour 2pac).",{sujet:'Nom exact du sujet'})];
 const STEP={chercher_lieu:'🔎 Je cherche le lieu…',lire_page:'📄 Je lis le site…',wikipedia:'📚 Je consulte Wikipédia…',meteo:'🌤️ Je regarde la météo…',actualites:'📰 Je lis les actualités…',photos:'📷 Je cherche de vraies photos…'};
 const WMO=c=>c===0?'ciel dégagé':c<=3?'partiellement nuageux':c<=48?'brouillard':c<=57?'bruine':c<=67?'pluie':c<=77?'neige':c<=82?'averses':c<=86?'averses de neige':'orages';
-// --- Vraies photos : photo principale de l'article Wikipédia, puis Wikimedia Commons (libres de droits, auteur et licence affichés) ---
+// --- Vraies photos : photo principale de l'article Wikipédia, puis Wikimedia Commons et Openverse (libres de droits, auteur et licence affichés) ---
 const gimg=q=>'https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q);
 const plainTxt=t=>String(t||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
 const normTxt=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -412,9 +413,14 @@ async function realPhotos(q,n=6){
     const d=await j(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=15&gsrsearch=${encodeURIComponent(q+' filetype:bitmap')}&${II}`);
     return pick(d.query&&d.query.pages).filter(p=>words.some(w=>normTxt(p.t+' '+p.page).includes(w)));
   };
-  const out=[],seen=new Set();
-  for(const r of await Promise.allSettled([lead('fr'),lead('en'),commons()]))
-    if(r.status==='fulfilled')for(const p of r.value)if(!seen.has(p.page)){seen.add(p.page);out.push(p)}
+  const lic=r=>{const l=String(r.license||'').toLowerCase();return l==='cc0'?'CC0':l==='pdm'?'Domaine public':l?('CC '+l.toUpperCase()+' '+(r.license_version||'')).trim():''};
+  const openverse=async()=>{
+    const d=await j(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=12&mature=false`);
+    return(d.results||[]).map(r=>({t:plainTxt(r.title).slice(0,80),src:r.thumbnail||r.url,page:r.foreign_landing_url||r.url,credit:[plainTxt(r.creator).slice(0,60),lic(r)].filter(Boolean).join(' · ')||'Openverse'})).filter(p=>p.src&&p.page&&words.some(w=>normTxt(p.t).includes(w)));
+  };
+  const out=[],seen=new Set(),key=p=>normTxt(p.t).replace(/\.[a-z0-9]+$/,'').replace(/[^a-z0-9]/g,'');
+  for(const r of await Promise.allSettled([lead('fr'),lead('en'),commons(),openverse()]))
+    if(r.status==='fulfilled')for(const p of r.value)if(!seen.has(p.page)&&!seen.has(key(p))){seen.add(p.page);seen.add(key(p));out.push(p)}
   return out.slice(0,n);
 }
 async function runTool(n,x,src){
@@ -682,9 +688,9 @@ async function respond(opts={}){
       const plan=await imagePlan(u.text);
       if(plan.real){
         a.wait='📷 Je cherche de vraies photos…';upd();
-        const pics=await realPhotos(plan.subject),more=`[Voir plus de vraies photos de ${plan.subject} sur Google Images](${gimg(plan.subject)})`;
-        if(pics.length){a.pics=pics;a.text=`Voici de vraies photos de **${plan.subject}** (Wikipédia et Wikimedia Commons). Touche une photo pour l'agrandir.\n\n${more}\n\nSi tu veux plutôt une création (dessin, montage, autre style), dis-le-moi.`}
-        else if(plan.person)a.text=`Je n'ai pas trouvé de photo libre de droits de **${plan.subject}** à afficher ici. Une image inventée par l'IA ne lui ressemblerait pas : voici ses vraies photos.\n\n${more}`;
+        const sj=plan.subject,pics=await realPhotos(sj),more=`[Voir plus de vraies photos sur Google Images](${gimg(sj)})`,create=`Si tu veux plutôt une création, précise le style (ex. « dessin de ${sj} style manga »).`;
+        if(pics.length){a.pics=pics;a.text=`📷 **${sj}** : de vraies photos (Wikipédia, Wikimedia Commons, Openverse). Touche une photo pour l'agrandir.`;a.after=`${more}\n\n${create}`}
+        else a.text=`Je n'ai pas trouvé de photo libre de droits à afficher ici pour **${sj}**.${plan.person?" Une image inventée par l'IA ne lui ressemblerait pas.":''} Ses vraies photos :\n\n${more}\n\n${create}`;
       }
       if(!a.text){a.img=await genImage(u.text,a,upd,plan.prompt);if(plan.person&&!a.note)a.note=`Image inventée par l'IA : elle ne reproduit pas le vrai visage de ${plan.subject}. Pour ses vraies photos, demande « vraies photos de ${plan.subject} ».`}
     }
