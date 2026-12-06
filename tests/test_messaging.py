@@ -65,7 +65,7 @@ with sync_playwright() as p:
         pg.goto('http://localhost:8126/')
         pg.evaluate("localStorage.setItem('mouns.settings', JSON.stringify({groq:'G',relays:['ws://localhost:8770']}))")
         pg.reload(); pg.wait_for_selector('.hello')
-        pg.click('#bMsg'); pg.wait_for_selector('#mCreate')
+        pg.click('#bMenu'); pg.click('#bMsg'); pg.wait_for_selector('#mCreate')
         pg.fill('#mName', name); pg.click('#mCreate'); pg.wait_for_selector('#mCode')
         return pg, pg.inner_text('#mCode')
     A, codeA = client('Mouns')

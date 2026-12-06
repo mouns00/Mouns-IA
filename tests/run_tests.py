@@ -93,7 +93,7 @@ with sync_playwright() as p:
         ch = [{"model": "gpt-6-luna-classic", "choices": [{"delta": {"content": "Salut, je suis "}}]}, {"model": "gpt-6-luna-classic", "choices": [{"delta": {"content": "MOUNS gratuit."}}]}]
         route.fulfill(status=200, headers={**CORS, 'content-type': 'text/event-stream'}, body="".join("data: " + json.dumps(c) + "\n\n" for c in ch) + "data: [DONE]\n\n")
     ctx.route('https://text.pollinations.ai/**', free)
-    assert pg.inner_text('#modeTxt') == 'Gratuit' and pg.locator('#hSetup').count() == 1 and pg.is_hidden('#bWeb')
+    assert pg.inner_text('#modeTxt') == 'Gratuit' and pg.locator('#hSetup').count() == 1 and pg.evaluate("document.getElementById('bWeb').hidden")
     pg.fill('#inp', 'Bonjour'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
     pg.wait_for_selector('.msg.m .mact', timeout=8000)
     fb, fauth = fcap[-1]
@@ -110,7 +110,7 @@ with sync_playwright() as p:
     pg.evaluate("localStorage.setItem('mouns.settings', JSON.stringify({key:'TEST'}))")
     pg.reload(); pg.wait_for_selector('.hello')
     assert pg.locator('#hSetup').count() == 0, 'setup button should hide once key exists'
-    pg.click('[data-m=app]')
+    pg.click('#bPlus'); pg.click('#plusSheet [data-m=app]')
     pg.fill('#inp', 'Fais-moi un jeu')
     pg.dispatch_event('#inp', 'input')
     pg.click('#bSend')
@@ -129,19 +129,19 @@ with sync_playwright() as p:
     assert txt == 'JEU 1', txt
     pg.click('#rClose'); pg.wait_for_timeout(300)
     assert not pg.locator('#runner.open').count(), 'runner should close'
-    pg.click('[data-m=image]')
+    pg.click('#bPlus'); pg.click('#plusSheet [data-m=image]')
     pg.fill('#inp', 'un tigre'); pg.dispatch_event('#inp', 'input')
     pg.click('#bSend')
     pg.wait_for_selector('.media img', timeout=8000)
     assert pg.locator('.media img').last.get_attribute('src').startswith('data:image/png')
     pg.reload(); pg.wait_for_selector('.hello')
-    assert 'Plusieurs intelligences' in pg.inner_text('.hello')
-    pg.click('[data-c]'); pg.wait_for_selector('.msg')
+    assert "Comment je peux t'aider" in pg.inner_text('.hello') and pg.locator('.sugg button').count() == 4
+    pg.click('#bMenu'); pg.click('#hist [data-id]'); pg.wait_for_selector('.msg')
     n = pg.locator('.msg').count()
-    pg.click('#bSet'); pg.wait_for_selector('#setSheet.open')
+    pg.click('#bMenu'); pg.click('#bSet'); pg.wait_for_selector('#setSheet.open')
     pg.click('#setSheet [data-close]'); pg.wait_for_timeout(300)
     assert not pg.locator('#setSheet.open').count(), 'settings should close'
-    pg.click('#bSet'); pg.wait_for_selector('#setSheet.open'); pg.select_option('#sTheme', 'light')
+    pg.click('#bMenu'); pg.click('#bSet'); pg.wait_for_selector('#setSheet.open'); pg.select_option('#sTheme', 'light')
     assert pg.get_attribute('html', 'data-theme') == 'light'
     pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
     assert not pg.locator('#setSheet.open').count(), 'Echap doit fermer les reglages'
@@ -159,12 +159,12 @@ with sync_playwright() as p:
     pg.evaluate("localStorage.setItem('mouns.settings', JSON.stringify({key:'TEST',groq:'G',pol:'P',web:true,brainOn:'groq',imgDay:new Date().toDateString()}));localStorage.removeItem('mouns.chats')")
     pg.set_viewport_size({'width': 360, 'height': 760}); pg.reload(); pg.wait_for_selector('.hello')
     assert pg.inner_text('#modeTxt') == 'Turbo', pg.inner_text('#modeTxt')
-    pg.click('[data-m=chat]'); pg.fill('#inp', 'Salut'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
+    pg.locator('#chips [data-x=mode]').count() and pg.click('#chips [data-x=mode]'); pg.fill('#inp', 'Salut'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
     pg.wait_for_selector('.mact', timeout=8000)
     body_txt = pg.inner_text('.msg.m .body')
     assert 'Turbo OK' in body_txt and 'Recherche web indisponible' in body_txt, body_txt
     assert gcap[-1]['model'] == 'openai/gpt-oss-120b' and gcap[-1]['reasoning_effort'] == 'low', gcap[-1]
-    pg.click('#bDeep'); pg.click('[data-m=image]'); pg.fill('#inp', 'un tigre'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
+    pg.click('#bPlus'); pg.click('#bDeep'); pg.click('#plusSheet [data-m=image]'); pg.fill('#inp', 'un tigre'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
     pg.wait_for_selector('.media img[src^="data:image/png"]', timeout=8000)
     assert pcap and pcap[-1][1] == 'Bearer P' and 'flux.1.1-pro' in pcap[-1][0] and 'cute%20tiger' in pcap[-1][0], pcap
     pg.screenshot(path='/tmp/s4.png')
@@ -172,7 +172,7 @@ with sync_playwright() as p:
     assert not pg.locator('#viewer.open').count()
     ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin='http://localhost:8123')
     pg.evaluate("navigator.clipboard.writeText('gsk_NOUVELLE')")
-    pg.click('#bSet'); pg.wait_for_selector('#setSheet.open'); pg.click('#bPaste'); pg.wait_for_timeout(200)
+    pg.click('#bMenu'); pg.click('#bSet'); pg.wait_for_selector('#setSheet.open'); pg.click('#bPaste'); pg.wait_for_timeout(200)
     assert 'Groq' in pg.inner_text('#setMsg') and json.loads(pg.evaluate("localStorage.getItem('mouns.settings')"))['groq'] == 'gsk_NOUVELLE'
     with pg.expect_download() as d:
         pg.click('#bExport')
@@ -193,7 +193,7 @@ with sync_playwright() as p:
     ctx.route('https://enter.pollinations.ai/authorize**', auth)
     ctx.route('https://enter.pollinations.ai/api/oauth/token', tok)
     pg.evaluate("localStorage.setItem('mouns.settings','{}')"); pg.reload(); pg.wait_for_selector('#hSetup')
-    pg.click('#bSet'); pg.wait_for_selector('#setSheet.open'); pg.click('#bPolConnect')
+    pg.click('#bMenu'); pg.click('#bSet'); pg.wait_for_selector('#setSheet.open'); pg.click('#bPolConnect')
     pg.wait_for_url('https://enter.pollinations.ai/**')
     from urllib.parse import urlparse, parse_qs
     import hashlib
@@ -211,7 +211,7 @@ with sync_playwright() as p:
     gb = [x for x in pbody if 'messages' in x][-1]
     assert gb['model'] == 'openai/gpt-6.2-sol' and gb['stream'] and gb['messages'][0]['role'] == 'system' and gb['reasoning_effort'] == 'low', gb
     assert 'Génie répond' in pg.inner_text('.msg.m .body') and pg.inner_text('.mact .mdl') == 'gpt-6.2-sol' and pcap[-1][1] == 'Bearer sk_NEW'
-    pg.click('#bSet'); pg.wait_for_selector('#setSheet.open')
+    pg.click('#bMenu'); pg.click('#bSet'); pg.wait_for_selector('#setSheet.open')
     assert 'Connecté' in pg.inner_text('#polInfo')
     pg.select_option('#sVoice', 'fr-FR-Marc'); pg.click('#bVoiceTest')
     for _ in range(50):
@@ -222,8 +222,8 @@ with sync_playwright() as p:
     pg.screenshot(path='/tmp/s5.png')
     # Papio : photo lue par le Génie, vérification, rappel agenda, carte d'accueil
     pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
-    pg.evaluate("localStorage.removeItem('mouns.chats')"); pg.reload(); pg.wait_for_selector('#hPapio')
-    pg.click('#hPapio'); pg.wait_for_selector('#papio.open #pPhoto')
+    pg.evaluate("localStorage.removeItem('mouns.chats')"); pg.reload(); pg.wait_for_selector('.hello')
+    pg.click('#bMenu'); pg.click('#bPapio'); pg.wait_for_selector('#papio.open #pPhoto')
     pg.set_input_files('#pFile', ROOT + '/icon-192.png'); pg.wait_for_selector('#pSave', timeout=8000)
     assert pg.input_value('#pName') == 'Passeport de Mounir' and pg.input_value('#pDate') == DUE and pg.input_value('#pKind') == 'passport'
     pb = [x for x in pbody if 'messages' in x and not x.get('stream')][-1]
@@ -236,7 +236,7 @@ with sync_playwright() as p:
     assert ics.startswith('BEGIN:VCALENDAR') and 'TRIGGER:-P60D' in ics and 'DTSTART;VALUE=DATE:' + DUE.replace('-', '') in ics and 'SUMMARY:Papio : fin de Passeport de Mounir' in ics, ics
     pg.screenshot(path='/tmp/s6.png')
     pg.click('#pBack'); pg.wait_for_timeout(300)
-    assert not pg.locator('#papio.open').count() and '1 à renouveler' in pg.inner_text('#hPapio')
+    assert not pg.locator('#papio.open').count() and '1 papier à renouveler' in pg.inner_text('#hPapio')
     pg.click('#hPapio'); pg.click('#pStop'); pg.wait_for_timeout(500)
     assert not pg.locator('#papio.open').count() and pg.input_value('#inp').startswith('Aide-moi à résilier')
     # 2.7 : mémoire, modifier un message, renommer, budget, démarches
@@ -254,18 +254,18 @@ with sync_playwright() as p:
     pg.once('dialog', lambda dg: dg.accept('Ma conversation'))
     pg.click('#hist [data-ren]'); pg.wait_for_selector('#hist >> text=Ma conversation')
     pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
-    pg.click('#bSet'); pg.wait_for_selector('#setSheet.open')
+    pg.click('#bMenu'); pg.click('#bSet'); pg.wait_for_selector('#setSheet.open')
     assert 'Prénom : Mouns' in pg.inner_text('#memList') and pg.get_attribute('a.apk', 'href') == 'MOUNS-AI.apk'
     pg.click('#memList [data-mi="0"]')
     assert json.loads(pg.evaluate("localStorage.getItem('mouns.mem')")) == []
     pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
-    pg.click('#bMenu'); pg.wait_for_selector('#histSheet.open'); pg.click('#bNew'); pg.wait_for_selector('#hBudget')
+    pg.click('#bMenu'); pg.wait_for_selector('#histSheet.open'); pg.click('#bNew'); pg.wait_for_selector('.hello'); pg.click('#bMenu'); pg.click('#bBudget')
     pg.screenshot(path='/tmp/s7.png')
-    pg.click('#hBudget'); pg.wait_for_selector('#mod.open #uPhoto')
+    pg.wait_for_selector('#mod.open #uPhoto')
     pg.set_input_files('#uFile', ROOT + '/icon-192.png'); pg.wait_for_selector('#uSave', timeout=8000)
     assert pg.input_value('#uShop') == 'Carrefour' and pg.input_value('#uTot') == '23,5' and pg.input_value('#uCat') == 'courses'
     pg.click('#uSave'); pg.wait_for_selector('.bitem')
-    assert '23,50' in pg.inner_text('.btot') and 'Carrefour' in pg.inner_text('.bitem') and '23,50' in pg.inner_text('#hBudget')
+    assert '23,50' in pg.inner_text('.btot') and 'Carrefour' in pg.inner_text('.bitem')
     with pg.expect_download() as d:
         pg.click('#uCsv')
     csv = open(d.value.path(), encoding='utf-8-sig').read()
@@ -273,8 +273,8 @@ with sync_playwright() as p:
     pg.screenshot(path='/tmp/s8.png')
     pg.click('#uTips'); pg.wait_for_function("document.querySelectorAll('.msg.m .mact').length>=1", timeout=8000)
     assert 'Voici mes dépenses' in str([x for x in pbody if x.get('stream')][-1]['messages'][-1]['content'])
-    pg.click('#bMenu'); pg.wait_for_selector('#histSheet.open'); pg.click('#bNew'); pg.wait_for_selector('[data-mod=demarches]')
-    pg.click('[data-mod=demarches]'); pg.wait_for_selector('#mod.open .mlist')
+    pg.click('#bMenu'); pg.wait_for_selector('#histSheet.open'); pg.click('#bNew'); pg.wait_for_selector('.hello')
+    pg.click('#bMenu'); pg.click('#histSheet [data-mod=demarches]'); pg.wait_for_selector('#mod.open .mlist')
     assert pg.locator('.mlist button').count() == 6
     pg.click('.mlist button[data-i="1"]'); pg.wait_for_timeout(500)
     assert not pg.locator('#mod.open').count() and pg.input_value('#inp').startswith('Explique-moi simplement mes impôts')

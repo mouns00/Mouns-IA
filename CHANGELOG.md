@@ -1,5 +1,12 @@
 # Journal des versions de MOUNS
 
+## 2.10 bêta (interface épurée)
+- Accueil façon ChatGPT : le fennec, « Bonjour » (avec ton prénom si MOUNS le connaît), 4 idées, et c'est tout. Une seule alerte discrète si un papier est à renouveler.
+- En-tête simple : menu, « MOUNS · cerveau » au centre (toucher pour changer), nouvelle conversation.
+- Un bouton « + » dans la zone de texte : photo ou fichier, image, appli ou jeu, vidéo, réflexion approfondie, recherche web. Le mode choisi s'affiche en pastille, ✕ pour revenir à la discussion.
+- Le menu regroupe tout le reste : Messages, Papio, Budget, Démarches, Travail, conversations, créations, Réglages, Partager.
+- Réglages : « Connecter Pollinations » en premier ; le bouton pour coller une clé est rangé avec les clés.
+
 ## 2.9 bêta (voix en continu, partage, arrière-plan, Papio renforcé)
 - Voix plus humaine et plus rapide : MOUNS parle dès la première phrase, la suite se prépare pendant qu'il parle (mode vocal et lecture automatique).
 - Réponses plus intelligentes : le Génie devient le cerveau par défaut une fois Pollinations connecté ; il réfléchit plus sur les longues questions ; les questions d'actualité passent par Turbo avec recherche web.
