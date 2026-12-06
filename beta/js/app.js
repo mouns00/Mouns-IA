@@ -505,7 +505,7 @@ async function toolChat([url,h,model],msgs,signal,onStep,src){
   }
   return '';
 }
-const researchers=()=>[hasPol()&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-6.2-sol'],S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],[FREE,{},'openai-fast']].filter(Boolean);
+const researchers=()=>[S.pol&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-6.2-sol'],S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],[FREE,{},'openai-fast']].filter(Boolean);
 const uniqSrc=l=>l.filter((x,i)=>l.findIndex(y=>y.u===x.u)===i).slice(0,6);
 // --- Génie : les meilleurs modèles via Pollinations (OpenAI-compatible) ---
 const POLC='https://gen.pollinations.ai/v1/chat/completions';
@@ -717,7 +717,7 @@ async function respond(opts={}){
     else{
       a.wait=S.deep?'Je réfléchis en profondeur…':'Je réfléchis…';upd();
       const fresh=S.groq&&S.web&&!files&&m0==='chat'&&/\b(aujourd'hui|actualités?|news|derni(er|ère|ers|ères)|récents?|cette semaine|en ce moment|prix|cours|météo|scores?|résultats?)\b/i.test(u.text||'');
-      const usePol=hasPol()&&S.brainOn!=='local'&&!fresh&&(S.brainOn==='pol'||m0==='app'||S.deep||(files&&!S.key));
+      const usePol=!!S.pol&&S.brainOn!=='local'&&!fresh&&(S.brainOn==='pol'||m0==='app'||S.deep||(files&&!S.key));
       const off=!navigator.onLine;let researched=false;
       const research=async()=>{
         researched=true;const base=[{role:'system',content:sys()+RSYS},...contents(12).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))];
@@ -736,7 +736,7 @@ async function respond(opts={}){
       else{
         // Chaîne de secours : si un cerveau est surchargé ou en panne, MOUNS passe tout seul au suivant.
         const first=usePol?'pol':(S.brainOn==='groq'||fresh)&&S.groq&&!files?'groq':S.brainOn==='cloud'&&!S.key?'free':S.brainOn;
-        const can={oll:!!S.oll&&!!S.ollModel&&!files,pol:hasPol()&&!(!S.pol&&S.polOff>Date.now()),cloud:!!S.key,groq:!!S.groq&&!files,free:true},ASK={oll:askOll,pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
+        const can={oll:!!S.oll&&!!S.ollModel&&!files,pol:!!S.pol,cloud:!!S.key,groq:!!S.groq&&!files,free:true},ASK={oll:askOll,pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
         const chain=[first,'pol','cloud','groq','free'].filter((b,k,l)=>l.indexOf(b)===k&&can[b]);
         for(let k=0;k<chain.length;k++){
           try{await ASK[chain[k]](a,upd,ctrl.signal,m0);break}
@@ -858,7 +858,7 @@ function openSettings(msg){
   $('#localInfo').textContent=engine?'Cerveau hors ligne prêt.':S.localReady?'Déjà téléchargé : il se recharge en quelques secondes.':'';
   ($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)('#setSheet');
 }
-function brains(){const b=[hasPol()&&'pol',S.oll&&S.ollModel&&'oll',S.groq&&'groq',S.key&&'cloud'].filter(Boolean);if(!b.length)b.push('free');if(S.localReady||engine)b.push('local');return b}
+function brains(){const b=[S.pol&&'pol',S.oll&&S.ollModel&&'oll',S.groq&&'groq',S.key&&'cloud'].filter(Boolean);if(!b.length)b.push('free');if(S.localReady||engine)b.push('local');return b}
 function syncBrain(){
   const l=brains();if(l.length&&!l.includes(S.brainOn))S.brainOn=l[0];
   $('#modeTxt').textContent=BN[S.brainOn]||'En ligne';$('#bMode').dataset.b=S.brainOn;$('#bWeb').hidden=S.brainOn==='local'||S.brainOn==='free';
