@@ -691,6 +691,15 @@ function loadLocal(){
   })().catch(e=>{loading=null;status('');throw e}));
 }
 async function askLocal(a,upd){
+  try{await askLocal1(a,upd)}
+  catch(err){
+    // Le téléphone a libéré la carte graphique (appli en arrière-plan) : on recharge le cerveau et on réessaie une fois.
+    if(a.text||!/disposed|device (was )?lost|GPUDevice|destroyed/i.test(err.message||''))throw err;
+    try{if(engine)await engine.unload()}catch(e){}engine=null;loading=null;a.wait='Je me réveille…';upd();
+    await askLocal1(a,upd);
+  }
+}
+async function askLocal1(a,upd){
   const e=await loadLocal();
   const msgs=[{role:'system',content:sys(true)},...contents(6).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n').slice(-1500)||'…'}))];
   a.model='hors ligne';const st=await e.chat.completions.create({messages:msgs,stream:true,temperature:.5,top_p:.9,frequency_penalty:.3,max_tokens:700});

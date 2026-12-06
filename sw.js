@@ -1,7 +1,7 @@
 // Service worker de MOUNS : garde l'appli disponible hors ligne.
 // La bêta (/beta/) a son propre cache, pour ne jamais effacer celui de la production.
 const P = self.registration.scope.includes('/beta/') ? 'mouns-beta-' : 'mouns-v';
-const C = P + '23';
+const C = P + '24';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/vendor/nostr.bundle.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
 self.addEventListener('install', e => {
@@ -25,7 +25,8 @@ self.addEventListener('fetch', e => {
     e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => { keep(req, r.clone()); return r; }).catch(() => caches.match(req, { ignoreSearch: true })));
   } else if (/^(cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com)$/.test(u.hostname)) {
     // Bibliothèques et police : copie locale d'abord.
-    e.respondWith(caches.match(req).then(m => m || fetch(req).then(r => { keep(req, r.clone()); return r; })));
+    // Cache à part, jamais vidé par les mises à jour : le cerveau hors ligne marche aussi en mode avion.
+    e.respondWith(caches.match(req).then(m => m || fetch(req).then(r => { if (r.ok || r.type === 'opaque') { const c = r.clone(); caches.open('mouns-lib').then(x => x.put(req, c)); } return r; })));
   }
 });
 
