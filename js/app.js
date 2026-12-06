@@ -333,6 +333,8 @@ async function groqErr(r){
   let m='';try{m=(await r.json()).error.message||''}catch(e){}
   const k=r.status,e=new Error(k===429?'Limite gratuite Groq atteinte. Réessaie dans une minute.':k===401?"Ta clé Groq n'est pas valide. Vérifie-la dans les réglages.":`(${k}) ${m}`.trim());e.status=k;return e;
 }
+// Relais Turbo (Cloudflare) : Groq gratuit pour tout le monde, sans clé.
+const TURBO='https://mouns-turbo.tupacshadow01.workers.dev';
 async function askGroq(a,upd,signal,m0){
   const msgs=[{role:'system',content:sys()},...contents().map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')}))];
   let web=S.web,last;
@@ -340,8 +342,8 @@ async function askGroq(a,upd,signal,m0){
     for(;;){
       const oss=model.startsWith('openai/'),body={model,messages:msgs,stream:true};
       if(oss)body.reasoning_effort=S.deep?'high':m0==='app'?'medium':'low';else if(model.startsWith('qwen/'))body.reasoning_format='hidden';
-      if(web&&oss)body.tools=[{type:'browser_search'}];
-      const r=await fetchT(GROQ,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.groq},body:JSON.stringify(body),signal});
+      if(web&&oss&&S.groq)body.tools=[{type:'browser_search'}];
+      const r=await fetchT(S.groq?GROQ:TURBO,{method:'POST',headers:{'Content-Type':'application/json',...(S.groq?{Authorization:'Bearer '+S.groq}:{})},body:JSON.stringify(body),signal});
       if(r.ok){
         await readSSE(r,j=>{
           const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(!d)return;
@@ -748,8 +750,8 @@ async function respond(opts={}){
       else if(S.brainOn==='local'||off)await askLocal(a,upd);
       else{
         // Chaîne de secours : si un cerveau est surchargé ou en panne, MOUNS passe tout seul au suivant.
-        const first=usePol?'pol':(S.brainOn==='groq'||fresh)&&S.groq&&!files?'groq':S.brainOn==='cloud'&&!S.key?'free':S.brainOn;
-        const can={oll:!!S.oll&&!!S.ollModel&&!files,pol:!!S.pol,cloud:!!S.key,groq:!!S.groq&&!files,free:true},ASK={oll:askOll,pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
+        const first=usePol?'pol':(S.brainOn==='groq'||fresh||!S.key)&&!files&&S.brainOn!=='oll'?'groq':S.brainOn==='cloud'&&!S.key?'free':S.brainOn;
+        const can={oll:!!S.oll&&!!S.ollModel&&!files,pol:!!S.pol,cloud:!!S.key,groq:!files,free:true},ASK={oll:askOll,pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
         const chain=[first,'pol','cloud','groq','free'].filter((b,k,l)=>l.indexOf(b)===k&&can[b]);
         for(let k=0;k<chain.length;k++){
           try{await ASK[chain[k]](a,upd,ctrl.signal,m0);break}
@@ -871,7 +873,7 @@ function openSettings(msg){
   $('#localInfo').textContent=engine?'Cerveau hors ligne prêt.':S.localReady?'Déjà téléchargé : il se recharge en quelques secondes.':'';
   ($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)('#setSheet');
 }
-function brains(){const b=[S.pol&&'pol',S.oll&&S.ollModel&&'oll',S.groq&&'groq',S.key&&'cloud'].filter(Boolean);if(!b.length)b.push('free');if(S.localReady||engine)b.push('local');return b}
+function brains(){const b=[S.pol&&'pol',S.oll&&S.ollModel&&'oll','groq',S.key&&'cloud'].filter(Boolean);if(!b.length)b.push('free');if(S.localReady||engine)b.push('local');return b}
 function syncBrain(){
   const l=brains();if(l.length&&!l.includes(S.brainOn))S.brainOn=l[0];
   $('#modeTxt').textContent=BN[S.brainOn]||'En ligne';$('#bMode').dataset.b=S.brainOn;$('#bWeb').hidden=S.brainOn==='local'||S.brainOn==='free';
