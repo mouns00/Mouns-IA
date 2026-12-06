@@ -48,12 +48,19 @@ def groq(route):
         return route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps({"choices": [{"message": {"content": "a cute tiger cub, cinematic light"}}]}))
     ch = [{"choices": [{"delta": {"content": "Turbo "}}]}, {"choices": [{"delta": {"content": "OK **rapide**"}}]}]
     return route.fulfill(status=200, headers={**CORS, 'content-type': 'text/event-stream'}, body="".join("data: " + json.dumps(c) + "\n\n" for c in ch) + "data: [DONE]\n\n")
-pcap = []
+pcap = []; pbody = []
 def pol(route):
     r = route.request
     if r.method == 'OPTIONS':
         return route.fulfill(status=204, headers=CORS)
     pcap.append((r.url, r.headers.get('authorization')))
+    if '/v1/chat/completions' in r.url:
+        bd = json.loads(r.post_data); pbody.append(bd)
+        ch = [{"choices": [{"delta": {"content": "Génie "}}]}, {"choices": [{"delta": {"content": "**répond**"}}]}]
+        return route.fulfill(status=200, headers={**CORS, 'content-type': 'text/event-stream'}, body="".join("data: " + json.dumps(c) + "\n\n" for c in ch) + "data: [DONE]\n\n")
+    if '/v1/audio/speech' in r.url:
+        pbody.append(json.loads(r.post_data))
+        return route.fulfill(status=200, headers={**CORS, 'content-type': 'audio/mpeg'}, body=b'ID3' + bytes(64))
     return route.fulfill(status=200, headers={**CORS, 'content-type': 'image/png'}, body=open(ROOT + '/icon-192.png', 'rb').read())
 errs = []
 with sync_playwright() as p:
@@ -140,6 +147,48 @@ with sync_playwright() as p:
         pg.click('#bExport')
     data = json.loads(open(d.value.path(), encoding='utf-8').read())
     assert d.value.suggested_filename.startswith('mouns-donnees-') and data['chats'] and 'groq' not in data['settings'] and 'key' not in data['settings'] and 'pol' not in data['settings']
+    # v2.5 : clé pk_ refusée, connexion Pollinations (PKCE), Génie, voix naturelle
+    pg.evaluate("navigator.clipboard.writeText('pk_PUBLIQUE')"); pg.click('#bPaste'); pg.wait_for_timeout(200)
+    assert 'Connecter Pollinations' in pg.inner_text('#setMsg') and json.loads(pg.evaluate("localStorage.getItem('mouns.settings')"))['pol'] == 'P'
+    acap = []; tcap = []
+    def auth(route):
+        acap.append(route.request.url); route.fulfill(status=200, content_type='text/html', body='<p>auth</p>')
+    def tok(route):
+        r = route.request
+        if r.method == 'OPTIONS':
+            return route.fulfill(status=204, headers=CORS)
+        tcap.append(r.post_data)
+        route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps({"access_token": "sk_NEW", "expires_in": 3600}))
+    ctx.route('https://enter.pollinations.ai/authorize**', auth)
+    ctx.route('https://enter.pollinations.ai/api/oauth/token', tok)
+    pg.evaluate("localStorage.setItem('mouns.settings','{}')"); pg.reload(); pg.wait_for_selector('#hSetup')
+    pg.click('#bSet'); pg.wait_for_selector('#setSheet.open'); pg.click('#bPolConnect')
+    pg.wait_for_url('https://enter.pollinations.ai/**')
+    from urllib.parse import urlparse, parse_qs
+    import hashlib
+    q = {k: v[0] for k, v in parse_qs(urlparse(acap[-1]).query).items()}
+    assert q['redirect_uri'] == 'http://localhost:8123/' and q['code_challenge_method'] == 'S256' and q['response_type'] == 'code' and 'audio' in q['models'], q
+    pg.goto('http://localhost:8123/?code=C0DE&state=' + q['state'])
+    pg.wait_for_function("JSON.parse(localStorage.getItem('mouns.settings')||'{}').pol==='sk_NEW'", timeout=8000)
+    form = {k: v[0] for k, v in parse_qs(tcap[-1]).items()}
+    chal = base64.urlsafe_b64encode(hashlib.sha256(form['code_verifier'].encode()).digest()).decode().rstrip('=')
+    assert form['code'] == 'C0DE' and form['grant_type'] == 'authorization_code' and form['redirect_uri'] == 'http://localhost:8123/' and chal == q['code_challenge'], form
+    assert '?code' not in pg.url and pg.inner_text('#modeTxt') == 'Génie', (pg.url, pg.inner_text('#modeTxt'))
+    assert pg.locator('#hSetup').count() == 0
+    pg.fill('#inp', 'Explique-moi'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
+    pg.wait_for_selector('.mact .mdl', timeout=8000)
+    gb = [x for x in pbody if 'messages' in x][-1]
+    assert gb['model'] == 'openai/gpt-6.2-sol' and gb['stream'] and gb['messages'][0]['role'] == 'system' and gb['reasoning_effort'] == 'low', gb
+    assert 'Génie répond' in pg.inner_text('.msg.m .body') and pg.inner_text('.mact .mdl') == 'gpt-6.2-sol' and pcap[-1][1] == 'Bearer sk_NEW'
+    pg.click('#bSet'); pg.wait_for_selector('#setSheet.open')
+    assert 'Connecté' in pg.inner_text('#polInfo')
+    pg.select_option('#sVoice', 'fr-FR-Marc'); pg.click('#bVoiceTest')
+    for _ in range(50):
+        if any('voice' in x for x in pbody): break
+        pg.wait_for_timeout(100)
+    vb = [x for x in pbody if 'voice' in x][-1]
+    assert vb['model'] == 'microsoft/mai-voice-2.1' and vb['voice'] == 'fr-FR-Marc' and 'MOUNS' in vb['input'], vb
+    pg.screenshot(path='/tmp/s5.png')
     b.close()
 srv.terminate()
 print('ERRORS:', errs or 'none')

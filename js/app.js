@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS={get(k,d){try{const v=localStorage.getItem('mouns.'+k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){try{localStorage.setItem('mouns.'+k,JSON.stringify(v));return true}catch(e){return false}}};
-const S=Object.assign({key:'',groq:'',pol:'',lang:'fr-FR',read:false,about:'',web:true,deep:false,brainOn:'cloud',localReady:false,theme:'auto'},LS.get('settings',{}));
+const S=Object.assign({key:'',groq:'',pol:'',lang:'fr-FR',read:false,about:'',web:true,deep:false,brainOn:'cloud',localReady:false,theme:'auto',voice:'fr-FR-Soleil'},LS.get('settings',{}));
 const saveS=()=>LS.set('settings',S),today=()=>new Date().toDateString();
 let chats=LS.get('chats',[]).filter(c=>c&&Array.isArray(c.msgs));
 let cur=newChat();
@@ -13,7 +13,7 @@ const SAFE=['HARASSMENT','HATE_SPEECH','SEXUALLY_EXPLICIT','DANGEROUS_CONTENT'].
 const ICO={send:'<svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',stop:'<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>'};
 const PH={chat:"Demande-moi n'importe quoi…",image:"Décris l'image à créer…",video:"Décris la vidéo à créer…",app:"Décris l'appli ou le jeu à créer…"};
 const TAG={image:'Image',video:'Vidéo',app:'Appli / jeu'};
-const BN={groq:'Turbo',cloud:'Google',local:'Hors ligne'};
+const BN={groq:'Turbo',pol:'Génie',cloud:'Google',local:'Hors ligne'};
 const APPNOTE="\n\n[Mode appli : livre un seul fichier HTML complet et autonome dans un bloc ```html, prévu pour un téléphone tactile.]";
 const VOICENOTE="\n\n[Réponse orale : courte et naturelle, sans markdown, sans liste, sans emoji.]";
 const SUG=[['Crée-moi un jeu','de course de motos sur téléphone','app'],['Dessine','un petit tigre algérien style dessin animé','image'],['Quoi de neuf','sur GTA 6 cette semaine ?','chat'],['Explique-moi','un courrier : joins une photo','file'],['Écris-moi','5 idées de vidéos TikTok virales','chat'],['Aide-moi','à lancer un business rentable','chat']];
@@ -80,7 +80,7 @@ function md(t){
 const TOOLS=[['image','Image','<path d="M4 5h16v14H4z"/><path d="m4 15 4-4 4 4 3-3 5 5"/><circle cx="15" cy="9" r="1.5"/>'],['app','Appli / jeu','<path d="m8 9-4 3 4 3M16 9l4 3-4 3M13 6l-2 12"/>'],['file','Document','<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/>'],['voice','Voix','<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>']];
 function hello(){
   const rec=chats.filter(c=>c.msgs.length&&c!==cur).slice(0,3);
-  return `<div class="hello"><img src="icon-512.png" alt="Logo MOUNS AI"><h1>MOUNS <span>AI</span></h1><p class="slogan">Une IA. Plusieurs intelligences. Des résultats concrets.</p><p class="sub">Votre assistant intelligent pour réfléchir, créer, rechercher et développer vos projets.</p>${S.key||S.groq?'':'<button class="big" id="hSetup">Activer MOUNS (clé gratuite)</button>'}<div class="tools4">${TOOLS.map(t=>`<button data-t="${t[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${t[2]}</svg>${t[1]}</button>`).join('')}</div><p class="label">Missions</p><div class="sugg">${SUG.map((s,i)=>`<button data-s="${i}"><b>${s[0]}</b>${s[1]}</button>`).join('')}</div>${rec.length?`<p class="label">Reprendre</p><div class="recent">${rec.map(c=>`<button data-c="${esc(c.id)}">${esc(c.title)}</button>`).join('')}</div>`:''}</div>`;
+  return `<div class="hello"><img src="icon-512.png" alt="Logo MOUNS AI"><h1>MOUNS <span>AI</span></h1><p class="slogan">Une IA. Plusieurs intelligences. Des résultats concrets.</p><p class="sub">Votre assistant intelligent pour réfléchir, créer, rechercher et développer vos projets.</p>${S.key||S.groq||S.pol?'':'<button class="big" id="hSetup">Activer MOUNS (gratuit)</button>'}<div class="tools4">${TOOLS.map(t=>`<button data-t="${t[0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${t[2]}</svg>${t[1]}</button>`).join('')}</div><p class="label">Missions</p><div class="sugg">${SUG.map((s,i)=>`<button data-s="${i}"><b>${s[0]}</b>${s[1]}</button>`).join('')}</div>${rec.length?`<p class="label">Reprendre</p><div class="recent">${rec.map(c=>`<button data-c="${esc(c.id)}">${esc(c.title)}</button>`).join('')}</div>`:''}</div>`;
 }
 function sugg(i){
   const s=SUG[i];
@@ -92,7 +92,7 @@ function render(){
   if(!cur.msgs.length){
     box.innerHTML=hello();
     box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>sugg(+b.dataset.s));
-    const k=$('#hSetup');if(k)k.onclick=()=>openSettings('Colle au moins une clé gratuite. La plus rapide : la clé Groq.');
+    const k=$('#hSetup');if(k)k.onclick=()=>openSettings('Le plus simple : touche « Connecter Pollinations ». Tu peux aussi coller une clé Groq ou Google.');
     box.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const t=b.dataset.t;if(t==='file')$('#fileIn').click();else if(t==='voice')startVoice();else{setMode(t);inp.focus()}});
     box.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{cur=chats.find(c=>c.id===b.dataset.c)||cur;render()});
     showHist();return;
@@ -124,7 +124,7 @@ function fill(b,m,i){
   if(m.src&&m.src.length){const s=document.createElement('div');s.className='src';s.innerHTML=m.src.map(x=>`<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a>`).join('');b.appendChild(s)}
   if(m.sugg){const host=document.createElement('div');host.className='gs';const r=host.attachShadow({mode:'open'});r.innerHTML=m.sugg;r.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener'});b.appendChild(host)}
   const act=document.createElement('div');act.className='mact';
-  act.innerHTML=(m.text?'<button data-a="copy">Copier</button><button data-a="say">Écouter</button>':'')+(m.img?'<button data-a="dl">Télécharger</button>':'')+(i===cur.msgs.length-1?'<button data-a="redo">Refaire</button>':'');
+  act.innerHTML=(m.text?'<button data-a="copy">Copier</button><button data-a="say">Écouter</button>':'')+(m.img?'<button data-a="dl">Télécharger</button>':'')+(i===cur.msgs.length-1?'<button data-a="redo">Refaire</button>':'')+(m.model?`<span class="mdl">${esc(String(m.model).replace(/^[\w-]+\//,''))}</span>`:'');
   act.onclick=e=>{const a=e.target.dataset.a;if(a==='copy')copy(m.text,e.target);else if(a==='say')speak(m.text);else if(a==='dl')dl(m.img,'mouns-image.png');else if(a==='redo')redo()};
   b.appendChild(act);
 }
@@ -268,7 +268,7 @@ async function askGemini(a,upd,signal,m0){
   const body={system_instruction:{parts:[{text:sys()}]},contents:contents(),safetySettings:SAFE,generationConfig:{thinkingConfig:{thinkingLevel:lvl}}};
   if(S.web)body.tools=[{google_search:{}}];
   const[r,mdl,dropped]=await gfetch('streamGenerateContent?alt=sse',body,signal,models());
-  S.okG=mdl;S.okDay=today();
+  S.okG=mdl;S.okDay=today();a.model=mdl;
   if(dropped){S.web=false;$('#bWeb').classList.remove('on');a.note="Recherche web désactivée : Google la réserve aux clés avec facturation. Réactive « Recherche web » si tu actives la facturation."}
   saveS();
   let gm=null,block='';
@@ -311,7 +311,7 @@ async function askGroq(a,upd,signal,m0){
         });
         if(a.src){const seen=new Set();a.src=a.src.filter(x=>!seen.has(x.u)&&seen.add(x.u)).slice(0,8)}
         if(!a.text)throw new Error('Pas de réponse. Réessaie.');
-        return;
+        a.model=model;return;
       }
       last=await groqErr(r);
       if(last.status===401)throw last;
@@ -322,6 +322,53 @@ async function askGroq(a,upd,signal,m0){
   throw last;
 }
 
+// --- Génie : les meilleurs modèles via Pollinations (OpenAI-compatible) ---
+const POLC='https://gen.pollinations.ai/v1/chat/completions';
+const POLM=m0=>m0==='app'?['openai/gpt-6.2-sol','moonshotai/kimi-k3','openai/gpt-5.6-sol']:['openai/gpt-6.2-sol','openai/gpt-5.6-sol','moonshotai/kimi-k3'];
+function toOA(parts){
+  const out=parts.map(p=>p.inline_data?(p.inline_data.mime_type.startsWith('image/')?{type:'image_url',image_url:{url:`data:${p.inline_data.mime_type};base64,${p.inline_data.data}`}}:p.inline_data.mime_type==='application/pdf'?{type:'file',file:{file_data:`data:application/pdf;base64,${p.inline_data.data}`,filename:'document.pdf'}}:{type:'text',text:'[fichier joint non lisible ici]'}):{type:'text',text:p.text||''});
+  return out.every(x=>x.type==='text')?out.map(x=>x.text).join('\n'):out;
+}
+async function polErr(r){let m='';try{m=(await r.json()).error.message||''}catch(e){}const k=r.status,e=new Error(k===401?'Connexion Pollinations expirée : reconnecte-toi dans les réglages.':k===402?'Crédits Pollinations épuisés pour le moment.':k===429?'Trop de demandes Pollinations, réessaie dans une minute.':`(${k}) ${m}`.trim());e.status=k;return e}
+async function askPol(a,upd,signal,m0){
+  const msgs=[{role:'system',content:sys()},...contents().map(c=>({role:c.role==='model'?'assistant':'user',content:c.role==='model'?c.parts.map(p=>p.text||'').join('\n'):toOA(c.parts)}))];
+  let last;
+  for(const model of POLM(m0)){
+    const body={model,messages:msgs,stream:true,reasoning_effort:S.deep?'high':m0==='app'?'medium':'low'};
+    const r=await fetch(POLC,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.pol},body:JSON.stringify(body),signal});
+    if(r.ok){
+      await readSSE(r,j=>{const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(d&&d.content){a.text+=d.content;a.wait=''}upd()});
+      if(!a.text)throw new Error('Pas de réponse du Génie.');
+      a.model=model;return;
+    }
+    last=await polErr(r);if(last.status===401||last.status===402)throw last;
+  }
+  throw last;
+}
+const b64url=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const here=()=>location.origin+location.pathname;
+async function polConnect(){
+  const v=b64url(crypto.getRandomValues(new Uint8Array(32))),st=b64url(crypto.getRandomValues(new Uint8Array(16)));
+  const ch=b64url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))));
+  try{sessionStorage.setItem('mouns.pkce',JSON.stringify({v,st}))}catch(e){}
+  location.href=`https://enter.pollinations.ai/authorize?response_type=code&redirect_uri=${encodeURIComponent(here())}&scope=usage&models=text,image,audio&expiry=30&budget=5&state=${st}&code_challenge=${ch}&code_challenge_method=S256`;
+}
+async function polCallback(){
+  const q=new URLSearchParams(location.search),code=q.get('code');if(!code)return;
+  history.replaceState(null,'',location.pathname);
+  let p={};try{p=JSON.parse(sessionStorage.getItem('mouns.pkce')||'{}');sessionStorage.removeItem('mouns.pkce')}catch(e){}
+  if(!p.v||q.get('state')!==p.st){toast('Connexion Pollinations annulée.');return}
+  try{
+    const r=await fetch('https://enter.pollinations.ai/api/oauth/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'authorization_code',code,redirect_uri:here(),code_verifier:p.v})});
+    const j=await r.json().catch(()=>({}));
+    if(!j.access_token)throw new Error(j.error_description||j.error||r.status);
+    S.pol=j.access_token;S.polExp=Date.now()+(j.expires_in||604800)*1000;if(!S.groq)S.brainOn='pol';saveS();syncBrain();render();toast('Pollinations connecté : Génie, belles images et voix naturelle activés.');
+  }catch(e){toast('Connexion Pollinations impossible : '+e.message)}
+}
+function polInfo(){
+  const el=$('#polInfo'),b=$('#bPolConnect');if(!el)return;
+  if(S.pol){b.textContent='Reconnecter Pollinations';el.textContent='Connecté'+(S.polExp?` jusqu'au ${new Date(S.polExp).toLocaleDateString('fr-FR')}`:'')+'. Les crédits gratuits du jour sont utilisés en premier ; au-delà, Pollinations demande ton accord pour payer.'}
+}
 // --- Images ---
 function imgSize(t){return /portrait|vertical|tiktok|story|stories|reel|short|fond d.écran|wallpaper|affiche/i.test(t)?[768,1344]:/paysage|horizontal|youtube|bannière|banniere|miniature|thumbnail|couverture/i.test(t)?[1344,768]:[1024,1024]}
 async function betterPrompt(p){
@@ -350,11 +397,11 @@ async function genImage(prompt,a,upd){
   a.wait='Je dessine ton image…';upd();
   if(S.pol){
     const txt=/["«“]|texte|logo|affiche|titre|écrit|ecrit|slogan|miniature/i.test(prompt);
-    for(const model of txt?['microsoft/mai-image-2.6-flash','black-forest-labs/flux.1.1-pro','tongyi-mai/z-image-turbo']:['black-forest-labs/flux.1.1-pro','tongyi-mai/z-image-turbo','microsoft/mai-image-2.6-flash']){
+    for(const model of txt?['black-forest-labs/flux.2-flex','microsoft/mai-image-2.6-flash','black-forest-labs/flux.1.1-pro']:['black-forest-labs/flux.1.1-pro','tongyi-mai/z-image-turbo','microsoft/mai-image-2.6-flash']){
       try{
         const r=await fetch(`${POL}${encodeURIComponent(better.slice(0,1800))}?model=${encodeURIComponent(model)}&width=${w}&height=${h}&seed=${seed}&nologo=true`,{headers:{Authorization:'Bearer '+S.pol}});
         if(r.ok&&/^image\//.test(r.headers.get('content-type')||''))return await toDataURL(await r.blob());
-        if(r.status===401){a.note='Clé Pollinations refusée : vérifie-la dans les réglages.';break}
+        if(r.status===401){a.note='Connexion Pollinations expirée : reconnecte-toi dans les réglages.';break}
       }catch(e){}
     }
   }
@@ -397,7 +444,7 @@ function loadLocal(){
 async function askLocal(a,upd){
   const e=await loadLocal();
   const msgs=[{role:'system',content:sys(true)},...contents(8).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')}))];
-  const st=await e.chat.completions.create({messages:msgs,stream:true,temperature:.7});
+  a.model='hors ligne';const st=await e.chat.completions.create({messages:msgs,stream:true,temperature:.7});
   for await(const ch of st){a.text+=(ch.choices[0]&&ch.choices[0].delta&&ch.choices[0].delta.content)||'';if(a.text)a.wait='';upd()}
 }
 
@@ -408,7 +455,7 @@ async function send(text,opts={}){
   if(!text&&!pending.length)return;
   const m0=opts.voice?'voice':mode;
   if(S.brainOn==='local'&&(m0==='image'||m0==='video'||pending.length)){toast('Hors ligne, MOUNS fait seulement la discussion texte.');return}
-  if(S.brainOn!=='local'&&!S.key&&!S.groq&&m0!=='image'){openSettings("Colle d'abord une clé gratuite (Groq ou Google) pour activer MOUNS.");return}
+  if(S.brainOn!=='local'&&!S.key&&!S.groq&&!S.pol&&m0!=='image'){openSettings("Connecte d'abord Pollinations (un bouton) ou colle une clé gratuite Groq ou Google pour activer MOUNS.");return}
   if(!opts.voice)inp.value='';
   const u={role:'user',text:text||'Regarde ce fichier.',mode:m0,files:pending};pending=[];renderFiles();autosize();
   if(!cur.msgs.length)cur.title=(text||u.files[0].name).slice(0,50);
@@ -427,7 +474,12 @@ async function respond(opts={}){
     else if(m0==='video'){a.wait='Je tourne ta vidéo… (1 à 3 minutes)';upd();a.video=await genVideo(u.text,ctrl.signal)}
     else{
       a.wait=S.deep?'Je réfléchis en profondeur…':'Je réfléchis…';upd();
+      const usePol=S.pol&&S.brainOn!=='local'&&(S.brainOn==='pol'||m0==='app'||S.deep||(files&&!S.key));
       if(S.brainOn==='local')await askLocal(a,upd);
+      else if(usePol){
+        try{await askPol(a,upd,ctrl.signal,m0)}
+        catch(e){if(e.name==='AbortError'||a.text||!(S.groq||S.key))throw e;a.note=e.message+' Réponse via un autre cerveau.';if(S.groq&&!files)await askGroq(a,upd,ctrl.signal,m0);else await askGemini(a,upd,ctrl.signal,m0)}
+      }
       else if(S.brainOn==='groq'&&S.groq&&!files){
         try{await askGroq(a,upd,ctrl.signal,m0)}
         catch(e){if(e.name==='AbortError'||!S.key||a.text)throw e;a.note='Turbo indisponible pour le moment : réponse via Google.';await askGemini(a,upd,ctrl.signal,m0)}
@@ -465,7 +517,7 @@ function dictate(){
 function setV(c,s,t){$('#voice').className='open'+(c?' '+c:'');$('#vstate').textContent=s;if(t!=null)$('#vtext').textContent=t}
 function startVoice(){
   if(!SR){toast('Le mode vocal demande Chrome.');return}
-  if(S.brainOn!=='local'&&!S.key&&!S.groq){openSettings("Colle d'abord une clé gratuite (Groq ou Google) pour activer MOUNS.");return}
+  if(S.brainOn!=='local'&&!S.key&&!S.groq&&!S.pol){openSettings("Connecte d'abord Pollinations (un bouton) ou colle une clé gratuite Groq ou Google pour activer MOUNS.");return}
   vActive=true;miss=0;openL('#voice');voiceLoop();
 }
 function voiceLoop(){
@@ -479,29 +531,51 @@ function voiceLoop(){
     send(t,{voice:true,after:()=>setTimeout(voiceLoop,200)});
   },t=>{$('#vtext').textContent=t});
 }
-function stopVoice(){vActive=false;try{if(rec)rec.abort()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+function stopVoice(){vActive=false;try{if(rec)rec.abort()}catch(e){}stopSpeak()}
+let curAudio=null,curRes=null,speakTok={};
+const isSpeaking=()=>!!curAudio||(window.speechSynthesis&&speechSynthesis.speaking);
+function stopSpeak(){speakTok={};try{speechSynthesis.cancel()}catch(e){}if(curAudio){curAudio.pause();curAudio=null}if(curRes){curRes();curRes=null}}
+function chunksOf(t,max){const out=[];let c='';for(const p of t.match(/[^.!?…]+[.!?…]*\s*/g)||[t]){if(c&&(c+p).length>max){out.push(c);c=''}c+=p}if(c.trim())out.push(c);return out}
 function speak(t,after){
-  const syn=window.speechSynthesis;if(!syn||!t){if(after)after();return}
-  syn.cancel();
-  const clean=t.replace(/```[\s\S]*?(```|$)/g,' ').replace(/【[^】]*】/g,'').replace(/https?:\/\/\S+/g,' ').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[*_#>`|~]/g,' ').replace(/\s+/g,' ').trim();
-  const lang=/[؀-ۿ]/.test(clean)?'ar':S.lang,l2=lang.slice(0,2),vs=syn.getVoices();
+  stopSpeak();
+  const clean=String(t||'').replace(/```[\s\S]*?(```|$)/g,' ').replace(/【[^】]*】/g,'').replace(/https?:\/\/\S+/g,' ').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[*_#>`|~]/g,' ').replace(/\s+/g,' ').trim();
+  if(!clean){if(after)after();return}
+  const ar=/[؀-ۿ]/.test(clean),v=S.voice||'fr-FR-Soleil';
+  if(S.pol&&v!=='browser'&&!ar)natural(clean,S.lang==='fr-FR'?v:({'en-US':'en-US-Olivia','es-ES':'es-ES-Marta'})[S.lang]||v,after);
+  else browserSpeak(clean,after);
+}
+// Voix naturelle (Pollinations, MAI Voice), une phrase préparée pendant que la précédente est lue.
+async function natural(clean,voice,after){
+  const tok=speakTok,parts=chunksOf(clean,380);
+  const get=x=>fetch('https://gen.pollinations.ai/v1/audio/speech',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.pol},body:JSON.stringify({model:'microsoft/mai-voice-2.1',input:x,voice,response_format:'mp3'})}).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()});
+  let next=get(parts[0]);
+  for(let i=0;i<parts.length;i++){
+    let blob;try{blob=await next}catch(e){if(tok===speakTok)browserSpeak(parts.slice(i).join(' '),after);return}
+    if(tok!==speakTok)return;
+    if(i+1<parts.length)next=get(parts[i+1]);
+    const url=URL.createObjectURL(blob);curAudio=new Audio(url);
+    await new Promise(res=>{curRes=res;curAudio.onended=curAudio.onerror=res;curAudio.play().catch(res)});
+    URL.revokeObjectURL(url);curAudio=null;curRes=null;if(tok!==speakTok)return;
+  }
+  if(after)after();
+}
+function browserSpeak(clean,after){
+  const syn=window.speechSynthesis;if(!syn){if(after)after();return}
+  const lang=/[؀-ۿ]/.test(clean)?'ar':S.lang,l2=lang.slice(0,2),vs=syn.getVoices(),tok=speakTok;
   const v=vs.find(x=>x.lang.replace('_','-').startsWith(l2)&&/google/i.test(x.name))||vs.find(x=>x.lang.replace('_','-').startsWith(l2));
-  const chunks=[];let c='';
-  for(const p of clean.match(/[^.!?…]+[.!?…]*\s*/g)||[clean]){if(c&&(c+p).length>220){chunks.push(c);c=''}c+=p}
-  if(c.trim())chunks.push(c);
-  let i=0,done=false;const fin=()=>{if(!done){done=true;if(after)after()}};
-  const next=()=>{if(i>=chunks.length)return fin();const u=new SpeechSynthesisUtterance(chunks[i++]);u.lang=v?v.lang:lang;if(v)u.voice=v;u.rate=1.05;u.onend=next;u.onerror=fin;syn.speak(u)};
+  const chunks=chunksOf(clean,220);let i=0;
+  const next=()=>{if(tok!==speakTok)return;if(i>=chunks.length){if(after)after();return}const u=new SpeechSynthesisUtterance(chunks[i++]);u.lang=v?v.lang:lang;if(v)u.voice=v;u.rate=1.05;u.onend=next;u.onerror=()=>{if(tok===speakTok&&after)after()};syn.speak(u)};
   next();
 }
 
 // --- Réglages et cerveaux ---
 function openSettings(msg){
-  $('#sTheme').value=S.theme||'auto';$('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sRead').checked=S.read;$('#sAbout').value=S.about;
+  $('#sTheme').value=S.theme||'auto';$('#sVoice').value=S.voice||'fr-FR-Soleil';polInfo();$('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sRead').checked=S.read;$('#sAbout').value=S.about;
   $('#setMsg').className='hint err';$('#setMsg').textContent=msg||'';$('#setMsg').hidden=!msg;
   $('#localInfo').textContent=engine?'Cerveau hors ligne prêt.':S.localReady?'Déjà téléchargé : il se recharge en quelques secondes.':'';
   ($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)('#setSheet');
 }
-function brains(){return[S.groq&&'groq',S.key&&'cloud',(S.localReady||engine)&&'local'].filter(Boolean)}
+function brains(){return[S.groq&&'groq',S.pol&&'pol',S.key&&'cloud',(S.localReady||engine)&&'local'].filter(Boolean)}
 function syncBrain(){
   const l=brains();if(l.length&&!l.includes(S.brainOn))S.brainOn=l[0];
   $('#modeTxt').textContent=BN[S.brainOn]||'En ligne';$('#bMode').dataset.b=S.brainOn;$('#bWeb').hidden=S.brainOn==='local';
@@ -531,15 +605,16 @@ function showCrea(){
 }
 
 
-for(const id of ['sKey','sGroq','sPol','sLang','sRead','sAbout','sTheme'])$('#'+id).addEventListener('input',()=>{
+for(const id of ['sKey','sGroq','sPol','sLang','sRead','sAbout','sTheme','sVoice'])$('#'+id).addEventListener('input',()=>{
   const had=!!S.groq;
-  S.key=$('#sKey').value.trim();S.groq=$('#sGroq').value.trim();S.pol=$('#sPol').value.trim();S.lang=$('#sLang').value;S.read=$('#sRead').checked;S.about=$('#sAbout').value.trim();S.theme=$('#sTheme').value;applyTheme();
+  S.key=$('#sKey').value.trim();S.groq=$('#sGroq').value.trim();S.pol=$('#sPol').value.trim();S.lang=$('#sLang').value;S.read=$('#sRead').checked;S.about=$('#sAbout').value.trim();S.theme=$('#sTheme').value;S.voice=$('#sVoice').value;applyTheme();
   if(!had&&S.groq)S.brainOn='groq';
   saveS();syncBrain();if(!cur.msgs.length)render();
 });
 $('#bPaste').onclick=async()=>{
   let t='';try{t=(await navigator.clipboard.readText()).trim()}catch(e){}
-  const f=/^gsk_/.test(t)?'sGroq':/^AIza/.test(t)?'sKey':/^(pk|sk)_/.test(t)?'sPol':'',m=$('#setMsg');
+  const f=/^gsk_/.test(t)?'sGroq':/^AIza/.test(t)?'sKey':/^sk_/.test(t)?'sPol':'',m=$('#setMsg');
+  if(/^pk_/.test(t)){m.className='hint err';m.textContent='Une clé pk_ ne sert pas aux appels : touche plutôt « Connecter Pollinations ».';m.hidden=false;return}
   if(f){$('#'+f).value=t;$('#'+f).dispatchEvent(new Event('input'));m.className='hint';m.textContent='Clé '+{sGroq:'Groq',sKey:'Google',sPol:'Pollinations'}[f]+' enregistrée ✓'}
   else{m.className='hint err';m.textContent="Je ne trouve pas de clé dans ton presse-papiers. Copie-la d'abord sur le site, puis réessaie."}
   m.hidden=false;
@@ -552,6 +627,8 @@ $('#navTabs').onclick=e=>{
 };
 $('#vCrea').onclick=e=>{const el=e.target.closest('[data-k]');if(!el)return;const x=crea[+el.dataset.i];if(el.dataset.k==='run')run(x.app);else if(el.dataset.k==='dl')dl(x.app,'mouns-appli.html','text/html');else view(x.img)};
 $('#bSet2').onclick=()=>openSettings();
+$('#bPolConnect').onclick=polConnect;
+$('#bVoiceTest').onclick=()=>speak("Salut, moi c'est MOUNS. Voici ma voix. Elle te plaît ?");
 $('#bSend').onclick=()=>send();
 $('#bSet').onclick=()=>openSettings();
 $('#bMenu').onclick=()=>{$('#navTabs [data-v=hist]').click();showHist();openL('#histSheet')};
@@ -575,7 +652,7 @@ $('#toEnd').onclick=()=>sc.scrollTo({top:sc.scrollHeight,behavior:'smooth'});
 $('#bMic').onclick=dictate;
 $('#bVoice').onclick=startVoice;
 $('#vStop').onclick=closeL;
-$('#vImg').onclick=()=>{if(speechSynthesis.speaking)speechSynthesis.cancel();else if(!rec&&!busy&&vActive){miss=0;voiceLoop()}};
+$('#vImg').onclick=()=>{if(isSpeaking()){stopSpeak();if(vActive){miss=0;voiceLoop()}}else if(!rec&&!busy&&vActive){miss=0;voiceLoop()}};
 $('#rClose').onclick=closeL;
 $('#rReload').onclick=()=>run(lastApp);
 $('#rSave').onclick=()=>dl(lastApp,'mouns-appli.html','text/html');
@@ -641,6 +718,10 @@ async function quickAI(sysTxt,user){
     const r=await fetch(GROQ,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.groq},body:JSON.stringify({model:'openai/gpt-oss-120b',reasoning_effort:'low',messages:[{role:'system',content:sysTxt},{role:'user',content:user}]})});
     if(r.ok){const t=(((await r.json()).choices[0].message.content)||'').trim();if(t)return t}
   }
+  if(S.pol){
+    const r=await fetch(POLC,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.pol},body:JSON.stringify({model:'openai/gpt-5.6-sol',reasoning_effort:'low',messages:[{role:'system',content:sysTxt},{role:'user',content:user}]})});
+    if(r.ok){const t=(((await r.json()).choices[0].message.content)||'').trim();if(t)return t}
+  }
   if(S.key){
     const[r]=await gfetch('generateContent',{system_instruction:{parts:[{text:sysTxt}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{thinkingConfig:{thinkingLevel:'low'}}},undefined,models());
     const j=await r.json();return((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(x=>x.text||'').join('').trim();
@@ -651,6 +732,17 @@ async function mounsReply(room){
   const hist=room.msgs.slice(-20).map(m=>`${m.ai?'MOUNS':nameOf(m.from)} : ${m.text}`).join('\n');
   const t=await quickAI(GROUP_SYS,hist);if(t)await msgSend(room,t,true);
 }
+function invite(btn){const t=`Discute avec moi sur MOUNS AI, la messagerie chiffrée : ${here()}#ami=${npub(myPk)}&n=${encodeURIComponent(M.name||'')}`;if(navigator.share)navigator.share({title:'MOUNS AI',text:t}).catch(()=>{});else copy(t,btn)}
+function readInvite(){if(!location.hash.startsWith('#ami='))return;const q=new URLSearchParams(location.hash.slice(1));try{sessionStorage.setItem('mouns.invite',JSON.stringify({c:q.get('ami'),n:(q.get('n')||'').slice(0,40)}))}catch(e){}history.replaceState(null,'',location.pathname+location.search)}
+function pendingInvite(){try{return JSON.parse(sessionStorage.getItem('mouns.invite')||'null')}catch(e){return null}}
+function applyInvite(){
+  const v=pendingInvite();if(!v||!myPk)return;try{sessionStorage.removeItem('mouns.invite')}catch(e){}
+  let pk;try{const d=NT.nip19.decode(v.c);if(d.type!=='npub')throw 0;pk=d.data}catch(e){toast("Lien d'invitation invalide.");return}
+  if(pk===myPk)return;
+  if(!M.contacts.some(c=>c.pk===pk))M.contacts.push({pk,name:v.n||'Ami'});
+  const r=ensureRoom([myPk,pk]);saveM();mRoom=r.id;mScreen='room';toast((v.n||'Ton ami')+' est dans tes contacts.');
+}
+const hue=pk=>parseInt(pk.slice(0,6),16)%360;
 function msgDot(){$('#msgDot').hidden=!Object.values(M.rooms).some(r=>r.unread)}
 const timeOf=s=>new Date(s*1000).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 function msgDraw(){
@@ -659,15 +751,16 @@ function msgDraw(){
   $('#mForm').hidden=mScreen!=='room';$('#mMe').hidden=$('#mNew').hidden=!M.nsec;
   $('#mTitle').textContent=mScreen==='room'?roomName(M.rooms[mRoom]):mScreen==='me'?'Mon profil':mScreen==='new'?'Nouvelle discussion':'Messages';
   if(mScreen==='setup'){
-    b.innerHTML=`<div class="card"><b>Ta messagerie chiffrée</b><p class="hint">Tes messages sont chiffrés de bout en bout : seuls toi et tes amis peuvent les lire. Pas besoin de numéro de téléphone.</p><label for="mName">Ton prénom ou pseudo</label><input id="mName" maxlength="40" placeholder="Ex. : Mouns"><button class="big" id="mCreate">Créer mon identité</button><button class="big ghost" id="mImport">J'ai déjà une identité</button></div>`;
-    $('#mCreate').onclick=async()=>{const n=$('#mName').value.trim();if(!n){toast('Écris ton prénom ou pseudo.');return}M.nsec=NT.nip19.nsecEncode(NT.generateSecretKey());M.name=n;M.since=Math.floor(Date.now()/1000);saveM();await msgStart();mScreen='me';msgDraw()};
+    const inv=pendingInvite();
+    b.innerHTML=(inv?`<div class="card"><b>${esc(inv.n||'Un ami')} t'invite à discuter</b><p class="hint">Crée ton identité ci-dessous pour lui répondre.</p></div>`:'')+`<div class="card"><b>Ta messagerie chiffrée</b><p class="hint">Tes messages sont chiffrés de bout en bout : seuls toi et tes amis peuvent les lire. Pas besoin de numéro de téléphone.</p><label for="mName">Ton prénom ou pseudo</label><input id="mName" maxlength="40" placeholder="Ex. : Mouns"><button class="big" id="mCreate">Créer mon identité</button><button class="big ghost" id="mImport">J'ai déjà une identité</button></div>`;
+    $('#mCreate').onclick=async()=>{const n=$('#mName').value.trim();if(!n){toast('Écris ton prénom ou pseudo.');return}M.nsec=NT.nip19.nsecEncode(NT.generateSecretKey());M.name=n;M.since=Math.floor(Date.now()/1000);saveM();await msgStart();mScreen='me';applyInvite();msgDraw()};
     $('#mImport').onclick=async()=>{const v=(prompt('Colle ta clé secrète (nsec1…)')||'').trim();try{if(NT.nip19.decode(v).type!=='nsec')throw 0}catch(e){toast('Clé secrète invalide.');return}M.nsec=v;M.name=M.name||'Moi';saveM();await msgStart();mScreen='list';msgDraw()};
   }else if(mScreen==='me'){
     const code=npub(myPk);
     b.innerHTML=`<div class="card"><b>${esc(M.name)}</b><p class="hint">Ton code ami : donne-le à tes amis pour qu'ils t'ajoutent.</p><div class="code" id="mCode">${code}</div><div class="tools"><button class="tb run" id="mShare">Inviter un ami</button><button class="tb" id="mCopy">Copier mon code</button></div></div><div class="card"><b>Sauvegarde</b><p class="hint">Ta clé secrète permet de retrouver ta messagerie sur un autre téléphone. Ne la donne jamais à personne.</p><button class="tb" id="mBackup">Copier ma clé secrète</button></div><p class="hint">Relais utilisés : ${esc(relays().join(', '))}. Ils transportent tes messages chiffrés sans pouvoir les lire, mais voient quand tu en envoies.</p>`;
     $('#mCopy').onclick=e=>copy(code,e.target);
     $('#mBackup').onclick=e=>copy(M.nsec,e.target);
-    $('#mShare').onclick=e=>{const t=`Rejoins-moi sur la messagerie chiffrée de MOUNS AI : ${location.origin+location.pathname} — mon code ami : ${code}`;if(navigator.share)navigator.share({title:'MOUNS AI',text:t}).catch(()=>{});else copy(t,e.target)};
+    $('#mShare').onclick=e=>invite(e.target);
   }else if(mScreen==='new'){
     b.innerHTML=`<div class="card"><b>Ajouter un contact</b><input id="cCode" placeholder="Code ami (npub1…)" autocomplete="off" spellcheck="false"><input id="cName" maxlength="40" placeholder="Son prénom"><button class="big ghost" id="cAdd">Ajouter</button></div><div class="card"><b>Choisir avec qui parler</b>${M.contacts.map(c=>`<label class="pick"><input type="checkbox" value="${esc(c.pk)}"> ${esc(c.name)}</label>`).join('')||'<p class="hint">Ajoute d\'abord un contact.</p>'}<input id="gName" maxlength="60" placeholder="Nom du groupe (si plusieurs amis)"><button class="big" id="cStart">Commencer</button></div>`;
     $('#cAdd').onclick=()=>{let pk;try{const d=NT.nip19.decode($('#cCode').value.trim());if(d.type!=='npub')throw 0;pk=d.data}catch(e){toast('Code ami invalide : il commence par npub1.');return}const n=$('#cName').value.trim()||'Ami';if(pk===myPk){toast("C'est ton propre code.");return}M.contacts=M.contacts.filter(c=>c.pk!==pk).concat({pk,name:n});saveM();msgDraw();toast(n+' ajouté.')};
@@ -675,17 +768,18 @@ function msgDraw(){
   }else if(mScreen==='room'){
     const r=M.rooms[mRoom];r.unread=0;saveM();msgDot();
     const unknown=r.members.filter(p=>p!==myPk&&!M.contacts.some(c=>c.pk===p));
-    b.innerHTML='<p class="hint">Chiffré de bout en bout. Avec @MOUNS, les 20 derniers messages partent chez ton fournisseur IA (Groq ou Google).</p>'+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button></div></div>`:'')+(r.msgs.map(m=>`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}">${m.from!==myPk||m.ai?`<small>${m.ai?'MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}<div class="b">${esc(m.text)}</div><small>${timeOf(m.at)}</small></div>`).join('')||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
+    b.innerHTML='<p class="hint">Chiffré de bout en bout. Avec @MOUNS, les 20 derniers messages partent chez ton fournisseur IA (Groq, Pollinations ou Google).</p>'+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button></div></div>`:'')+(r.msgs.map(m=>`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}">${m.from!==myPk||m.ai?`<small>${m.ai?'MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}<div class="b">${esc(m.text)}</div><small>${timeOf(m.at)}</small></div>`).join('')||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
     const ua=$('#uAdd');if(ua)ua.onclick=()=>{for(const p of unknown){const n=(prompt('Prénom de ce contact ?',(M.names||{})[p]||'')||'').trim();if(n)M.contacts.push({pk:p,name:n})}saveM();msgDraw()};
     const ub=$('#uBlock');if(ub)ub.onclick=()=>{M.blocked.push(...unknown);delete M.rooms[mRoom];mRoom=null;mScreen='list';saveM();msgDraw()};
     b.scrollTop=b.scrollHeight;
   }else{
     const rooms=Object.values(M.rooms).sort((x,y)=>y.t-x.t);
-    b.innerHTML=rooms.map(r=>{const l=r.msgs.at(-1);return `<button class="room" data-r="${esc(r.id)}"><span class="av2">${esc(roomName(r).slice(0,1).toUpperCase())}</span><div><b>${esc(roomName(r))}</b><span>${l?esc((l.ai?'MOUNS : ':'')+l.text):'Nouvelle discussion'}</span></div>${r.unread?`<em>${r.unread}</em>`:''}</button>`}).join('')||'<div class="card"><b>Aucune discussion</b><p class="hint">Donne ton code ami depuis ton profil, ajoute le code de tes amis, puis touche + pour écrire ou créer un groupe.</p></div>';
+    b.innerHTML=rooms.map(r=>{const l=r.msgs.at(-1),o=r.members.filter(p=>p!==myPk),g=o.length>1;return `<button class="room" data-r="${esc(r.id)}"><span class="av2" style="background:${g?'var(--green)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span><div><b>${esc(roomName(r))}</b><span>${l?esc((l.ai?'MOUNS : ':'')+l.text):'Nouvelle discussion'}</span></div><i class="rt">${l?timeOf(l.at):''}${r.unread?`<em>${r.unread}</em>`:''}</i></button>`}).join('')||`<div class="card"><b>Commence à discuter</b><p class="hint">Envoie ton lien d'invitation à un ami : en l'ouvrant, il arrive directement dans ta discussion. Tout est chiffré.</p><button class="big" id="eInvite">Inviter un ami</button><button class="big ghost" id="eAdd">J'ai un code ami</button></div>`;
+    const ei=$('#eInvite');if(ei){ei.onclick=e=>invite(e.target);$('#eAdd').onclick=()=>{mScreen='new';msgDraw()}}
     b.querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>{mRoom=x.dataset.r;mScreen='room';msgDraw()});
   }
 }
-$('#bMsg').onclick=async()=>{openL('#msgView');mScreen='list';mRoom=null;$('#mBody').innerHTML='<p class="hint">Chargement…</p>';try{await msgStart()}catch(e){$('#mBody').innerHTML=`<p class="err">${esc(e.message)}</p>`;return}msgDraw()};
+$('#bMsg').onclick=async()=>{openL('#msgView');mScreen='list';mRoom=null;$('#mBody').innerHTML='<p class="hint">Chargement…</p>';try{await msgStart()}catch(e){$('#mBody').innerHTML=`<p class="err">${esc(e.message)}</p>`;return}applyInvite();msgDraw()};
 $('#mBack').onclick=()=>{if(mScreen==='room'||mScreen==='me'||mScreen==='new'){if(M.nsec){mScreen='list';mRoom=null;msgDraw();return}}closeL()};
 $('#mMe').onclick=()=>{mScreen='me';msgDraw()};
 $('#mNew').onclick=()=>{mScreen='new';msgDraw()};
@@ -694,9 +788,10 @@ $('#mForm').onsubmit=async e=>{
   try{await msgSend(r,t,false);if(/@mouns\b/i.test(t)){toast('MOUNS réfléchit…');await mounsReply(r)}}catch(err){toast(err.message||'Envoi impossible.')}
 };
 $('#mInp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('#mForm').requestSubmit()}});
-if(M.nsec)msgStart().then(msgDot).catch(()=>{});
+readInvite();
+if(pendingInvite())setTimeout(()=>$('#bMsg').click(),300);else if(M.nsec)msgStart().then(msgDot).catch(()=>{});
 if(location.pathname.includes('/beta/')){$('#betaTag').hidden=false;document.title='MOUNS bêta'}
-applyTheme();syncBrain();setMode('chat');$('#bWeb').classList.toggle('on',S.web);$('#bDeep').classList.toggle('on',S.deep);render();autosize();
+applyTheme();polCallback();syncBrain();setMode('chat');$('#bWeb').classList.toggle('on',S.web);$('#bDeep').classList.toggle('on',S.deep);render();autosize();
 try{speechSynthesis.getVoices()}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(S.brainOn==='local')loadLocal().catch(e=>{S.brainOn=brains().find(b=>b!=='local')||'cloud';saveS();syncBrain();toast(e.message)});

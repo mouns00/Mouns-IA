@@ -86,6 +86,19 @@ with sync_playwright() as p:
     assert 'via Karim' in A.inner_text('.mm.ai small')
     assert events and all(ev['kind'] == 1059 for ev in events), 'le relais ne doit recevoir que des enveloppes scellées'
     assert not any('Salut' in ev['content'] or 'Bonjour' in ev['content'] for ev in events), 'aucun texte en clair sur le relais'
+    # Lien d'invitation : Sofia l'ouvre sans compte, crée son identité et arrive dans la discussion avec Mouns
+    ctx = b.new_context(viewport={'width': 360, 'height': 760})
+    ctx.route('https://fonts.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='text/css', body=''))
+    C = ctx.new_page(); C.on('pageerror', lambda e: errs.append('Sofia: ' + str(e)))
+    C.goto('http://localhost:8126/')
+    C.evaluate("localStorage.setItem('mouns.settings', JSON.stringify({relays:['ws://localhost:8770']}))")
+    C.goto('http://localhost:8126/index.html#ami=' + codeA + '&n=Mouns')
+    C.wait_for_selector('#mCreate', timeout=8000)
+    assert "Mouns t'invite" in C.inner_text('#mBody') and '#ami' not in C.url
+    C.fill('#mName', 'Sofia'); C.click('#mCreate'); C.wait_for_selector('#mInp')
+    assert C.inner_text('#mTitle') == 'Mouns', C.inner_text('#mTitle')
+    C.fill('#mInp', 'Coucou Mouns, je viens du lien'); C.click('#mForm .send')
+    A.click('#mBack'); A.wait_for_selector('.room >> text=Coucou Mouns', timeout=10000)
     A.screenshot(path='/tmp/msg_A.png'); B.screenshot(path='/tmp/msg_B.png')
     b.close()
 srv.terminate()
