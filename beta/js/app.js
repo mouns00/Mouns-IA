@@ -529,7 +529,9 @@ async function polErr(r){let m='';try{m=(await r.json()).error.message||''}catch
 async function askPol(a,upd,signal,m0){
   const msgs=[{role:'system',content:sys()},...contents().map(c=>({role:c.role==='model'?'assistant':'user',content:c.role==='model'?c.parts.map(p=>p.text||'').join('\n'):toOA(c.parts)}))];
   let last;
-  for(const model of POLM(m0)){
+  const L=POLM(m0),T=[...L,L[0]];
+  for(let i=0;i<T.length;i++){
+    const model=T[i];if(i){a.wait='Je réessaie…';upd();await new Promise(ok=>setTimeout(ok,i<L.length?400:2000))}
     const body={model,messages:msgs,stream:true,max_tokens:POLMAX(m0),reasoning_effort:S.deep?'high':(m0==='app'||((cur.msgs.filter(x=>x.role==='user').pop()||{}).text||'').length>160)?'medium':'low'};
     let r;try{r=await fetchT(polURL('/v1/chat/completions'),{method:'POST',headers:{'Content-Type':'application/json',...polH()},body:JSON.stringify(body),signal})}catch(e){if(e.status===408){last=e;continue}throw e}
     if(r.ok){
@@ -537,7 +539,7 @@ async function askPol(a,upd,signal,m0){
       await readSSE(r,j=>{const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(d&&d.content){t+=d.content;if(ok===null&&t.length>=60)ok=!POLBROKE.test(t);if(ok){a.text=pre+t;a.wait=''}}upd()});
       if(ok===null)ok=!POLBROKE.test(t);
       if(!ok){last=brokeErr();continue}
-      if(!t)throw new Error('Pas de réponse du Génie.');
+      if(!t){last=new Error('Pas de réponse du Génie.');continue}
       a.text=pre+t;a.model=model;return;
     }
     last=await polErr(r);if(last.status===401||last.status===402)throw last;
