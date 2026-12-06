@@ -1,5 +1,13 @@
 # Journal des versions de MOUNS
 
+## 2.6 bêta (Papio)
+- Nouveau module Papio, sur l'accueil et dans le menu : carte d'identité, passeport, permis, véhicule, assurance, garanties et abonnements, avec leur date de fin.
+- Ajout par photo : le Génie (ou Google) lit le nom et la date, tu vérifies avant d'enregistrer. Ticket de caisse : garantie légale de 2 ans calculée. Les numéros de pièce d'identité ne sont jamais recopiés.
+- Rappels dans l'agenda du téléphone (fichier .ics) : alerte 2 mois puis 2 semaines avant ; un bouton pour tous les rappels d'un coup.
+- Pastille « à renouveler » sur l'accueil pour les papiers qui expirent dans moins de 2 mois.
+- « Courrier expliqué simplement » et « Résilier un abonnement » ouvrent MOUNS avec la bonne demande.
+- Les papiers restent dans le téléphone et font partie de l'export de données.
+
 ## 2.5 (6 décembre 2026, validée par Mouns : fennec, Génie, voix naturelle)
 - Nouveau logo : un fennec aux couleurs de l'Algérie (oreilles vert et blanc, croissant et étoile rouges). Icônes refaites.
 - « Connecter Pollinations » : un seul bouton, sans clé à copier (OAuth avec PKCE, budget limité, expiration 30 jours). Une clé `pk_` collée est refusée avec une explication.

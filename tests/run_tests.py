@@ -1,4 +1,4 @@
-import json, subprocess, time, base64, sys, os
+import json, subprocess, time, base64, sys, os, datetime
 from playwright.sync_api import sync_playwright
 
 # Tests automatiques de MOUNS : réponses des fournisseurs simulées, aucune vraie clé.
@@ -49,6 +49,7 @@ def groq(route):
     ch = [{"choices": [{"delta": {"content": "Turbo "}}]}, {"choices": [{"delta": {"content": "OK **rapide**"}}]}]
     return route.fulfill(status=200, headers={**CORS, 'content-type': 'text/event-stream'}, body="".join("data: " + json.dumps(c) + "\n\n" for c in ch) + "data: [DONE]\n\n")
 pcap = []; pbody = []
+DUE = (datetime.date.today() + datetime.timedelta(days=45)).isoformat()
 def pol(route):
     r = route.request
     if r.method == 'OPTIONS':
@@ -56,6 +57,8 @@ def pol(route):
     pcap.append((r.url, r.headers.get('authorization')))
     if '/v1/chat/completions' in r.url:
         bd = json.loads(r.post_data); pbody.append(bd)
+        if not bd.get('stream'):
+            return route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps({"choices": [{"message": {"content": "Voici : " + json.dumps({"nom": "Passeport de Mounir", "type": "passport", "date_fin": DUE, "note": "À renouveler en mairie."})}}]}))
         ch = [{"choices": [{"delta": {"content": "Génie "}}]}, {"choices": [{"delta": {"content": "**répond**"}}]}]
         return route.fulfill(status=200, headers={**CORS, 'content-type': 'text/event-stream'}, body="".join("data: " + json.dumps(c) + "\n\n" for c in ch) + "data: [DONE]\n\n")
     if '/v1/audio/speech' in r.url:
@@ -189,6 +192,25 @@ with sync_playwright() as p:
     vb = [x for x in pbody if 'voice' in x][-1]
     assert vb['model'] == 'microsoft/mai-voice-2.1' and vb['voice'] == 'fr-FR-Marc' and 'MOUNS' in vb['input'], vb
     pg.screenshot(path='/tmp/s5.png')
+    # Papio : photo lue par le Génie, vérification, rappel agenda, carte d'accueil
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    pg.evaluate("localStorage.removeItem('mouns.chats')"); pg.reload(); pg.wait_for_selector('#hPapio')
+    pg.click('#hPapio'); pg.wait_for_selector('#papio.open #pPhoto')
+    pg.set_input_files('#pFile', ROOT + '/icon-192.png'); pg.wait_for_selector('#pSave', timeout=8000)
+    assert pg.input_value('#pName') == 'Passeport de Mounir' and pg.input_value('#pDate') == DUE and pg.input_value('#pKind') == 'passport'
+    pb = [x for x in pbody if 'messages' in x and not x.get('stream')][-1]
+    assert pb['model'] == 'openai/gpt-6.2-sol' and pb['messages'][0]['content'][1]['type'] == 'image_url', pb['messages'][0]['content'][1]['type']
+    pg.click('#pSave'); pg.wait_for_selector('.pap')
+    assert 'Passeport de Mounir' in pg.inner_text('.pap') and 'Dans 45 j' in pg.inner_text('.pap .pc'), pg.inner_text('.pap')
+    with pg.expect_download() as d:
+        pg.click('[data-ics]')
+    ics = open(d.value.path(), encoding='utf-8').read()
+    assert ics.startswith('BEGIN:VCALENDAR') and 'TRIGGER:-P60D' in ics and 'DTSTART;VALUE=DATE:' + DUE.replace('-', '') in ics and 'SUMMARY:Papio : fin de Passeport de Mounir' in ics, ics
+    pg.screenshot(path='/tmp/s6.png')
+    pg.click('#pBack'); pg.wait_for_timeout(300)
+    assert not pg.locator('#papio.open').count() and '1 à renouveler' in pg.inner_text('#hPapio')
+    pg.click('#hPapio'); pg.click('#pStop'); pg.wait_for_timeout(500)
+    assert not pg.locator('#papio.open').count() and pg.input_value('#inp').startswith('Aide-moi à résilier')
     b.close()
 srv.terminate()
 print('ERRORS:', errs or 'none')
