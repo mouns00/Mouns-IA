@@ -1,7 +1,7 @@
 // Service worker de MOUNS : garde l'appli disponible hors ligne.
 // La bêta (/beta/) a son propre cache, pour ne jamais effacer celui de la production.
 const P = self.registration.scope.includes('/beta/') ? 'mouns-beta-' : 'mouns-v';
-const C = P + '10';
+const C = P + '11';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/vendor/nostr.bundle.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
 self.addEventListener('install', e => {
@@ -27,4 +27,9 @@ self.addEventListener('fetch', e => {
     // Bibliothèques et police : copie locale d'abord.
     e.respondWith(caches.match(req).then(m => m || fetch(req).then(r => { keep(req, r.clone()); return r; })));
   }
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => l.length ? l[0].focus() : clients.openWindow(self.registration.scope)));
 });

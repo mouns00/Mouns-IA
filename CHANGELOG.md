@@ -1,5 +1,12 @@
 # Journal des versions de MOUNS
 
+## 2.9 bêta (voix en continu, partage, arrière-plan, Papio renforcé)
+- Voix plus humaine et plus rapide : MOUNS parle dès la première phrase, la suite se prépare pendant qu'il parle (mode vocal et lecture automatique).
+- Réponses plus intelligentes : le Génie devient le cerveau par défaut une fois Pollinations connecté ; il réfléchit plus sur les longues questions ; les questions d'actualité passent par Turbo avec recherche web.
+- Arrière-plan : l'écran reste allumé pendant que MOUNS travaille ; notification quand la réponse est prête si tu as quitté l'appli (option dans Réglages) ; bouton « Continuer » si une réponse a été coupée.
+- Partage : « Partager MOUNS » dans le menu (lien et APK), bouton « Partager » sous chaque réponse et chaque image.
+- Papio : dates lues dans tous les formats (20/01/2027…), bouton Renouveler, Garantie ou Résilier sur chaque papier, rappel à l'ouverture pour ce qui expire dans moins de 30 jours, fichier agenda plus conforme.
+
 ## 2.8 bêta (sans clé)
 - Mode « Gratuit » : sans clé ni compte, MOUNS répond tout de suite (Pollinations anonyme, texte) et dessine des images. Débit limité : en cas d'attente, MOUNS fait la queue quelques secondes.
 - Si le mode gratuit est refusé, MOUNS ouvre les Réglages sur « Connecter Pollinations » (gratuit, sans code à copier).

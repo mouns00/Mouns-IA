@@ -59,7 +59,7 @@ def pol(route):
     if '/v1/chat/completions' in r.url:
         bd = json.loads(r.post_data); pbody.append(bd)
         if not bd.get('stream'):
-            doc = {"magasin": "Carrefour", "date": TODAY, "total": 23.5, "categorie": "courses"} if 'magasin' in r.post_data else {"nom": "Passeport de Mounir", "type": "passport", "date_fin": DUE, "note": "À renouveler en mairie."}
+            doc = {"magasin": "Carrefour", "date": TODAY, "total": 23.5, "categorie": "courses"} if 'magasin' in r.post_data else {"nom": "Passeport de Mounir", "type": "passport", "date_fin": datetime.date.fromisoformat(DUE).strftime("%d/%m/%Y"), "note": "À renouveler en mairie."}
             return route.fulfill(status=200, headers={**CORS, 'content-type': 'application/json'}, body=json.dumps({"choices": [{"message": {"content": "Voici : " + json.dumps(doc)}}]}))
         ch = [{"choices": [{"delta": {"content": "Génie "}}]}, {"choices": [{"delta": {"content": "**répond**"}}]}]
         if 'Retiens' in str(bd['messages'][-1]['content']):
@@ -278,6 +278,40 @@ with sync_playwright() as p:
     assert pg.locator('.mlist button').count() == 6
     pg.click('.mlist button[data-i="1"]'); pg.wait_for_timeout(500)
     assert not pg.locator('#mod.open').count() and pg.input_value('#inp').startswith('Explique-moi simplement mes impôts')
+    # 2.9 : partage, Papio à la main (ajout, modification, suppression, renouvellement), question d'actualité vers Turbo
+    pg.click('#bMenu'); pg.wait_for_selector('#histSheet.open'); pg.click('#bShare'); pg.wait_for_timeout(300)
+    shared = pg.evaluate("navigator.clipboard.readText()")
+    assert 'http://localhost:8123/' in shared and 'MOUNS-AI.apk' in shared, shared
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    pg.click('#bMenu'); pg.wait_for_selector('#histSheet.open'); pg.click('#bPapio'); pg.wait_for_selector('#papio.open #pHand')
+    n0 = pg.locator('.pap').count()
+    later = (datetime.date.today() + datetime.timedelta(days=100)).isoformat()
+    pg.click('#pHand'); pg.fill('#pName', 'Assurance auto'); pg.select_option('#pKind', 'insurance'); pg.fill('#pDate', later); pg.click('#pSave')
+    pg.wait_for_function("document.querySelectorAll('.pap').length===%d" % (n0 + 1))
+    row = pg.locator('.pap', has_text='Assurance auto')
+    assert 'Valable' in row.inner_text()
+    row.locator('[data-ed]').click(); pg.fill('#pNote', 'Contrat 123'); pg.click('#pSave'); pg.wait_for_selector('.pap >> text=Contrat 123')
+    pg.once('dialog', lambda dg: dg.accept())
+    pg.locator('.pap', has_text='Assurance auto').locator('[data-ed]').click(); pg.click('#pDel')
+    pg.wait_for_function("document.querySelectorAll('.pap').length===%d" % n0)
+    assert not any(x['name'] == 'Assurance auto' for x in json.loads(pg.evaluate("localStorage.getItem('mouns.papio')")))
+    pg.click('.pap [data-renew]'); pg.wait_for_function("document.querySelectorAll('.msg.m .mact').length>=1", timeout=8000)
+    assert not pg.locator('#papio.open').count() and 'renouveler' in str([x for x in pbody if x.get('stream')][-1]['messages'][-1]['content'])
+    assert pg.locator('.mact [data-a=share]').count() >= 1
+    pg.evaluate("localStorage.setItem('mouns.settings', JSON.stringify({pol:'sk_NEW',groq:'gsk_T',web:true,brainOn:'pol'}))"); pg.reload(); pg.wait_for_selector('.hello')
+    assert pg.inner_text('#modeTxt') == 'Génie'
+    ng = len(gcap)
+    pg.fill('#inp', "Quoi de neuf aujourd'hui ?"); pg.dispatch_event('#inp', 'input'); pg.click('#bSend')
+    pg.wait_for_selector('.msg.m .mact', timeout=8000)
+    assert len(gcap) > ng and 'tools' in gcap[ng], 'question d actualite -> Turbo avec recherche'
+    pg.evaluate("localStorage.setItem('mouns.settings', JSON.stringify({pol:'sk_NEW',read:true,brainOn:'pol',voice:'fr-FR-Soleil'}))"); pg.reload(); pg.wait_for_selector('.hello')
+    nv = len([x for x in pbody if 'voice' in x])
+    pg.fill('#inp', 'Explique-moi'); pg.dispatch_event('#inp', 'input'); pg.click('#bSend'); pg.wait_for_selector('.msg.m .mact', timeout=8000)
+    for _ in range(30):
+        if len([x for x in pbody if 'voice' in x]) > nv: break
+        pg.wait_for_timeout(100)
+    said = [x['input'] for x in pbody if 'voice' in x][nv:]
+    assert said == ['Génie répond'], said
     b.close()
 srv.terminate()
 print('ERRORS:', errs or 'none')
