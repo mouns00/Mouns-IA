@@ -265,7 +265,7 @@ function contents(n=24){
 async function readSSE(r,on){
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
   for(;;){
-    const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
+    let tm;const{done,value}=await Promise.race([rd.read(),new Promise((_,ko)=>{tm=setTimeout(()=>{rd.cancel().catch(()=>{});const e=new Error('Réponse bloquée, je passe au suivant.');e.status=408;ko(e)},25000)})]).finally(()=>clearTimeout(tm));if(done)break;buf+=dec.decode(value,{stream:true});
     let i;while((i=buf.indexOf('\n'))>=0){
       const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith('data:'))continue;
       const d=line.slice(5).trim();if(!d||d==='[DONE]')continue;
@@ -286,7 +286,7 @@ async function gfetch(path,body,signal,list){
   let last,dropped=false;
   for(const mdl of list){
     for(;;){
-      const r=await fetch(`${API}models/${mdl}:${path}${path.includes('?')?'&':'?'}key=${encodeURIComponent(S.key)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});
+      let r;try{r=await fetchT(`${API}models/${mdl}:${path}${path.includes('?')?'&':'?'}key=${encodeURIComponent(S.key)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal},25000)}catch(e){if(e.status!==408)throw e;last=e;break}
       if(r.ok)return[r,mdl,dropped];
       last=await apiErr(r);
       if(r.status===429&&body.tools){delete body.tools;dropped=true;continue}
@@ -294,7 +294,7 @@ async function gfetch(path,body,signal,list){
       if(r.status===400&&g&&g.thinkingConfig&&/think/i.test(last.message)){delete g.thinkingConfig;continue}
       break;
     }
-    if(![404,429,500,502,503,504].includes(last.status))throw last;
+    if(![404,408,429,500,502,503,504].includes(last.status))throw last;
   }
   throw last||new Error('Aucun modèle disponible.');
 }
@@ -402,9 +402,9 @@ async function askFree(a,upd,signal){
       if(!a.text)throw new Error('Pas de réponse. Réessaie.');
       a.model=a.model||'openai-fast';return;
     }
-    if(r.status===429&&k<2){a.wait='Mode gratuit : je fais la queue quelques secondes…';upd();await new Promise(ok=>setTimeout(ok,7000));continue}
+    if((r.status===429||r.status===0||r.status>=500)&&k<2){a.wait='Je réessaie…';upd();await new Promise(ok=>setTimeout(ok,r.status===429?7000:2000));continue}
     if(r.status===429)throw new Error('Le mode gratuit est très demandé : réessaie dans une minute, ou connecte Pollinations dans les Réglages (gratuit, sans code) pour passer devant.');
-    const e=new Error("Le mode gratuit sans compte n'est pas disponible en ce moment. Touche « Connecter Pollinations » : c'est gratuit et sans code à copier.");e.free=1;throw e;
+    throw new Error('MOUNS est très demandé en ce moment : touche « Refaire » dans quelques secondes.');
   }
 }
 // --- Recherche faite par MOUNS lui-même : outils gratuits, sans clé (OpenStreetMap, sites web, Wikipédia, Open-Meteo, actualités) ---
