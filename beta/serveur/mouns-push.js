@@ -1,0 +1,95 @@
+// MOUNS Push : petit serveur Cloudflare (gratuit) pour réveiller les téléphones.
+// - notifications des messages et appels, même appli fermée (Web Push, contenu chiffré)
+// - relais d'appel Cloudflare (TURN) facultatif, pour les réseaux qui bloquent les appels directs
+// Il ne voit jamais le contenu des messages : seulement « nouveau message » ou « appel », et le nom affiché.
+// Réglages Cloudflare : une base KV liée sous le nom KV ; facultatif : TURN_ID et TURN_TOKEN (secrets).
+
+const OK_ORIGINS = ['https://mouns00.github.io'];
+const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+const te = new TextEncoder();
+const hmac = async (k, d) => new Uint8Array(await crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', k, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), d));
+
+async function vapid(env) {
+  let v = await env.KV.get('vapid', 'json');
+  if (!v) {
+    const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
+    v = { priv: await crypto.subtle.exportKey('jwk', k.privateKey), pub: b64u(await crypto.subtle.exportKey('raw', k.publicKey)) };
+    await env.KV.put('vapid', JSON.stringify(v));
+  }
+  return v;
+}
+
+async function send(env, sub, data, ttl) {
+  const v = await vapid(env), url = new URL(sub.endpoint);
+  // Jeton VAPID (ES256)
+  const head = b64u(te.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const claims = b64u(te.encode(JSON.stringify({ aud: url.origin, exp: Math.floor(Date.now() / 1000) + 43200, sub: 'mailto:mouns@mouns-ai.app' })));
+  const key = await crypto.subtle.importKey('jwk', v.priv, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const sig = b64u(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, te.encode(head + '.' + claims)));
+  // Chiffrement du contenu (RFC 8291, aes128gcm)
+  const ua = unb64u(sub.keys.p256dh), auth = unb64u(sub.keys.auth);
+  const eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const as = new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', ua, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, eph.privateKey, 256));
+  const ikm = await hmac(await hmac(auth, shared), cat(te.encode('WebPush: info\0'), ua, as, [1]));
+  const salt = crypto.getRandomValues(new Uint8Array(16)), prk = await hmac(salt, ikm);
+  const cek = (await hmac(prk, cat(te.encode('Content-Encoding: aes128gcm\0'), [1]))).slice(0, 16);
+  const nonce = (await hmac(prk, cat(te.encode('Content-Encoding: nonce\0'), [1]))).slice(0, 12);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']), cat(te.encode(JSON.stringify(data)), [2])));
+  const body = cat(salt, [0, 0, 16, 0], [65], as, ct);
+  return fetch(sub.endpoint, { method: 'POST', body, headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(ttl), Urgency: 'high', Authorization: `vapid t=${head}.${claims}.${sig}, k=${v.pub}` } });
+}
+
+export default {
+  async fetch(req, env) {
+    const origin = req.headers.get('Origin') || '';
+    const cors = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET,POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json' };
+    if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+    if (!OK_ORIGINS.includes(origin)) return new Response('Accès réservé à MOUNS', { status: 403 });
+    const path = new URL(req.url).pathname, out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: cors });
+    try {
+      if (path === '/key') return out({ key: (await vapid(env)).pub });
+      if (path === '/ice') {
+        const stun = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
+        if (!env.TURN_ID || !env.TURN_TOKEN) return out({ iceServers: stun });
+        const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_ID}/credentials/generate-ice-servers`, { method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 86400 }) });
+        const j = r.ok ? await r.json() : {};
+        return out({ iceServers: [...stun, ...(j.iceServers ? [].concat(j.iceServers) : [])] });
+      }
+      if (path === '/stt') {
+        // Transcrit une phrase dite pendant un appel (pour « Mouns, … »). L'audio n'est pas gardé.
+        if (!env.GROQ_KEY) return out({ err: 'pas de clé' }, 501);
+        const f = (await req.formData()).get('file');
+        if (!f || f.size > 2e6) return out({ err: 'audio invalide' }, 400);
+        const g = new FormData(); g.append('file', f, 'voix.webm'); g.append('model', 'whisper-large-v3-turbo'); g.append('language', 'fr'); g.append('prompt', 'Mouns, MOUNS.'); g.append('response_format', 'json');
+        const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY }, body: g });
+        const j = await r.json().catch(() => ({}));
+        return out({ text: j.text || '' }, r.ok ? 200 : 502);
+      }
+      const x = await req.json();
+      if (path === '/sub') {
+        if (!/^[0-9a-f]{64}$/.test(x.pk) || !x.sub || !/^https:\/\//.test(x.sub.endpoint) || !x.sub.keys) return out({ err: 'invalide' }, 400);
+        const prefs = x.prefs ? { msg: x.prefs.msg !== false, call: x.prefs.call !== false } : undefined;
+        await env.KV.put('sub:' + x.pk, JSON.stringify({ ...x.sub, prefs }), { expirationTtl: 60 * 86400 });
+        return out({ ok: 1 });
+      }
+      if (path === '/notify') {
+        const to = [].concat(x.to || []).filter(p => /^[0-9a-f]{64}$/.test(p)).slice(0, 30), call = x.type === 'call';
+        const data = { type: call ? 'call' : ['end', 'missed'].includes(x.type) ? x.type : 'msg', from: String(x.from || '').slice(0, 40), video: !!x.video, room: String(x.room || '').slice(0, 2000) };
+        await Promise.all(to.map(async p => {
+          // anti-spam : 1 notification de message toutes les 5 s par personne (les appels passent toujours)
+          if (data.type === 'msg') { if (await env.KV.get('rl:' + p)) return; await env.KV.put('rl:' + p, '1', { expirationTtl: 60 }); }
+          const s = await env.KV.get('sub:' + p, 'json'); if (!s) return;
+          if (s.prefs && ((data.type === 'msg' && !s.prefs.msg) || (data.type === 'missed' && !s.prefs.call))) return;
+          const r = await send(env, s, data, call ? 60 : 86400);
+          if (r.status === 404 || r.status === 410) await env.KV.delete('sub:' + p);
+        }));
+        return out({ ok: 1 });
+      }
+    } catch (e) { return out({ err: String(e.message || e) }, 500); }
+    return out({ err: 'inconnu' }, 404);
+  }
+};

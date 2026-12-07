@@ -1,7 +1,7 @@
 // Service worker de MOUNS : garde l'appli disponible hors ligne.
 // La bêta (/beta/) a son propre cache, pour ne jamais effacer celui de la production.
 const P = self.registration.scope.includes('/beta/') ? 'mouns-beta-' : 'mouns-v';
-const C = P + '42';
+const C = P + '43';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/vendor/nostr.bundle.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
 self.addEventListener('install', e => {
@@ -36,6 +36,7 @@ self.addEventListener('push', e => {
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => {
     if (l.some(c => c.visibilityState === 'visible')) return; // l'appli ouverte s'en charge
     const call = d.type === 'call';
+    if (d.type === 'missed') return self.registration.getNotifications({ tag: 'mouns-call' }).then(n => { n.forEach(x => x.close()); return self.registration.showNotification('📵 Appel manqué', { body: (d.video ? 'Appel vidéo' : 'Appel vocal') + (d.from ? ' de ' + d.from : ''), icon: 'icon-192.png', badge: 'icon-192.png', tag: 'mouns-missed-' + (d.room || ''), renotify: true, data: { room: d.room } }); });
     return self.registration.showNotification(call ? (d.video ? '📹 Appel vidéo' : '📞 Appel') + (d.from ? ' de ' + d.from : '') : (d.from || 'MOUNS'), {
       body: call ? 'Touche pour répondre' : 'Nouveau message', icon: 'icon-192.png', badge: 'icon-192.png',
       tag: call ? 'mouns-call' : 'mouns-msg-' + (d.room || ''), renotify: true, requireInteraction: call,

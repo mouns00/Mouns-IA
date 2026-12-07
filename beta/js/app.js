@@ -168,7 +168,7 @@ async function shareMsg(m,btn){
 let wl=null;
 async function wake(on){try{if(on){if(!wl&&navigator.wakeLock&&!document.hidden){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}else if(wl){const w=wl;wl=null;await w.release()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&busy)wake(true)});
-function notifyMsg(room,m){try{if(S.pushOn||S.notif===false||Notification.permission!=='granted'||!navigator.serviceWorker)return;const who=m.ai?'MOUNS':nameOf(m.from);navigator.serviceWorker.ready.then(r=>r.showNotification(room.name||who,{body:(room.name?who+' : ':'')+(m.file?(m.file.voice?'🎤 Message vocal':'📎 Fichier'):m.text).slice(0,140),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-msg-'+room.id,renotify:true,data:{room:room.id}})).catch(()=>{})}catch(e){}}
+function notifyMsg(room,m){try{if(S.pushOn||S.nMsg===false||Notification.permission!=='granted'||!navigator.serviceWorker)return;const who=m.ai?'MOUNS':nameOf(m.from);navigator.serviceWorker.ready.then(r=>r.showNotification(room.name||who,{body:(room.name?who+' : ':'')+(m.file?(m.file.voice?'🎤 Message vocal':'📎 Fichier'):m.text).slice(0,140),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-msg-'+room.id,renotify:true,data:{room:room.id}})).catch(()=>{})}catch(e){}}
 // Notifications activées d'office : on demande l'accord au premier toucher.
 addEventListener('pointerdown',()=>{try{if(S.notif!==false&&Notification.permission==='default')Notification.requestPermission().then(p=>{S.notif=p==='granted';saveS();if(S.notif&&myPk)pushSetup();$('#sNotif').checked=S.notif})}catch(e){}},{once:true});
 function notifyDone(a){try{if(Notification.permission==='granted'&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification('MOUNS a répondu',{body:cleanSpeech(a.text||a.err||'Ta réponse est prête.').slice(0,140),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-done'})).catch(()=>{})}catch(e){}}
@@ -1031,15 +1031,21 @@ function loadNT(){return NT?Promise.resolve(NT):new Promise((ok,ko)=>{const s=do
 const npub=pk=>NT.nip19.npubEncode(pk);
 const nameOf=pk=>pk===myPk?(M.name||'Moi'):((M.contacts.find(c=>c.pk===pk)||{}).name||(M.names||{})[pk]||npub(pk).slice(0,12)+'…');
 function ensureRoom(members,subject){const id=[...new Set(members)].sort().join(',');if(!M.rooms[id])M.rooms[id]={id,members:id.split(','),name:subject||'',msgs:[],unread:0,t:0};else if(subject)M.rooms[id].name=subject;return M.rooms[id]}
+const streak=r=>{if(r.members.length!==2)return 0;const day=t=>Math.floor((t-new Date().getTimezoneOffset()*-60)/86400),d={};for(const m of r.msgs)if(!m.sys)(d[day(m.at)]=d[day(m.at)]||new Set).add(m.from);const two=k=>d[k]&&d[k].size>1;let k=day(Date.now()/1000);if(!two(k))k--;let n=0;while(two(k)){n++;k--}return n};
 const roomName=r=>r.name||r.members.filter(p=>p!==myPk).map(nameOf).join(', ')||'Moi';
 async function msgStart(){
   await loadNT();if(!M.nsec)return false;
   sk=NT.nip19.decode(M.nsec).data;myPk=NT.getPublicKey(sk);msgSweep();
   if(!pool)pool=new NT.SimplePool({enablePing:true,enableReconnect:true});
   pushSetup();
-  if(!mSub)mSub=pool.subscribeMany(relays(),{kinds:[1059],'#p':[myPk],since:Math.max(0,(M.since||Math.floor(Date.now()/1000))-3*86400)},{onevent:onWrap,onauth:t=>Promise.resolve(NT.finalizeEvent(t,sk))});
+  if(!mSub)msgSub();
   return true;
 }
+function msgSub(){
+  try{mSub&&mSub.close()}catch(e){}
+  mSub=pool.subscribeMany(relays(),{kinds:[1059],'#p':[myPk],since:Math.max(0,(M.since||Math.floor(Date.now()/1000))-3*86400)},{onevent:onWrap,onauth:t=>Promise.resolve(NT.finalizeEvent(t,sk))});
+}
+{let hid=0;const re=()=>{if(pool&&myPk&&!call)msgSub()};document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.now();else if(hid&&Date.now()-hid>15000)re()});addEventListener('online',re);setInterval(()=>{try{if(!document.hidden&&pool&&[...pool.listConnectionStatus().values()].filter(Boolean).length<1)re()}catch(e){}},30000)}
 function onWrap(ev){
   let r;try{r=NT.nip59.unwrapEvent(ev,sk)}catch(e){return}
   if((r.kind!==14&&r.kind!==15)||M.blocked.includes(r.pubkey))return;
@@ -1227,9 +1233,9 @@ function msgDraw(){
     $('#cInv').onclick=e=>invite(e.target);
     $('#cStart').onclick=()=>{const sel=[...b.querySelectorAll('.pick input:checked')].map(x=>x.value);if(!sel.length){toast('Choisis au moins un contact.');return}const r=ensureRoom([myPk,...sel],sel.length>1?($('#gName').value.trim()||'Groupe'):'');saveM();mRoom=r.id;mScreen='room';msgDraw()};
   }else if(mScreen==='room'){
-    const r=M.rooms[mRoom];r.unread=0;saveM();msgDot();
+    const r=M.rooms[mRoom];r.unread=0;r.missed=0;saveM();msgDot();
     const unknown=r.members.filter(p=>p!==myPk&&!M.contacts.some(c=>c.pk===p));
-    b.innerHTML='<p class="hint">Chiffré de bout en bout, photos et fichiers compris (stockés chiffrés sur nostr.download). Avec @MOUNS, les 20 derniers messages partent chez un fournisseur IA (Groq, Pollinations ou Google).</p>'+(r.ttl?`<p class="hint">⏱️ Messages éphémères : effacés après ${ttlName(r.ttl)}.</p>`:'')+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button></div></div>`:'')+(r.msgs.map((m,i)=>m.sys?`<p class="msys">${esc(m.text)}</p>`:`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}">${m.from!==myPk||m.ai?`<small>${m.ai?'MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}<div class="b">${m.file?fileHtml(m,i):esc(m.text).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u.length>42?u.slice(0,42)+'…':u}</a>`)}</div><small>${timeOf(m.at)}${m.exp?' · ⏱️':''}${m.ai?` <button type="button" class="mspk" data-say="${i}" aria-label="Écouter MOUNS">🔊</button>`:''}</small></div>`).join('')+(mWait.has(r.id)?'<div class="mm ai"><div class="b"><span class="dots"><i></i><i></i><i></i></span> MOUNS écrit…</div></div>':'')||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
+    b.innerHTML='<p class="hint">Chiffré de bout en bout, photos et fichiers compris (stockés chiffrés sur nostr.download). Avec @MOUNS, les 20 derniers messages partent chez un fournisseur IA (Groq, Pollinations ou Google).</p>'+(r.ttl?`<p class="hint">⏱️ Messages éphémères : effacés après ${ttlName(r.ttl)}.</p>`:'')+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button></div></div>`:'')+(r.msgs.map((m,i)=>m.sys?`<p class="msys${m.miss?' miss':''}">${esc(m.text)}${m.call?' · '+timeOf(m.at):''}</p>`:`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}">${m.from!==myPk||m.ai?`<small>${m.ai?'MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}<div class="b">${m.file?fileHtml(m,i):esc(m.text).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u.length>42?u.slice(0,42)+'…':u}</a>`)}</div><small>${timeOf(m.at)}${m.exp?' · ⏱️':''}${m.ai?` <button type="button" class="mspk" data-say="${i}" aria-label="Écouter MOUNS">🔊</button>`:''}</small></div>`).join('')+(mWait.has(r.id)?'<div class="mm ai"><div class="b"><span class="dots"><i></i><i></i><i></i></span> MOUNS écrit…</div></div>':'')||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
     const ua=$('#uAdd');if(ua)ua.onclick=()=>{for(const p of unknown){const n=(prompt('Prénom de ce contact ?',(M.names||{})[p]||'')||'').trim();if(n)M.contacts.push({pk:p,name:n})}saveM();msgDraw()};
     const ub=$('#uBlock');if(ub)ub.onclick=()=>{M.blocked.push(...unknown);delete M.rooms[mRoom];mRoom=null;mScreen='list';saveM();msgDraw()};
     b.querySelectorAll('[data-f]').forEach(el=>{const m=r.msgs[+el.dataset.f];if(m&&m.file)getFile(m.file).then(u=>{el.src=u}).catch(()=>el.replaceWith(Object.assign(document.createElement('span'),{className:'hint',textContent:'Fichier expiré ou introuvable.'})))});
@@ -1249,7 +1255,7 @@ function msgDraw(){
     $('#rDel').onclick=()=>{if(!confirm('Supprimer cette discussion de ton téléphone ?'))return;delete M.rooms[mRoom];mRoom=null;mScreen='list';saveM();msgDraw()};
   }else{
     const rooms=Object.values(M.rooms).sort((x,y)=>y.t-x.t);
-    b.innerHTML=rooms.map(r=>{const l=r.msgs.at(-1),o=r.members.filter(p=>p!==myPk),g=o.length>1;return `<button class="room" data-r="${esc(r.id)}"><span class="av2" style="background:${g?'var(--green)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span><div><b>${esc(roomName(r))}</b><span>${l?esc((l.ai?'MOUNS : ':'')+(l.file?(l.file.voice?'🎤 Message vocal':'📎 '+(l.file.name||'Fichier')):l.text)):'Nouvelle discussion'}</span></div><i class="rt">${l?timeOf(l.at):''}${r.unread?`<em>${r.unread}</em>`:''}</i></button>`}).join('')||`<div class="card"><b>Commence à discuter</b><p class="hint">Envoie ton lien d'invitation à un ami : en l'ouvrant, il arrive directement dans ta discussion. Tout est chiffré.</p><button class="big" id="eInvite">Inviter un ami</button><button class="big ghost" id="eAdd">J'ai un code ami</button></div>`;
+    b.innerHTML=rooms.map(r=>{const l=r.msgs.at(-1),o=r.members.filter(p=>p!==myPk),g=o.length>1;return `<button class="room" data-r="${esc(r.id)}"><span class="av2" style="background:${g?'var(--green)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span><div><b>${esc(roomName(r))}</b><span>${l?esc((l.ai?'MOUNS : ':'')+(l.file?(l.file.voice?'🎤 Message vocal':'📎 '+(l.file.name||'Fichier')):l.text)):'Nouvelle discussion'}</span></div><i class="rt">${l?timeOf(l.at):''}${r.unread?`<em>${r.unread}</em>`:''}</i>${streak(r)>1?`<i class="fire">🔥${streak(r)}</i>`:''}${r.missed?`<i class="miss">📵 ${r.missed}</i>`:''}</button>`}).join('')||`<div class="card"><b>Commence à discuter</b><p class="hint">Envoie ton lien d'invitation à un ami : en l'ouvrant, il arrive directement dans ta discussion. Tout est chiffré.</p><button class="big" id="eInvite">Inviter un ami</button><button class="big ghost" id="eAdd">J'ai un code ami</button></div>`;
     const ei=$('#eInvite');if(ei){ei.onclick=e=>invite(e.target);$('#eAdd').onclick=()=>{mScreen='new';msgDraw()}}
     b.querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>{mRoom=x.dataset.r;mScreen='room';msgDraw()});
   }
@@ -1338,6 +1344,7 @@ $('#pFile').onchange=async e=>{
 $('#pBack').onclick=closeL;
 $('#bShare').onclick=e=>shareApp(e.target);
 if(!('Notification' in window))$('#sNotif').parentElement.hidden=true;
+for(const[id,k]of[['sNMsg','nMsg'],['sNCall','nCall']]){const el=$('#'+id);el.checked=S[k]!==false;el.onchange=async()=>{S[k]=el.checked;saveS();if(el.checked&&window.Notification&&Notification.permission!=='granted')await Notification.requestPermission();pushSetup()}}
 $('#sNotif').addEventListener('change',async e=>{if(!e.target.checked)return;const p=await Notification.requestPermission();if(p!=='granted'){e.target.checked=false;S.notif=false;saveS();toast('Notifications refusées : autorise-les dans les réglages du téléphone.')}});
 $('#bPapio').onclick=()=>{papEdit=null;papDraw();switchL('#papio')};
 // --- Quotidien : budget, démarches, travail ---
@@ -1434,7 +1441,7 @@ async function pushSetup(){
     const reg=await navigator.serviceWorker.ready;
     let sub=await reg.pushManager.getSubscription();
     if(!sub){const k=(await (await fetchT(PUSH+'/key',{},8000)).json()).key,b=atob(k.replace(/-/g,'+').replace(/_/g,'/'));sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(b,c=>c.charCodeAt(0))})}
-    const r=await fetchT(PUSH+'/sub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pk:myPk,sub})},8000);
+    const r=await fetchT(PUSH+'/sub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pk:myPk,sub,prefs:{msg:S.nMsg!==false,call:S.nCall!==false}})},8000);
     S.pushOn=r.ok?1:0;saveS();
   }catch(e){S.pushOn=0;saveS()}
 }
@@ -1447,7 +1454,7 @@ function pushNotify(room,type,extra={}){
 let call=null,callTick=null;const callDone=new Set();
 async function iceServers(){try{const r=await fetchT(PUSH+'/ice',{},5000);if(r.ok)return(await r.json()).iceServers}catch(e){}return[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'}]}
 const sig=(room,o)=>msgSend(room,JSON.stringify(o),false,{tags:[['sys','call']]});
-const gathered=pc=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();const t=setTimeout(ok,3500);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);ok()}})});
+const gathered=pc=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();const t=setTimeout(ok,2500);let q=0;pc.addEventListener('icecandidate',e=>{if(!q&&e.candidate&&/ typ (srflx|relay)/.test(e.candidate.candidate)){q=setTimeout(()=>{clearTimeout(t);ok()},400)}});pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);ok()}})});
 async function getMedia(video,facing){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:video?{facingMode:facing||'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}:false})}
 // Débit vidéo adapté : HD à deux, plus léger en groupe pour que ça reste fluide.
 function tune(pc){for(const sd of pc.getSenders()){if(!sd.track||sd.track.kind!=='video')continue;const p=sd.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];p.encodings[0].maxBitrate=call&&call.room.members.length>2?700000:1500000;p.degradationPreference='balanced';sd.setParameters(p).catch(()=>{})}}
@@ -1472,9 +1479,10 @@ async function startCall(video){
   try{
     call.st=await getMedia(video);$('#kLocal').srcObject=call.st;
     await sig(room,{t:'ring',id:call.id,video});pushNotify(room,'call',{video});
-    call.state=room.members.length>2?'On appelle le groupe…':'Ça sonne…';callUI();
-    call.timer=setTimeout(()=>{if(call&&!Object.keys(call.peers).length)endCall(true,'Pas de réponse.')},45000);
-    {const c=call;c.rp=setInterval(()=>{if(call!==c||c.t0||Object.keys(c.peers).length)return clearInterval(c.rp);pushNotify(room,'call',{video})},12000)}
+    if(call&&!call.got)call.state=room.members.length>2?'On appelle le groupe…':'Appel en cours…';callUI();
+    call.timer=setTimeout(()=>{if(call&&!call.t0){pushNotify(room,'missed',{video});endCall(true,'Pas de réponse.')}},45000);
+    {const c=call;c.rp=setInterval(()=>{if(call!==c||c.t0)return clearInterval(c.rp);pushNotify(room,'call',{video});if(!c.got)sig(room,{t:'ring',id:c.id,video}).catch(()=>{})},10000)}
+    if(room.members.length===2)room.members.filter(p=>p!==myPk).forEach(p=>offerTo(p).catch(()=>{}));
   }catch(e){endCall(false,e.name==='NotAllowedError'?'Autorise le micro'+(video?' et la caméra':'')+' pour appeler.':'Appel impossible.')}
 }
 async function offerTo(pk){
@@ -1489,7 +1497,7 @@ function callSignal(from,members,txt,fresh){
   if(o.t==='ring'||o.t==='offer'&&!call){
     if(!fresh)return;
     if(call){if(call.id!==o.id&&room.members.length===2)sig(room,{t:'busy',id:o.id}).catch(()=>{});return}
-    call={room,id:o.id,video:!!o.video,inc:1,from,peers:{},facing:'user',early:o.t==='offer'?[[from,o.sdp]]:[],state:(o.video?'Appel vidéo':'Appel vocal')+' entrant…'};callUI();ring(true);
+    call={room,id:o.id,video:!!o.video,inc:1,from,peers:{},facing:'user',early:o.t==='offer'?[[from,o.sdp]]:[],state:(o.video?'Appel vidéo':'Appel vocal')+' entrant…'};callUI();ring(true);sig(room,{t:'got',id:o.id,to:from}).catch(()=>{});
     if(document.hidden&&!S.pushOn)try{navigator.serviceWorker.ready.then(r=>r.showNotification((o.video?'📹 Appel vidéo de ':'📞 Appel de ')+nameOf(from),{body:'Touche pour répondre',icon:'icon-192.png',tag:'mouns-call',requireInteraction:true,vibrate:[800,400,800,400,800],actions:[{action:'accept',title:'✅ Répondre'},{action:'decline',title:'❌ Refuser'}],data:{room:room.id,call:true}}))}catch(e){}
     call.timer=setTimeout(()=>{if(call&&!call.joined)endCall(false,'Appel manqué.')},45000);
     if(autoAcc&&autoAcc.room===room.id&&Date.now()<autoAcc.until){autoAcc=null;acceptCall()}
@@ -1497,13 +1505,14 @@ function callSignal(from,members,txt,fresh){
     return;
   }
   if(!call||call.id!==o.id)return;
+  if(o.t==='got'){if(!call.got&&!call.t0){call.got=1;call.state='Ça sonne…';callUI()}return}
   if(o.t==='offer'){if(!call.joined){call.early.push([from,o.sdp]);return}answerOffer(from,o.sdp)}
   else if(o.t==='join'&&call.joined&&from!==myPk){offerTo(from).catch(()=>{});if(call.ai)sig(call.room,{t:'ai',id:call.id,on:1,to:from}).catch(()=>{})}
   else if(o.t==='ai'&&call.joined){if(!!o.on!==!!call.ai){aiListen(!!o.on);toast(o.on?'🦊 '+nameOf(from)+' a activé MOUNS : dites « Mouns, … ».':'🦊 '+nameOf(from)+' a coupé MOUNS.')}}
   else if(o.t==='answer'){const pc=call.peers[from];if(pc&&pc.signalingState==='have-local-offer')pc.setRemoteDescription({type:'answer',sdp:o.sdp}).catch(()=>dropPeer(from,''))}
   else if(o.t==='leave'||o.t==='decline'||o.t==='busy'){
-    if(call.peers[from])dropPeer(from,nameOf(from)+' a quitté l\'appel.');
-    else if(room.members.length===2)endCall(false,o.t==='busy'?'Occupé.':o.t==='decline'?'Appel refusé.':'Appel terminé.');
+    if(room.members.length===2&&(!call.t0||o.t==='leave'))endCall(false,call.inc&&!call.joined?'Appel manqué.':o.t==='busy'?'Occupé.':o.t==='decline'?'Appel refusé.':'Appel terminé.');
+    else if(call.peers[from])dropPeer(from,nameOf(from)+' a quitté l\'appel.');
   }
 }
 async function answerOffer(from,sdp){
@@ -1520,8 +1529,19 @@ async function acceptCall(){
     clearTimeout(call.timer);call.timer=setTimeout(()=>{if(call&&!call.t0)endCall(true,'Connexion impossible : réseau trop fermé.')},30000);
   }catch(e){endCall(true,e.name==='NotAllowedError'?'Autorise le micro'+(call&&call.video?' et la caméra':'')+' pour répondre.':'Appel impossible.')}
 }
+const dur=ms=>{const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function callLog(c,msg){
+  const k=(c.video?'📹 Appel vidéo':'📞 Appel vocal'),r=c.room,now=Math.floor(Date.now()/1000);let t,miss=0;
+  if(c.t0)t=k+' · '+dur(Date.now()-c.t0);
+  else if(c.inc){if(c.joined)t=k+' · connexion impossible';else if(c.declined)t=k+' refusé';else{t='📵 '+k.slice(3)+' manqué de '+nameOf(c.from);miss=1}}
+  else t=k+(msg==='Pas de réponse.'?' · pas de réponse':msg==='Appel refusé.'?' · refusé':msg==='Occupé.'?' · occupé':' · annulé');
+  r.msgs.push({id:'call-'+c.id,from:c.inc?c.from:myPk,text:t,at:now,sys:1,call:1,miss});r.t=Math.max(r.t,now);
+  if(miss){r.missed=(r.missed||0)+1;const seen=mRoom===r.id&&mScreen==='room'&&!document.hidden;if(!seen)r.unread++;
+    if(S.nCall!==false&&(document.hidden||!seen)&&window.Notification&&Notification.permission==='granted')try{navigator.serviceWorker.ready.then(g=>g.showNotification('📵 Appel manqué',{body:(c.video?'Appel vidéo':'Appel vocal')+' de '+nameOf(c.from),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-missed-'+r.id,renotify:true,data:{room:r.id}}))}catch(e){}}
+  saveM();msgDraw();msgDot();
+}
 function endCall(tell,msg){
-  if(!call)return;aiListen(false);duck(false);const c=call;call=null;callDone.add(c.id);ring(false);clearTimeout(c.timer);clearInterval(callTick);
+  if(!call)return;aiListen(false);duck(false);const c=call;if(tell&&c.inc&&!c.joined)c.declined=1;try{callLog(c,msg)}catch(e){}call=null;callDone.add(c.id);ring(false);clearTimeout(c.timer);clearInterval(callTick);
   clearInterval(c.rp);
   if(tell){const o={t:c.joined?'leave':'decline',id:c.id};sig(c.room,o).catch(()=>{});setTimeout(()=>sig(c.room,o).catch(()=>{}),2000)}
   try{c.st&&c.st.getTracks().forEach(t=>t.stop());Object.values(c.peers).forEach(pc=>pc.close())}catch(e){}

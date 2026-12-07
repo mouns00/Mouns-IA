@@ -350,3 +350,5 @@ footer{border-top:0;background:transparent}
 #callView.swap #kLocal{inset:0;top:0;right:0;width:100%;max-width:none;height:100%;border-radius:0;z-index:1}
 #callView.swap #kGrid{inset:auto;top:14px;right:14px;width:30vw;max-width:170px;height:42vw;max-height:240px;border-radius:14px;overflow:hidden;z-index:3;box-shadow:0 4px 16px #000a}
 #kLocal,#callView.swap #kGrid{cursor:pointer}
+
+.room .fire,.room .miss{font-style:normal;font-size:12px;margin-left:6px;white-space:nowrap}.room .miss{color:#e5484d}.msys.miss{color:#e5484d;font-weight:600}
