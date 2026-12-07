@@ -1025,6 +1025,7 @@ const RELAYS_DEFAULT=['wss://relay.damus.io','wss://nos.lol','wss://relay.primal
 const GROUP_SYS="Tu es MOUNS, l'assistant IA de la messagerie MOUNS AI, invité dans une discussion entre amis. Réponds au dernier message qui t'appelle (@MOUNS), à la personne qui t'a appelé, dans la langue utilisée, en 1 à 4 phrases, utile et naturel, sans tableau ni titre. Ne révèle rien sur les participants que la discussion ne contient pas. Tu n'aides pas à blesser quelqu'un, à fabriquer des armes ou de la drogue, à pirater ou à arnaquer.";
 const M=Object.assign({nsec:'',name:'',contacts:[],rooms:{},since:0,blocked:[]},LS.get('msg',{}));
 const saveM=()=>LS.set('msg',M);
+let mFind='',mTab='all',mDraft='';
 let NT=null,pool=null,sk=null,myPk='',mSub=null,mRoom=null,mScreen='list';
 const relays=()=>S.relays&&S.relays.length?S.relays:RELAYS_DEFAULT;
 function loadNT(){return NT?Promise.resolve(NT):new Promise((ok,ko)=>{const s=document.createElement('script');s.src='js/vendor/nostr.bundle.js';s.onload=()=>{NT=window.NostrTools;ok(NT)};s.onerror=()=>ko(new Error('Messagerie indisponible : vérifie ta connexion.'));document.head.appendChild(s)})}
@@ -1032,6 +1033,11 @@ const npub=pk=>NT.nip19.npubEncode(pk);
 const nameOf=pk=>pk===myPk?(M.name||'Moi'):((M.contacts.find(c=>c.pk===pk)||{}).name||(M.names||{})[pk]||npub(pk).slice(0,12)+'…');
 function ensureRoom(members,subject){const id=[...new Set(members)].sort().join(',');if(!M.rooms[id])M.rooms[id]={id,members:id.split(','),name:subject||'',msgs:[],unread:0,t:0};else if(subject)M.rooms[id].name=subject;return M.rooms[id]}
 const streak=r=>{if(r.members.length!==2)return 0;const day=t=>Math.floor((t-new Date().getTimezoneOffset()*-60)/86400),d={};for(const m of r.msgs)if(!m.sys)(d[day(m.at)]=d[day(m.at)]||new Set).add(m.from);const two=k=>d[k]&&d[k].size>1;let k=day(Date.now()/1000);if(!two(k))k--;let n=0;while(two(k)){n++;k--}return n};
+const dayN=()=>Math.floor((Date.now()/1000-new Date().getTimezoneOffset()*60)/86400);
+const sentToday=r=>{const k=dayN();return r.msgs.some(m=>!m.sys&&m.from===myPk&&Math.floor((m.at-new Date().getTimezoneOffset()*60)/86400)===k)};
+function daily(){const d=dayN(),c=M.daily||{};if(c.d===d)return;c.n=c.d===d-1?(c.n||1)+1:1;c.d=d;M.daily=c;saveM();if(c.n>1)toast(`🔥 ${c.n} jours d'affilée sur MOUNS ! Reviens demain pour garder ta série.`)}
+const hourglass=all=>{const h=all.filter(r=>streak(r)>0&&!sentToday(r));return h.length?`<p class="hint">⏳ Ne perds pas ta flamme avec ${esc(h.slice(0,3).map(roomName).join(', '))} : écris-lui avant minuit.</p>`:''};
+const CHAL=["Envoie la photo la plus drôle de ta galerie à un ami 📸","Décris ta journée en 3 emojis 😄","Si tu gagnais 1 million demain, tu fais quoi en premier ? 💰","Ton son du moment ? Envoie un vocal qui le chante 🎤","Quel super-pouvoir tu choisirais ? 🦸","Envoie une photo de ce que tu vois là, maintenant 👀","Raconte ton pire fou rire 😂","Ton plat préféré, en une photo ou un mot 🍕","Si on partait en voyage demain, on va où ? ✈️","Pose une question à MOUNS et partage sa réponse 🦊","Quel film tu regarderais encore 10 fois ? 🎬","Envoie un vocal de 5 secondes : ton meilleur cri de victoire 🏆","Donne un surnom à ton ami et explique pourquoi 😏","Ton objectif de la semaine ? On se tient au courant 💪","Vrai ou faux : raconte un truc incroyable, l'autre devine 🤔","Quel jeu vidéo tu conseilles en ce moment ? 🎮","Montre ton fond d'écran 📱","Ta chanson pour te motiver, partage-la 🔊","Si tu étais un animal, tu serais lequel ? 🦊","Fais deviner un film avec seulement des emojis 🎥","Le meilleur conseil qu'on t'ait donné ? 🙏"];
 const roomName=r=>r.name||r.members.filter(p=>p!==myPk).map(nameOf).join(', ')||'Moi';
 async function msgStart(){
   await loadNT();if(!M.nsec)return false;
@@ -1214,7 +1220,7 @@ const timeOf=s=>{const d=new Date(s*1000),n=new Date(),h=d.toLocaleTimeString('f
 function msgDraw(){
   if(!$('#msgView').classList.contains('open'))return;
   const b=$('#mBody');if(!M.nsec)mScreen='setup';
-  $('#mForm').hidden=mScreen!=='room';$('#mMe').hidden=$('#mNew').hidden=!M.nsec||mScreen==='room'||mScreen==='info';$('#mInfo').hidden=mScreen!=='room';{const r=mScreen==='room'&&M.rooms[mRoom];$('#mCallA').hidden=$('#mCallV').hidden=!(r&&r.members.length===2)}$('#gvBar').hidden=!(gv&&mScreen==='room');
+  $('#mForm').hidden=mScreen!=='room';$('#mMe').hidden=$('#mNew').hidden=!M.nsec||mScreen==='room'||mScreen==='info';$('#mInfo').hidden=mScreen!=='room';{const r=mScreen==='room'&&M.rooms[mRoom];$('#mCallA').hidden=$('#mCallV').hidden=!(r&&r.members.length<=5)}$('#gvBar').hidden=!(gv&&mScreen==='room');
   $('#mTitle').textContent=mScreen==='room'?roomName(M.rooms[mRoom]):mScreen==='info'?'Infos de la discussion':mScreen==='me'?'Mon profil':mScreen==='new'?'Nouvelle discussion':'Messages';
   if(mScreen==='setup'){
     const inv=pendingInvite();
@@ -1254,10 +1260,32 @@ function msgDraw(){
     $('#rSpeak').onchange=e=>{r.speak=e.target.checked;saveM()};
     $('#rDel').onclick=()=>{if(!confirm('Supprimer cette discussion de ton téléphone ?'))return;delete M.rooms[mRoom];mRoom=null;mScreen='list';saveM();msgDraw()};
   }else{
-    const rooms=Object.values(M.rooms).sort((x,y)=>y.t-x.t);
-    b.innerHTML=rooms.map(r=>{const l=r.msgs.at(-1),o=r.members.filter(p=>p!==myPk),g=o.length>1;return `<button class="room" data-r="${esc(r.id)}"><span class="av2" style="background:${g?'var(--green)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span><div><b>${esc(roomName(r))}</b><span>${l?esc((l.ai?'MOUNS : ':'')+(l.file?(l.file.voice?'🎤 Message vocal':'📎 '+(l.file.name||'Fichier')):l.text)):'Nouvelle discussion'}</span></div><i class="rt">${l?timeOf(l.at):''}${r.unread?`<em>${r.unread}</em>`:''}</i>${streak(r)>1?`<i class="fire">🔥${streak(r)}</i>`:''}${r.missed?`<i class="miss">📵 ${r.missed}</i>`:''}</button>`}).join('')||`<div class="card"><b>Commence à discuter</b><p class="hint">Envoie ton lien d'invitation à un ami : en l'ouvrant, il arrive directement dans ta discussion. Tout est chiffré.</p><button class="big" id="eInvite">Inviter un ami</button><button class="big ghost" id="eAdd">J'ai un code ami</button></div>`;
+    daily();
+    // chaque ami a sa ligne, même sans discussion ; les groupes affichent tous les prénoms
+    for(const c of M.contacts)if(!M.blocked.includes(c.pk))ensureRoom([myPk,c.pk]);
+    const all=Object.values(M.rooms).sort((x,y)=>(y.t||0)-(x.t||0)),q=(mFind||'').toLowerCase();
+    const rooms=all.filter(r=>!q||roomName(r).toLowerCase().includes(q)||r.members.some(p=>nameOf(p).toLowerCase().includes(q)));
+    const tab=mTab||'all',shown=rooms.filter(r=>tab==='all'||(tab==='g'?r.members.length>2:r.members.length===2));
+    const dd=dayN(),cs=M.daily||{},ch=CHAL[dd%CHAL.length];
+    const ico=(k,i,t)=>`<button type="button" class="qa" data-a="${k}" aria-label="${t}">${i}</button>`;
+    const row=r=>{const l=r.msgs.at(-1),o=r.members.filter(p=>p!==myPk),g=o.length>1,st=streak(r),hg=st&&!sentToday(r);
+      const sub=g?o.map(nameOf).join(', '):l?(l.from===myPk&&!l.sys?'Toi : ':'')+(l.ai?'MOUNS : ':'')+(l.file?(l.file.voice?'🎤 Message vocal':'📎 '+(l.file.name||'Fichier')):l.text):'Dis-lui bonjour 👋';
+      return `<div class="room${r.unread?' new':''}" data-r="${esc(r.id)}"><span class="av2${r.unread?' ring':''}" style="background:${g?'linear-gradient(135deg,#1f9d55,#0e7490)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span><div class="rinfo"><b>${esc(roomName(r))}${st>1?` <i class="fire">🔥${st}${hg?'⏳':''}</i>`:''}</b><span>${esc(sub)}</span><small>${l?timeOf(l.at):''}${r.unread?` · <em>${r.unread} nouveau${r.unread>1?'x':''}</em>`:''}${r.missed?` · <i class="miss">📵 ${r.missed}</i>`:''}</small></div><div class="qas">${ico('w','💬','Écrire')}${o.length<=4?ico('a','📞','Appeler')+ico('v','📹','Appel vidéo'):''}${ico('f','📎','Envoyer un fichier')}</div></div>`};
+    b.innerHTML=`<div class="dcard"><div class="dtop"><b>🦊 Défi du jour</b><span class="dstreak" title="Jours d'affilée sur MOUNS">🔥 ${cs.n||1} jour${(cs.n||1)>1?'s':''}</span></div><p>${esc(ch)}</p><div class="tools"><button class="tb run" id="dGo">Lancer le défi à un ami</button><button class="tb" id="dAi">Demander à MOUNS</button></div>${hourglass(all)}</div>
+<input id="mFind" class="mfind" placeholder="🔎 Chercher un ami ou un groupe" value="${esc(mFind||'')}" autocomplete="off">
+<div class="mtabs">${[['all','Tout'],['f','Amis'],['g','Groupes']].map(([k,t])=>`<button type="button" data-t="${k}" class="${tab===k?'on':''}">${t}</button>`).join('')}<button type="button" id="mGrp">＋ Groupe</button></div>
+<div class="room mouns" id="mAiRow"><span class="av2">🦊</span><div class="rinfo"><b>MOUNS AI</b><span>Ton IA : pose une question, crée une image, une vidéo…</span></div><div class="qas"><button type="button" class="qa">💬</button></div></div>`
+      +(shown.map(row).join('')||(all.length?'<p class="hint">Personne ici pour le moment.</p>':`<div class="card"><b>Commence à discuter</b><p class="hint">Envoie ton lien d'invitation à un ami : en l'ouvrant, il arrive directement dans ta discussion. Tout est chiffré.</p><button class="big" id="eInvite">Inviter un ami</button><button class="big ghost" id="eAdd">J'ai un code ami</button></div>`));
     const ei=$('#eInvite');if(ei){ei.onclick=e=>invite(e.target);$('#eAdd').onclick=()=>{mScreen='new';msgDraw()}}
-    b.querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>{mRoom=x.dataset.r;mScreen='room';msgDraw()});
+    const f=$('#mFind');f.oninput=()=>{mFind=f.value;const p=f.selectionStart;msgDraw();const g=$('#mFind');g.focus();g.setSelectionRange(p,p)};
+    b.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{mTab=x.dataset.t;msgDraw()});
+    $('#mGrp').onclick=()=>{mScreen='new';msgDraw()};
+    $('#mAiRow').onclick=()=>closeL();
+    $('#dGo').onclick=()=>{mDraft='🦊 Défi du jour : '+ch;toast('Choisis un ami 👇 le défi est prêt à envoyer.')};
+    $('#dAi').onclick=()=>{closeL();setTimeout(()=>{const i=$('#inp');if(i){i.value=ch;i.focus()}},300)};
+    b.querySelectorAll('.room[data-r]').forEach(x=>x.onclick=e=>{const a=(e.target.closest('[data-a]')||{}).dataset?.a||'w';mRoom=x.dataset.r;mScreen='room';msgDraw();
+      if(a==='a')startCall(false);else if(a==='v')startCall(true);else if(a==='f')$('#mFile').click();
+      else if(mDraft){$('#mInp').value=mDraft;mDraft='';$('#mInp').focus()}});
   }
 }
 $('#bMsg').onclick=async()=>{goL('#msgView');mScreen='list';mRoom=null;$('#mBody').innerHTML='<p class="hint">Chargement…</p>';try{await msgStart()}catch(e){$('#mBody').innerHTML=`<p class="err">${esc(e.message)}</p>`;return}applyInvite();msgDraw()};
@@ -1481,7 +1509,7 @@ async function startCall(video){
     await sig(room,{t:'ring',id:call.id,video});pushNotify(room,'call',{video});
     if(call&&!call.got)call.state=room.members.length>2?'On appelle le groupe…':'Appel en cours…';callUI();
     call.timer=setTimeout(()=>{if(call&&!call.t0){pushNotify(room,'missed',{video});endCall(true,'Pas de réponse.')}},45000);
-    {const c=call;c.rp=setInterval(()=>{if(call!==c||c.t0)return clearInterval(c.rp);pushNotify(room,'call',{video});if(!c.got)sig(room,{t:'ring',id:c.id,video}).catch(()=>{})},10000)}
+    {const c=call;c.rp=setInterval(()=>{if(call!==c||c.t0)return clearInterval(c.rp);pushNotify(room,'call',{video});if(!c.got&&(c.n=(c.n||0)+1)%2===0)sig(room,{t:'ring',id:c.id,video}).catch(()=>{})},5000)}
     if(room.members.length===2)room.members.filter(p=>p!==myPk).forEach(p=>offerTo(p).catch(()=>{}));
   }catch(e){endCall(false,e.name==='NotAllowedError'?'Autorise le micro'+(video?' et la caméra':'')+' pour appeler.':'Appel impossible.')}
 }
@@ -1558,14 +1586,24 @@ function callUI(){
   const ringing=c.inc&&!c.joined;$('#kAcc').hidden=!ringing;$('#kMic').hidden=$('#kSpk').hidden=$('#kChat').hidden=$('#kAi').hidden=ringing;$('#kCam').hidden=$('#kFlip').hidden=ringing||!c.video;
   $('#kHang').textContent=ringing?'Refuser':'Raccrocher';
 }
-let ringT=null,ringCtx=null;
+let ringT=null,ringCtx=null,ringA=null,ringU='';
+// Sonnerie MOUNS (mi-sol-si-mi ×2) fabriquée en fichier WAV, jouée en boucle comme une vraie sonnerie
+function ringFile(){if(ringU)return ringU;const sr=22050,L=sr*2.6|0,d=new DataView(new ArrayBuffer(44+L*2)),w=(o,t)=>[...t].forEach((c,i)=>d.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');d.setUint32(4,36+L*2,1);w(8,'WAVEfmt ');d.setUint32(16,16,1);d.setUint16(20,1,1);d.setUint16(22,1,1);d.setUint32(24,sr,1);d.setUint32(28,sr*2,1);d.setUint16(32,2,1);d.setUint16(34,16,1);w(36,'data');d.setUint32(40,L*2,1);
+  const notes=[[659,0],[784,.16],[988,.32],[1319,.48],[659,.9],[784,1.06],[988,1.22],[1319,1.38]];
+  for(let i=0;i<L;i++){const t=i/sr;let v=0;for(const[f,s0]of notes){const x=t-s0;if(x>=0&&x<.16){const tri=2*Math.abs(2*((x*f)%1)-1)-1;v+=tri*Math.min(1,x/.02)*Math.exp(-x*28)}}d.setInt16(44+i*2,Math.max(-1,Math.min(1,v*.8))*32767,1)}
+  return ringU=URL.createObjectURL(new Blob([d],{type:'audio/wav'}))}
+addEventListener('pointerdown',()=>{try{ringCtx=ringCtx||new AudioContext();if(ringCtx.state==='suspended')ringCtx.resume();if(!ringA){ringA=new Audio(ringFile());ringA.loop=true;ringA.volume=1;ringA.muted=true;ringA.play().then(()=>{if(!(call&&call.inc&&!call.joined)){ringA.pause();ringA.muted=false}}).catch(()=>{})}}catch(e){}},{capture:true});
 function ring(on){
   clearInterval(ringT);ringT=null;try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}
+  if(ringA){ringA.pause();ringA.currentTime=0}
   if(!on)return;
-  // Sonnerie MOUNS : petite mélodie montante (mi-sol-si-mi), deux fois, puis une pause
-  const beep=()=>{try{navigator.vibrate&&navigator.vibrate([300,150,300,150,600]);ringCtx=ringCtx||new AudioContext();const t0=ringCtx.currentTime;
-    [[659,0],[784,.16],[988,.32],[1319,.48],[659,.9],[784,1.06],[988,1.22],[1319,1.38]].forEach(([f,d])=>{const o=ringCtx.createOscillator(),g=ringCtx.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.35,t0+d+.02);g.gain.exponentialRampToValueAtTime(.001,t0+d+.15);o.connect(g).connect(ringCtx.destination);o.start(t0+d);o.stop(t0+d+.16)})}catch(e){}};
-  beep();ringT=setInterval(beep,2600);
+  const vib=()=>{try{navigator.vibrate&&navigator.vibrate([400,200,400,200,800])}catch(e){}};vib();ringT=setInterval(vib,2600);
+  ringA=ringA||Object.assign(new Audio(ringFile()),{loop:true});ringA.muted=false;ringA.volume=1;
+  ringA.play().catch(()=>{ // repli : synthèse directe
+    const beep=()=>{try{ringCtx=ringCtx||new AudioContext();ringCtx.resume&&ringCtx.resume();const t0=ringCtx.currentTime;
+      [[659,0],[784,.16],[988,.32],[1319,.48],[659,.9],[784,1.06],[988,1.22],[1319,1.38]].forEach(([f,d])=>{const o=ringCtx.createOscillator(),g=ringCtx.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.35,t0+d+.02);g.gain.exponentialRampToValueAtTime(.001,t0+d+.15);o.connect(g).connect(ringCtx.destination);o.start(t0+d);o.stop(t0+d+.16)})}catch(e){}};
+    clearInterval(ringT);beep();ringT=setInterval(()=>{vib();beep()},2600)});
 }
 $('#mCallA').onclick=()=>startCall(false);$('#mCallV').onclick=()=>startCall(true);
 $('#kAcc').onclick=acceptCall;$('#kHang').onclick=()=>endCall(true);
