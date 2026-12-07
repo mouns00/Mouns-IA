@@ -338,3 +338,5 @@ footer{border-top:0;background:transparent}
 #callView.mini #kGrid,#callView.mini #kLocal,#callView.mini .cBtns button:not(#kHang):not(#kMic){display:none}
 #callView.mini .cInfo{position:static;flex-direction:row;align-items:center;gap:10px;text-align:left}#callView.mini .cInfo b{font-size:16px}
 #callView.mini .cBtns{position:static;flex-wrap:nowrap;gap:8px;padding:0}#callView.mini .cBtns button{padding:8px 12px;font-size:14px}
+#kMsg{font-style:normal;font-size:14px;background:#000a;border-radius:10px;padding:4px 10px;margin-top:4px}
+#callView.mini #kMsg{display:none}

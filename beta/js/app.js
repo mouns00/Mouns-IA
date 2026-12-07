@@ -69,7 +69,7 @@ function saveChats(){
   const slim=chats.filter(c=>c.msgs.length).map(c=>({...c,msgs:c.msgs.map(m=>({...m,live:undefined,wait:undefined,files:(m.files||[]).map(f=>({name:f.name,mime:f.mime})),img:m.img&&m.img.startsWith('data:')?'':m.img}))}));
   for(const n of [40,20,8,2])if(LS.set('chats',slim.slice(0,n)))return;
 }
-function status(t){const s=$('#status');s.textContent=t||'';s.hidden=!t}
+function status(t){const s=$('#status');s.textContent=t||'';s.hidden=!t;const k=$('#kMsg');if(k){k.textContent=t||'';k.hidden=!t}}
 function toast(t){status(t);clearTimeout(tt);tt=setTimeout(()=>status(''),4000)}
 function scrollEnd(force){if(force||sc.scrollHeight-sc.scrollTop-sc.clientHeight<200)sc.scrollTop=sc.scrollHeight}
 function throttle(f,ms){let t=0,q=0;return()=>{const n=Date.now();if(n-t>=ms){t=n;f()}else if(!q)q=setTimeout(()=>{q=0;t=Date.now();f()},ms-(n-t))}}
@@ -1542,20 +1542,25 @@ $('#kMic').onclick=e=>{if(!call||!call.st)return;const t=call.st.getAudioTracks(
 $('#kCam').onclick=e=>{if(!call||!call.st)return;const t=call.st.getVideoTracks()[0];if(t){t.enabled=!t.enabled;e.currentTarget.classList.toggle('off',!t.enabled)}};
 // Changer de caméra (avant / arrière)
 $('#kFlip').onclick=async()=>{
-  if(!call||!call.st)return;const f=call.facing==='user'?'environment':'user';
-  try{const nv=(await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:f}}})).getVideoTracks()[0],old=call.st.getVideoTracks()[0];
-    for(const pc of Object.values(call.peers)){const sd=pc.getSenders().find(x=>x.track&&x.track.kind==='video');if(sd)await sd.replaceTrack(nv)}
-    if(old){call.st.removeTrack(old);old.stop()}call.st.addTrack(nv);call.facing=f;$('#kLocal').srcObject=call.st;$('#kLocal').classList.toggle('back',f==='environment');
-  }catch(e){toast('Impossible de changer de caméra.')}
+  if(!call||!call.st||call.flipping)return;call.flipping=1;const f=call.facing==='user'?'environment':'user',old=call.st.getVideoTracks()[0];
+  const swap=async t=>{for(const pc of Object.values(call.peers)){const sd=pc.getSenders().find(x=>x.track===old||x.track&&x.track.kind==='video'||!x.track);if(sd)await sd.replaceTrack(t)}if(old)call.st.removeTrack(old);call.st.addTrack(t);$('#kLocal').srcObject=call.st};
+  try{if(old)old.stop();
+    let nv;try{nv=(await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:f}}})).getVideoTracks()[0]}catch(e){nv=(await navigator.mediaDevices.getUserMedia({video:{facingMode:f}})).getVideoTracks()[0]}
+    await swap(nv);call.facing=f;$('#kLocal').classList.toggle('back',f==='environment');
+  }catch(e){toast('Impossible de changer de caméra.');try{await swap((await navigator.mediaDevices.getUserMedia({video:{facingMode:call.facing}})).getVideoTracks()[0])}catch(x){}}
+  if(call)call.flipping=0;
 };
 // Écrire pendant l'appel : l'appel passe en petit bandeau, la discussion reste dessous
 $('#kChat').onclick=()=>{if(!call)return;$('#callView').classList.add('mini');mRoom=call.room.id;mScreen='room';if(!$('#msgView').classList.contains('open'))$('#bMsg').onclick().then(()=>{mRoom=call&&call.room.id;mScreen='room';msgDraw()});else msgDraw()};
 $('#callView').addEventListener('click',e=>{if($('#callView').classList.contains('mini')&&!e.target.closest('button'))$('#callView').classList.remove('mini')});
 // MOUNS dans l'appel : on lui parle, il répond à voix haute chez tout le monde
-$('#kAi').onclick=()=>{
-  if(!call)return;if(!SR){toast("Écris « @MOUNS … » dans la discussion pour lui parler.");return}
-  const r=new SR();r.lang=S.lang||'fr-FR';r.interimResults=false;$('#kAi').classList.add('off');toast('🦊 Parle à MOUNS…');
-  r.onresult=e=>{const t=e.results[0][0].transcript.trim();if(t&&call){msgSend(call.room,'@MOUNS '+t,false).then(()=>mounsReply(call.room)).catch(()=>{})}};
-  r.onend=()=>$('#kAi').classList.remove('off');try{r.start()}catch(e){$('#kAi').classList.remove('off')}
+$('#kAi').onclick=async()=>{
+  if(!call||!call.st)return;if(!SR){toast("Touche 💬 et écris « @MOUNS … » pour lui parler.");return}
+  const old=call.st.getAudioTracks()[0];if(old)old.stop();$('#kAi').classList.add('off');toast('🦊 Parle à MOUNS…');
+  const back=async()=>{$('#kAi').classList.remove('off');if(!call)return;try{const na=(await getMedia(false)).getAudioTracks()[0];for(const pc of Object.values(call.peers)){const sd=pc.getSenders().find(x=>x.track===old||x.track&&x.track.kind==='audio');if(sd)await sd.replaceTrack(na)}if(old)call.st.removeTrack(old);call.st.addTrack(na);$('#kMic').classList.remove('off')}catch(e){toast('Micro à réactiver : raccroche et rappelle si on ne t\'entend plus.')}};
+  const r=new SR();r.lang=S.lang||'fr-FR';r.interimResults=false;let got=0;
+  r.onresult=e=>{const t=e.results[0][0].transcript.trim();if(t&&call){got=1;toast('🦊 MOUNS réfléchit…');msgSend(call.room,'@MOUNS '+t,false).then(()=>mounsReply(call.room)).catch(()=>{})}};
+  r.onerror=e=>{if(!got)toast(e.error==='no-speech'?"Je n'ai rien entendu, réessaie.":"Micro indisponible : touche 💬 et écris « @MOUNS … ».")};
+  r.onend=back;await new Promise(ok=>setTimeout(ok,300));try{r.start()}catch(e){back()}
 };
 }
