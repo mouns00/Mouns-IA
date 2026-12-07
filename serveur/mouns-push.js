@@ -87,13 +87,16 @@ export default {
         if (!imgs.length) return out({ err: 'aucune image' }, 400);
         const content = [{ type: 'text', text: String(x.prompt || 'Décris précisément cette image en français.').slice(0, 3000) }, ...imgs.map(u => ({ type: 'image_url', image_url: { url: u } }))];
         let last = '';
-        for (const model of ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct']) {
+        const ids = ((await (await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: 'Bearer ' + env.GROQ_KEY } })).json().catch(() => ({}))).data || []).map(m => m.id);
+        const cand = [...new Set(['meta-llama/llama-4-scout-17b-16e-instruct', ...ids.filter(i => /vision|[-_]vl|llama-4|scout|maverick|gemma|omni|multimodal|kimi|qwen3\.?\d*-?vl/i.test(i))])].slice(0, 6);
+        if (x.list) return out({ ids });
+        for (const model of cand) {
           const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ model, max_tokens: 1500, messages: [{ role: 'user', content }] }) });
           const j = await r.json().catch(() => ({}));
           if (r.ok) return out({ text: ((j.choices || [])[0] || {}).message?.content || '' });
-          last = (j.error || {}).message || String(r.status);
+          last = model + ' : ' + ((j.error || {}).message || String(r.status));
         }
-        return out({ err: last }, 502);
+        return out({ err: last, tried: cand }, 502);
       }
       if (path === '/sub') {
         if (!/^[0-9a-f]{64}$/.test(x.pk) || !x.sub || !/^https:\/\//.test(x.sub.endpoint) || !x.sub.keys) return out({ err: 'invalide' }, 400);
