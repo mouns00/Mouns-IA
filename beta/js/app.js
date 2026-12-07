@@ -168,9 +168,9 @@ async function shareMsg(m,btn){
 let wl=null;
 async function wake(on){try{if(on){if(!wl&&navigator.wakeLock&&!document.hidden){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}else if(wl){const w=wl;wl=null;await w.release()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&busy)wake(true)});
-function notifyMsg(room,m){try{if(S.notif===false||Notification.permission!=='granted'||!navigator.serviceWorker)return;const who=m.ai?'MOUNS':nameOf(m.from);navigator.serviceWorker.ready.then(r=>r.showNotification(room.name||who,{body:(room.name?who+' : ':'')+(m.file?(m.file.voice?'🎤 Message vocal':'📎 Fichier'):m.text).slice(0,140),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-msg-'+room.id,renotify:true,data:{room:room.id}})).catch(()=>{})}catch(e){}}
+function notifyMsg(room,m){try{if(S.pushOn||S.notif===false||Notification.permission!=='granted'||!navigator.serviceWorker)return;const who=m.ai?'MOUNS':nameOf(m.from);navigator.serviceWorker.ready.then(r=>r.showNotification(room.name||who,{body:(room.name?who+' : ':'')+(m.file?(m.file.voice?'🎤 Message vocal':'📎 Fichier'):m.text).slice(0,140),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-msg-'+room.id,renotify:true,data:{room:room.id}})).catch(()=>{})}catch(e){}}
 // Notifications activées d'office : on demande l'accord au premier toucher.
-addEventListener('pointerdown',()=>{try{if(S.notif!==false&&Notification.permission==='default')Notification.requestPermission().then(p=>{S.notif=p==='granted';saveS();$('#sNotif').checked=S.notif})}catch(e){}},{once:true});
+addEventListener('pointerdown',()=>{try{if(S.notif!==false&&Notification.permission==='default')Notification.requestPermission().then(p=>{S.notif=p==='granted';saveS();if(S.notif&&myPk)pushSetup();$('#sNotif').checked=S.notif})}catch(e){}},{once:true});
 function notifyDone(a){try{if(Notification.permission==='granted'&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification('MOUNS a répondu',{body:cleanSpeech(a.text||a.err||'Ta réponse est prête.').slice(0,140),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-done'})).catch(()=>{})}catch(e){}}
 function enhance(pre){
   const code=pre.querySelector('code'),txt=(code||pre).textContent,lang=((code&&code.className.match(/language-([\w-]+)/))||[])[1]||'';
@@ -1036,6 +1036,7 @@ async function msgStart(){
   await loadNT();if(!M.nsec)return false;
   sk=NT.nip19.decode(M.nsec).data;myPk=NT.getPublicKey(sk);msgSweep();
   if(!pool)pool=new NT.SimplePool({enablePing:true,enableReconnect:true});
+  pushSetup();
   if(!mSub)mSub=pool.subscribeMany(relays(),{kinds:[1059],'#p':[myPk],since:Math.max(0,(M.since||Math.floor(Date.now()/1000))-3*86400)},{onevent:onWrap,onauth:t=>Promise.resolve(NT.finalizeEvent(t,sk))});
   return true;
 }
@@ -1046,6 +1047,7 @@ function onWrap(ev){
   if(exp&&exp<=now)return;
   const members=[r.pubkey,...r.tags.filter(t=>t[0]==='p').map(t=>t[1])];if(!members.includes(myPk))return;
   const nm=(r.tags.find(t=>t[0]==='name')||[])[1];if(nm&&r.pubkey!==myPk)(M.names=M.names||{})[r.pubkey]=String(nm).slice(0,40);
+  if(tag('sys')==='call'){if(r.pubkey!==myPk&&r.created_at>=now-60)callSignal(r.pubkey,members,String(r.content));return}
   const room=ensureRoom(members,(r.tags.find(t=>t[0]==='subject')||[])[1]);
   if(room.msgs.some(m=>m.id===r.id))return;
   if(tag('sys')==='ttl'&&r.created_at>=(room.ttlAt||0)){room.ttl=Math.max(0,+tag('ttl')||0);room.ttlAt=r.created_at}
@@ -1075,6 +1077,7 @@ async function msgSend(room,text,ai,x={}){
   onWrap(wraps.find(w=>w[0]===myPk)[1]);
   const res=await Promise.allSettled(wraps.flatMap(w=>pool.publish(relays(),w[1])));
   if(!res.some(r=>r.status==='fulfilled'))toast("Message non envoyé : aucun relais n'a répondu. Réessaie.");
+  else if(!(x.tags||[]).some(t=>t[0]==='sys'))pushNotify(room,'msg');
 }
 // Le plus rapide d'abord : Groq, puis Pollinations (modèle rapide), puis le mode gratuit, puis Google.
 async function quickAI(sysTxt,user){
@@ -1204,7 +1207,7 @@ const timeOf=s=>{const d=new Date(s*1000),n=new Date(),h=d.toLocaleTimeString('f
 function msgDraw(){
   if(!$('#msgView').classList.contains('open'))return;
   const b=$('#mBody');if(!M.nsec)mScreen='setup';
-  $('#mForm').hidden=mScreen!=='room';$('#mMe').hidden=$('#mNew').hidden=!M.nsec||mScreen==='room'||mScreen==='info';$('#mInfo').hidden=mScreen!=='room';$('#gvBar').hidden=!(gv&&mScreen==='room');
+  $('#mForm').hidden=mScreen!=='room';$('#mMe').hidden=$('#mNew').hidden=!M.nsec||mScreen==='room'||mScreen==='info';$('#mInfo').hidden=mScreen!=='room';{const r=mScreen==='room'&&M.rooms[mRoom];$('#mCallA').hidden=$('#mCallV').hidden=!(r&&r.members.length===2)}$('#gvBar').hidden=!(gv&&mScreen==='room');
   $('#mTitle').textContent=mScreen==='room'?roomName(M.rooms[mRoom]):mScreen==='info'?'Infos de la discussion':mScreen==='me'?'Mon profil':mScreen==='new'?'Nouvelle discussion':'Messages';
   if(mScreen==='setup'){
     const inv=pendingInvite();
@@ -1420,3 +1423,100 @@ if(S.brainOn==='local')loadLocal().catch(e=>{S.brainOn=brains().find(b=>b!=='loc
 async function openRoomFromNotif(id){try{await $('#bMsg').onclick();if(M.rooms[id]){mRoom=id;mScreen='room';M.rooms[id].unread=0;saveM();msgDraw();msgDot()}}catch(e){}}
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.openRoom)openRoomFromNotif(e.data.openRoom)});
 {const r=new URLSearchParams(location.search).get('room');if(r)setTimeout(()=>openRoomFromNotif(r),800)}
+
+// --- Serveur MOUNS Push : réveille le téléphone (messages, appels) même appli fermée ---
+const PUSH='https://mouns-push.tupacshadow01.workers.dev';
+async function pushSetup(){
+  try{
+    if(!myPk||!('PushManager' in window)||Notification.permission!=='granted')return;
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub){const k=(await (await fetchT(PUSH+'/key',{},8000)).json()).key,b=atob(k.replace(/-/g,'+').replace(/_/g,'/'));sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(b,c=>c.charCodeAt(0))})}
+    const r=await fetchT(PUSH+'/sub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pk:myPk,sub})},8000);
+    S.pushOn=r.ok?1:0;saveS();
+  }catch(e){S.pushOn=0;saveS()}
+}
+function pushNotify(room,type,extra={}){
+  const to=room.members.filter(p=>p!==myPk);if(!to.length)return;
+  fetchT(PUSH+'/notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to,type,from:M.name||'',room:room.id,...extra})},8000).catch(()=>{});
+}
+
+// --- Appels vocaux et vidéo chiffrés (WebRTC, de bout en bout), à deux ---
+let call=null,callTick=null;const callDone=new Set();
+async function iceServers(){try{const r=await fetchT(PUSH+'/ice',{},5000);if(r.ok)return(await r.json()).iceServers}catch(e){}return[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'}]}
+const sig=(room,o)=>msgSend(room,JSON.stringify(o),false,{tags:[['sys','call']]});
+const gathered=pc=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();const t=setTimeout(ok,3500);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);ok()}})});
+async function newPC(video){
+  const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:video?{facingMode:'user'}:false});
+  const pc=new RTCPeerConnection({iceServers:await iceServers()});
+  st.getTracks().forEach(t=>pc.addTrack(t,st));
+  pc.ontrack=e=>{$('#cRemote').srcObject=e.streams[0]};
+  pc.onconnectionstatechange=()=>{if(!call||call.pc!==pc)return;const s=pc.connectionState;
+    if(s==='connected'){clearTimeout(call.timer);call.t0=call.t0||Date.now();callUI()}
+    else if(s==='failed')endCall(true,'Connexion perdue.')};
+  $('#cLocal').srcObject=st;return{pc,st};
+}
+async function startCall(video){
+  const room=M.rooms[mRoom];if(!room||call)return;
+  if(room.members.length!==2){toast("Les appels marchent à deux pour l'instant.");return}
+  call={room,peer:room.members.find(p=>p!==myPk),id:Math.random().toString(36).slice(2),video,state:'Connexion…'};callUI();
+  try{
+    Object.assign(call,await newPC(video));
+    await call.pc.setLocalDescription(await call.pc.createOffer());await gathered(call.pc);
+    if(!call)return;await sig(room,{t:'offer',id:call.id,video,sdp:call.pc.localDescription.sdp});
+    pushNotify(room,'call',{video});call.state='Ça sonne…';callUI();
+    call.timer=setTimeout(()=>endCall(true,'Pas de réponse.'),45000);
+  }catch(e){endCall(false,e.name==='NotAllowedError'?'Autorise le micro'+(video?' et la caméra':'')+' pour appeler.':'Appel impossible.')}
+}
+function callSignal(from,members,txt){
+  let o;try{o=JSON.parse(txt)}catch(e){return}
+  if(!o||!o.id||callDone.has(o.id))return;
+  const room=ensureRoom(members);
+  if(o.t==='offer'){
+    if(call){if(call.id!==o.id)sig(room,{t:'busy',id:o.id}).catch(()=>{});return}
+    call={room,peer:from,id:o.id,video:!!o.video,inc:1,offer:o.sdp,state:(o.video?'Appel vidéo':'Appel vocal')+' entrant…'};callUI();ring(true);
+    if(document.hidden&&!S.pushOn)try{navigator.serviceWorker.ready.then(r=>r.showNotification((o.video?'📹 Appel vidéo de ':'📞 Appel de ')+nameOf(from),{body:'Touche pour répondre',icon:'icon-192.png',tag:'mouns-call',requireInteraction:true,data:{room:room.id}}))}catch(e){}
+    call.timer=setTimeout(()=>endCall(false,'Appel manqué.'),45000);
+    return;
+  }
+  if(!call||call.id!==o.id)return;
+  if(o.t==='answer'&&call.pc&&call.pc.signalingState==='have-local-offer'){call.state='Connexion…';callUI();call.pc.setRemoteDescription({type:'answer',sdp:o.sdp}).catch(()=>endCall(true,'Appel impossible.'))}
+  else if(o.t==='end'||o.t==='busy'||o.t==='decline')endCall(false,o.t==='busy'?'Occupé.':o.t==='decline'?'Appel refusé.':'Appel terminé.');
+}
+async function acceptCall(){
+  if(!call||!call.inc||call.pc)return;ring(false);call.state='Connexion…';callUI();
+  try{
+    Object.assign(call,await newPC(call.video));
+    await call.pc.setRemoteDescription({type:'offer',sdp:call.offer});
+    await call.pc.setLocalDescription(await call.pc.createAnswer());await gathered(call.pc);
+    if(!call)return;await sig(call.room,{t:'answer',id:call.id,sdp:call.pc.localDescription.sdp});
+    clearTimeout(call.timer);call.timer=setTimeout(()=>{if(call&&call.pc&&call.pc.connectionState!=='connected')endCall(true,"Connexion impossible : réseau trop fermé.")},25000);
+  }catch(e){endCall(true,e.name==='NotAllowedError'?'Autorise le micro'+(call&&call.video?' et la caméra':'')+' pour répondre.':'Appel impossible.')}
+}
+function endCall(tell,msg){
+  if(!call)return;const c=call;call=null;callDone.add(c.id);ring(false);clearTimeout(c.timer);clearInterval(callTick);
+  if(tell)sig(c.room,{t:c.inc&&!c.pc?'decline':'end',id:c.id}).catch(()=>{});
+  try{c.st&&c.st.getTracks().forEach(t=>t.stop());c.pc&&c.pc.close()}catch(e){}
+  $('#callView').hidden=true;$('#cRemote').srcObject=null;$('#cLocal').srcObject=null;
+  try{navigator.serviceWorker.ready.then(r=>r.getNotifications({tag:'mouns-call'})).then(n=>n.forEach(x=>x.close()))}catch(e){}
+  if(msg)toast(msg);
+}
+function callUI(){
+  if(!call)return;const v=$('#callView'),c=call,live=!!c.t0;v.hidden=false;v.classList.toggle('vid',c.video);
+  $('#cName').textContent=nameOf(c.peer);
+  const tick=()=>{if(!call)return;if(call.t0){const s=Math.floor((Date.now()-call.t0)/1000);$('#cState').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`}else $('#cState').textContent=call.state||''};
+  tick();clearInterval(callTick);if(live)callTick=setInterval(tick,1000);
+  const ringing=c.inc&&!c.pc;$('#cAcc').hidden=!ringing;$('#cMic').hidden=$('#cCam').hidden=ringing;if(!c.video)$('#cCam').hidden=true;
+  $('#cHang').textContent=ringing?'Refuser':'Raccrocher';
+}
+let ringT=null,ringCtx=null;
+function ring(on){
+  clearInterval(ringT);ringT=null;try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}
+  if(!on)return;
+  const beep=()=>{try{navigator.vibrate&&navigator.vibrate([400,200,400]);ringCtx=ringCtx||new AudioContext();const o=ringCtx.createOscillator(),g=ringCtx.createGain();o.frequency.value=480;g.gain.value=.15;o.connect(g).connect(ringCtx.destination);o.start();o.stop(ringCtx.currentTime+.8)}catch(e){}};
+  beep();ringT=setInterval(beep,2000);
+}
+$('#mCallA').onclick=()=>startCall(false);$('#mCallV').onclick=()=>startCall(true);
+$('#cAcc').onclick=acceptCall;$('#cHang').onclick=()=>endCall(true);
+$('#cMic').onclick=e=>{if(!call||!call.st)return;const t=call.st.getAudioTracks()[0];t.enabled=!t.enabled;e.currentTarget.classList.toggle('off',!t.enabled)};
+$('#cCam').onclick=e=>{if(!call||!call.st)return;const t=call.st.getVideoTracks()[0];if(t){t.enabled=!t.enabled;e.currentTarget.classList.toggle('off',!t.enabled)}};
