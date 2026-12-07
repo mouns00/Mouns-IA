@@ -168,6 +168,9 @@ async function shareMsg(m,btn){
 let wl=null;
 async function wake(on){try{if(on){if(!wl&&navigator.wakeLock&&!document.hidden){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}else if(wl){const w=wl;wl=null;await w.release()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&busy)wake(true)});
+function notifyMsg(room,m){try{if(S.notif===false||Notification.permission!=='granted'||!navigator.serviceWorker)return;const who=m.ai?'MOUNS':nameOf(m.from);navigator.serviceWorker.ready.then(r=>r.showNotification(room.name||who,{body:(room.name?who+' : ':'')+(m.file?(m.file.voice?'🎤 Message vocal':'📎 Fichier'):m.text).slice(0,140),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-msg-'+room.id,renotify:true,data:{room:room.id}})).catch(()=>{})}catch(e){}}
+// Notifications activées d'office : on demande l'accord au premier toucher.
+addEventListener('pointerdown',()=>{try{if(S.notif!==false&&Notification.permission==='default')Notification.requestPermission().then(p=>{S.notif=p==='granted';saveS();$('#sNotif').checked=S.notif})}catch(e){}},{once:true});
 function notifyDone(a){try{if(Notification.permission==='granted'&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification('MOUNS a répondu',{body:cleanSpeech(a.text||a.err||'Ta réponse est prête.').slice(0,140),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-done'})).catch(()=>{})}catch(e){}}
 function enhance(pre){
   const code=pre.querySelector('code'),txt=(code||pre).textContent,lang=((code&&code.className.match(/language-([\w-]+)/))||[])[1]||'';
@@ -814,7 +817,7 @@ async function respond(opts={}){
     if(e.free)setTimeout(()=>openSettings(e.message),400);
   }
   delete a.live;delete a.wait;busy=false;ctrl=null;wake(false);const rawT=a.text;memTake(a);
-  if(document.hidden&&S.notif)notifyDone(a);
+  if(document.hidden&&S.notif!==false)notifyDone(a);
   fill(el,a,cur.msgs.indexOf(a));syncBtns();saveChats();scrollEnd();
   const say=a.text||a.err;
   if(opts.voice&&vActive)setV('speak','Je te réponds…','');
@@ -1054,7 +1057,9 @@ function onWrap(ev){
   else if(m.ai&&room.speak&&r.created_at>=now-60&&mRoom===room.id&&$('#msgView').classList.contains('open'))speak(m.text);
   room.msgs.sort((a,b)=>a.at-b.at);if(room.msgs.length>500)room.msgs.splice(0,room.msgs.length-500);
   room.t=Math.max(room.t,r.created_at);
-  if(r.pubkey!==myPk&&!(mRoom===room.id&&mScreen==='room'&&$('#msgView').classList.contains('open')))room.unread++;
+  const seen=mRoom===room.id&&mScreen==='room'&&$('#msgView').classList.contains('open');
+  if(r.pubkey!==myPk&&!seen)room.unread++;
+  if(r.pubkey!==myPk&&!m.sys&&r.created_at>=now-120&&(document.hidden||!seen))notifyMsg(room,m);
   M.since=Math.floor(Date.now()/1000);saveM();msgDraw();msgDot();
 }
 function wrapTo(ev,p,exp){
@@ -1407,3 +1412,7 @@ try{speechSynthesis.getVoices()}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(S.brainOn==='local')loadLocal().catch(e=>{S.brainOn=brains().find(b=>b!=='local')||'cloud';saveS();syncBrain();toast(e.message)});
 }
+// Toucher une notification de message : ouvre la conversation.
+async function openRoomFromNotif(id){try{await $('#bMsg').onclick();if(M.rooms[id]){mRoom=id;mScreen='room';M.rooms[id].unread=0;saveM();msgDraw();msgDot()}}catch(e){}}
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.openRoom)openRoomFromNotif(e.data.openRoom)});
+{const r=new URLSearchParams(location.search).get('room');if(r)setTimeout(()=>openRoomFromNotif(r),800)}
