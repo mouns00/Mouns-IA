@@ -1759,7 +1759,7 @@ function delContact(pk,ask=true){
 function holdMenu(title,items){
   const d=document.createElement('div');d.className='hmenu';
   d.innerHTML=`<div class="hbox"><p>${esc(title)}</p>${items.map((x,i)=>`<button type="button" data-h="${i}"${x[2]?' class="red"':''}>${x[0]}</button>`).join('')}<button type="button" data-h="x">Annuler</button></div>`;
-  d.onclick=e=>{const b=e.target.closest('[data-h]');if(e.target!==d&&!b)return;d.remove();if(b&&b.dataset.h!=='x')items[+b.dataset.h][1]()};
+  d.onpointerdown=()=>{d.armed=1};d.onclick=e=>{if(!d.armed)return;const b=e.target.closest('[data-h]');if(e.target!==d&&!b)return;d.remove();if(b&&b.dataset.h!=='x')items[+b.dataset.h][1]()};
   document.body.appendChild(d);try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
 }
 function onHold(el){
@@ -1779,5 +1779,5 @@ function onHold(el){
   document.addEventListener('pointermove',e=>{if(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>12)clearTimeout(tm)},true);
   ['pointerup','pointercancel','scroll'].forEach(k=>document.addEventListener(k,()=>clearTimeout(tm),true));
   document.addEventListener('contextmenu',e=>{const el=e.target.closest('[data-hold]');if(!el)return;e.preventDefault();if(Date.now()-held>800)fire(el)},true);
-  document.addEventListener('click',e=>{if(Date.now()-held<800&&!e.target.closest('.hmenu')){e.preventDefault();e.stopPropagation()}},true);
+  document.addEventListener('click',e=>{const h=e.target.closest('.hmenu');if(Date.now()-held<2500&&!(h&&h.armed)){e.preventDefault();e.stopPropagation()}},true);
 }
