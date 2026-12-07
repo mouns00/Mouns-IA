@@ -22,6 +22,7 @@ const SUG=[['Dessine-moi','un fennec mignon style dessin animé','image'],['Cré
 const SHIM='<script>(()=>{try{localStorage.getItem("x")}catch(e){const m={},s={getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]},clear:()=>{for(const k in m)delete m[k]},key:i=>Object.keys(m)[i]??null,get length(){return Object.keys(m).length}};for(const n of["localStorage","sessionStorage"])try{Object.defineProperty(window,n,{value:s,configurable:true})}catch(_){}}})()<\/script>';
 const inp=$('#inp'),sc=$('#scroller');
 
+let LIVE='';
 function sys(local){
   const d=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const facts=S.memOn!==false&&MEM.length?`\n\nTu te souviens de ces faits sur l'utilisateur (notés lors de conversations précédentes ; utilise-les seulement quand c'est utile) :\n${MEM.slice(-60).map(m=>'- '+m.t).join('\n')}`:'';
@@ -60,7 +61,7 @@ Quand on te demande une appli, un site, un outil ou un jeu :
 - Pour modifier une appli, tu renvoies le fichier complet mis à jour.${me}${memRule}
 
 Papio, sur l'accueil de MOUNS, suit les dates de fin des papiers (identité, permis, assurance, garanties, abonnements), crée des rappels dans l'agenda et aide à résilier : propose-le quand c'est utile.
-Nous sommes le ${d}.`;
+Nous sommes le ${d}.${LIVE}`;
 }
 
 function newChat(){const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:'Nouvelle conversation',msgs:[],t:Date.now()};chats.unshift(c);return c}
@@ -417,6 +418,7 @@ async function askFree(a,upd,signal){
 }
 // --- Recherche faite par MOUNS lui-même : outils gratuits, sans clé (OpenStreetMap, sites web, Wikipédia, Open-Meteo, actualités) ---
 const RSYS="\n\nRECHERCHE : tu as des outils (chercher_lieu, lire_page, wikipedia, meteo, actualites, photos). Pour toute info réelle ou récente (horaires, adresse, téléphone, prix, météo, actualité, vérification), utilise-les toi-même avant de répondre ; ne demande jamais à l'utilisateur de vérifier à ta place. Pour un lieu : chercher_lieu, puis lire_page sur son site s'il en a un. Donne toutes les infos trouvées (adresse, horaires, téléphone, site, prix), clairement. Si un détail reste introuvable, dis précisément ce que tu as vérifié et donne le moyen le plus direct de l'obtenir (le numéro trouvé, par exemple). Pour voir une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos : les photos trouvées sont montrées avec ta réponse, ne recopie pas leurs liens.";
+const NEEDWEB=t=>t.trim().split(/\s+/).length>=3&&!/^(salut|bonjour|bonsoir|coucou|merci|ok|d.accord|cool|super|mdr|lol)\b|^(écris|ecris|rédige|redige|invente|imagine|traduis|corrige|résume|resume|reformule|code|crée|cree|fais (moi )?(un|une) (poème|histoire|blague|chanson|appli|jeu|site))/i.test(t.trim());
 const ASKWEB=/(?<![\p{L}\d])(horaires?|ouvert|ouvre|ouverture|ferm[ée]e?s?|fermeture|adresse|t[ée]l[ée]phone|num[ée]ro|o[uù] (se trouve|est|sont|trouver|acheter|manger|dormir)|pr[eè]s d|autour d|[àa] c[ôo]t[ée] d|itin[ée]raire|trajet|m[ée]t[ée]o|quel temps|temps (qu.il fait|fait-il|va-t-il faire|pr[ée]vu)|pleuvoir|pleut|pluie|neige|temp[ée]ratures?|canicule|actualit[ée]s?|news|infos? du jour|aujourd.hui|ce soir|demain|hier|ce week-?end|cette semaine|ce mois|en ce moment|actuel(le)?s?|actuellement|en direct|en temps r[ée]el|derni[eè]re?s?|r[ée]cente?s?|nouveaut[ée]s?|sortie|prix|tarifs?|co[uû]tent?|promos?|promotions?|v[ée]rifie|cherche|trouve|recherche|renseigne|r[ée]sultats?|scores?|matchs?|classement|programme|[ée]v[èée]nements?|concerts?|spectacles?|festivals?|agenda|restaurants?|restos?|caf[ée]s?|bars?|h[ôo]tels?|fermes?|mus[ée]es?|magasins?|boutiques?|supermarch[ée]s?|pharmacies?|m[ée]decins?|dentistes?|h[ôo]pital|urgences?|garages?|coiffeurs?|boulangeries?|parcs?|zoo|piscines?|cin[ée]mas?|plages?|gare|a[ée]roport|bus|trains?|tgv|tram|vols?|trafic|bouchons?|gr[eè]ves?|qui est|c.est qui|[àa] quelle heure|quand (ouvre|ferme|commence|sort|a lieu|est|joue)|bourse|cours d|taux|bitcoin|euros?|dollars?|[ée]lections?|sondages?|pr[ée]sident|ministres?|loi|d[ée]cret|population|distance|wikip[ée]dia|photos?|images?|[àa] quoi (il |elle |ils |elles |[çc]a )?ressemblen?t?|visages? d[eu]s?|montre(-moi)?)(?![\p{L}\d])|https?:\/\//iu;
 // Filet de sécurité : si un cerveau répond qu'il ne peut pas chercher, MOUNS fait la recherche lui-même.
 const NOWEB=/(n.ai pas (d.)?acc[eè]s|pas acc[eè]s (à|a) (internet|la m[ée]t[ée]o|des donn[ée]es|aux? (infos|informations|donn[ée]es))|en temps r[ée]el|ne (peux|suis) pas (en mesure de )?(consulter|v[ée]rifier|naviguer|chercher|acc[ée]der|me connecter|voir)|ne dispose pas d|mes (connaissances|donn[ée]es) (s.arr[eê]tent|datent|ne sont pas)|date de (coupure|mise à jour)|v[ée]rifie[rz]? (toi-m[eê]me|sur|aupr[eè]s)|consulte[rz]? (le site|un site|une appli|google|m[ée]t[ée]o)|cherche[rz]? .{0,20}(sur google|dans ton appli))/i;
@@ -525,7 +527,7 @@ async function toolChat([url,h,model],msgs,signal,onStep,src){
   }
   return '';
 }
-const researchers=()=>[S.pol&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-6.2-sol'],S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],[FREE,{},'openai-fast']].filter(Boolean);
+const researchers=()=>[S.pol&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-6.2-sol'],S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],!S.groq&&[TURBO,{},'openai/gpt-oss-120b'],[FREE,{},'openai-fast']].filter(Boolean);
 const uniqSrc=l=>l.filter((x,i)=>l.findIndex(y=>y.u===x.u)===i).slice(0,6);
 // --- Génie : les meilleurs modèles via Pollinations (OpenAI-compatible) ---
 const POLC='https://gen.pollinations.ai/v1/chat/completions';
@@ -720,7 +722,7 @@ const GARB=t=>{const n=(t.match(/[\p{Script=Han}\p{Script=Hangul}\p{Script=Hirag
 // --- Envoi ---
 // « Génère / trouve / montre-moi une image ou une photo de… » : MOUNS passe tout seul en mode Image pour ce message.
 const IMGASK=/^\s*(peux-tu |tu peux |stp |svp )?(g[ée]n[èe]re|cr[ée]e|dessine|fais|fait|imagine|trouve|cherche|montre|donne|envoie)(-moi| moi)? (une?|des|la|les|l'|l’|deux|trois|quelques) ?(vraies? |belles? |petites? )?(images?|photos?|dessins?|illustrations?|portraits?|logos?|affiches?|fonds? d.[ée]cran|wallpapers?)(?![\p{L}\d])/iu;
-async function send(text,opts={}){
+async function send(text,opts={}){LIVE="";
   if(busy){if(Date.now()-sentAt>900)stop();return}
   text=(text??inp.value).trim();
   if(!text&&!pending.length)return;
@@ -764,10 +766,23 @@ async function respond(opts={}){
         const end=Date.now()+25000; // recherche limitée à 25 s, sinon réponse normale
         for(const pr of researchers()){
           if(Date.now()>end)break;const src=[];
-          try{const t=await race(toolChat(pr,base.slice(),ctrl.signal,s=>{a.wait=s;upd()},src),end-Date.now(),'');if(t){a.text=t;a.model=pr[2];const pics=src.filter(x=>x.pic),l=uniqSrc(src.filter(x=>!x.pic));if(l.length)a.src=l;if(pics.length)a.pics=pics.slice(0,6);return}}catch(e){if(e.name==='AbortError')throw e}
+          try{const t=await race(toolChat(pr,base.slice(),ctrl.signal,s=>{a.wait=s;upd()},src),end-Date.now(),'');if(t&&!NOWEB.test(t)){a.text=t;a.model=pr[2];const pics=src.filter(x=>x.pic),l=uniqSrc(src.filter(x=>!x.pic));if(l.length)a.src=l;if(pics.length)a.pics=pics.slice(0,6);return}}catch(e){if(e.name==='AbortError')throw e}
         }
+        // Secours : MOUNS va chercher lui-même météo / actualités et les donne au cerveau.
+        const q=u.text||'',src=[];let f='';
+        try{
+          if(/m[ée]t[ée]o|quel temps|temps (qu.il fait|fait-il|va-t-il faire)|pleu|pluie|neige|temp[ée]rature|canicule/i.test(q)){
+            const v=(q.match(/(?:^|\s)(?:[àa]|sur|pour|de|du)\s+([A-Za-zÀ-ÿ' -]{2,40}?)(?:\s+(?:en direct|maintenant|aujourd.hui|demain|ce soir|cette semaine)|[?!.,]|$)/i)||[])[1]||S.city||'Paris';
+            f+='\nMÉTÉO EN DIRECT : '+await runTool('meteo',{ville:v.trim()},src);
+          }
+          if(/actualit|news|infos? du jour|quoi de neuf|derni[eè]res? nouvelles/i.test(q))f+='\nACTUALITÉS RÉCENTES : '+await runTool('actualites',{sujet:q.replace(/donne|moi|les|des|actualit[ée]s?|news|infos?|du jour|en direct|stp|svp/gi,' ').trim()||'France'},src);
+          if(!f){const k=q.replace(/[?!.]/g,' ').replace(/\b(donne|moi|dis|stp|svp|c.est|quoi|qui|quel(le)?s?|est|sont|le|la|les|un|une|des|du|de|sur|comment|pourquoi|combien)\b/gi,' ').replace(/\s+/g,' ').trim()||q;
+            const [w,n]=await Promise.all([race(runTool('wikipedia',{recherche:k},src),8000,''),race(runTool('actualites',{sujet:k},src),8000,'')]);
+            if(w&&!/^Rien|indisponible/.test(w))f+='\nWIKIPÉDIA : '+w;if(n&&n.startsWith('['))f+='\nACTUALITÉS RÉCENTES : '+n;}
+        }catch(e){}
+        if(f){LIVE='\n\nDONNÉES EN DIRECT (vraies, récupérées à l\'instant — utilise-les, ne dis jamais que tu n\'as pas accès au temps réel) :'+f.slice(0,5000);const l=uniqSrc(src);if(l.length)a.src=l}
       };
-      if(S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&ASKWEB.test(u.text||'')){
+      if(S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&(ASKWEB.test(u.text||'')||NEEDWEB(u.text||''))){
         await research();
       }
       if(off)throw new Error("Pas d'internet : MOUNS a besoin d'une connexion pour répondre.");
