@@ -1047,7 +1047,7 @@ function onWrap(ev){
   if(exp&&exp<=now)return;
   const members=[r.pubkey,...r.tags.filter(t=>t[0]==='p').map(t=>t[1])];if(!members.includes(myPk))return;
   const nm=(r.tags.find(t=>t[0]==='name')||[])[1];if(nm&&r.pubkey!==myPk)(M.names=M.names||{})[r.pubkey]=String(nm).slice(0,40);
-  if(tag('sys')==='call'){if(r.pubkey!==myPk&&r.created_at>=now-60)callSignal(r.pubkey,members,String(r.content));return}
+  if(tag('sys')==='call'){if(r.pubkey!==myPk&&r.created_at>=now-300)callSignal(r.pubkey,members,String(r.content),r.created_at>=now-60);return}
   const room=ensureRoom(members,(r.tags.find(t=>t[0]==='subject')||[])[1]);
   if(room.msgs.some(m=>m.id===r.id))return;
   if(tag('sys')==='ttl'&&r.created_at>=(room.ttlAt||0)){room.ttl=Math.max(0,+tag('ttl')||0);room.ttlAt=r.created_at}
@@ -1422,9 +1422,9 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 if(S.brainOn==='local')loadLocal().catch(e=>{S.brainOn=brains().find(b=>b!=='local')||'cloud';saveS();syncBrain();toast(e.message)});
 // Toucher une notification de message : ouvre la conversation.
 async function openRoomFromNotif(id){try{await $('#bMsg').onclick();if(M.rooms[id]){mRoom=id;mScreen='room';M.rooms[id].unread=0;saveM();msgDraw();msgDot()}}catch(e){}}
-let autoAcc=null;
-if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.openRoom){if(e.data.accept)autoAcc={room:e.data.openRoom,until:Date.now()+60000};openRoomFromNotif(e.data.openRoom);if(e.data.accept&&call&&call.inc&&call.room.id===e.data.openRoom)acceptCall()}});
-{const q=new URLSearchParams(location.search),r=q.get('room');if(r){if(q.get('accept'))autoAcc={room:r,until:Date.now()+60000};setTimeout(()=>openRoomFromNotif(r),800)}}
+let autoAcc=null,autoDec=null;
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.declineRoom){if(call&&call.inc&&!call.joined&&call.room.id===e.data.declineRoom)endCall(true,'Appel refusé.');else autoDec={room:e.data.declineRoom,until:Date.now()+60000};return}if(e.data&&e.data.openRoom){if(e.data.accept)autoAcc={room:e.data.openRoom,until:Date.now()+60000};openRoomFromNotif(e.data.openRoom);if(e.data.accept&&call&&call.inc&&call.room.id===e.data.openRoom)acceptCall()}});
+{const q=new URLSearchParams(location.search),r=q.get('room');if(q.get('decline')&&r){autoDec={room:r,until:Date.now()+60000};history.replaceState(null,'',location.pathname)}else if(r){if(q.get('accept'))autoAcc={room:r,until:Date.now()+60000};setTimeout(()=>openRoomFromNotif(r),800)}}
 
 // --- Serveur MOUNS Push : réveille le téléphone (messages, appels) même appli fermée ---
 const PUSH='https://mouns-push.tupacshadow01.workers.dev';
@@ -1474,6 +1474,7 @@ async function startCall(video){
     await sig(room,{t:'ring',id:call.id,video});pushNotify(room,'call',{video});
     call.state=room.members.length>2?'On appelle le groupe…':'Ça sonne…';callUI();
     call.timer=setTimeout(()=>{if(call&&!Object.keys(call.peers).length)endCall(true,'Pas de réponse.')},45000);
+    {const c=call;c.rp=setInterval(()=>{if(call!==c||c.t0||Object.keys(c.peers).length)return clearInterval(c.rp);pushNotify(room,'call',{video})},12000)}
   }catch(e){endCall(false,e.name==='NotAllowedError'?'Autorise le micro'+(video?' et la caméra':'')+' pour appeler.':'Appel impossible.')}
 }
 async function offerTo(pk){
@@ -1481,16 +1482,18 @@ async function offerTo(pk){
   await pc.setLocalDescription(await pc.createOffer());await gathered(pc);
   if(call)await sig(call.room,{t:'offer',id:call.id,to:pk,sdp:pc.localDescription.sdp});
 }
-function callSignal(from,members,txt){
+function callSignal(from,members,txt,fresh){
   let o;try{o=JSON.parse(txt)}catch(e){return}
   if(!o||!o.id||callDone.has(o.id)||(o.to&&o.to!==myPk))return;
   const room=ensureRoom(members);
   if(o.t==='ring'||o.t==='offer'&&!call){
+    if(!fresh)return;
     if(call){if(call.id!==o.id&&room.members.length===2)sig(room,{t:'busy',id:o.id}).catch(()=>{});return}
     call={room,id:o.id,video:!!o.video,inc:1,from,peers:{},facing:'user',early:o.t==='offer'?[[from,o.sdp]]:[],state:(o.video?'Appel vidéo':'Appel vocal')+' entrant…'};callUI();ring(true);
     if(document.hidden&&!S.pushOn)try{navigator.serviceWorker.ready.then(r=>r.showNotification((o.video?'📹 Appel vidéo de ':'📞 Appel de ')+nameOf(from),{body:'Touche pour répondre',icon:'icon-192.png',tag:'mouns-call',requireInteraction:true,vibrate:[800,400,800,400,800],actions:[{action:'accept',title:'✅ Répondre'},{action:'decline',title:'❌ Refuser'}],data:{room:room.id,call:true}}))}catch(e){}
     call.timer=setTimeout(()=>{if(call&&!call.joined)endCall(false,'Appel manqué.')},45000);
     if(autoAcc&&autoAcc.room===room.id&&Date.now()<autoAcc.until){autoAcc=null;acceptCall()}
+    else if(autoDec&&autoDec.room===room.id&&Date.now()<autoDec.until){autoDec=null;endCall(true,'Appel refusé.')}
     return;
   }
   if(!call||call.id!==o.id)return;
@@ -1519,7 +1522,8 @@ async function acceptCall(){
 }
 function endCall(tell,msg){
   if(!call)return;aiListen(false);duck(false);const c=call;call=null;callDone.add(c.id);ring(false);clearTimeout(c.timer);clearInterval(callTick);
-  if(tell)sig(c.room,{t:c.joined?'leave':'decline',id:c.id}).catch(()=>{});
+  clearInterval(c.rp);
+  if(tell){const o={t:c.joined?'leave':'decline',id:c.id};sig(c.room,o).catch(()=>{});setTimeout(()=>sig(c.room,o).catch(()=>{}),2000)}
   try{c.st&&c.st.getTracks().forEach(t=>t.stop());Object.values(c.peers).forEach(pc=>pc.close())}catch(e){}
   $('#callView').hidden=true;$('#callView').classList.remove('mini','swap');$('#kGrid').innerHTML='';$('#kLocal').srcObject=null;
   try{navigator.serviceWorker.ready.then(r=>r.getNotifications({tag:'mouns-call'})).then(n=>n.forEach(x=>x.close()))}catch(e){}

@@ -1,7 +1,7 @@
 // Service worker de MOUNS : garde l'appli disponible hors ligne.
 // La bêta (/beta/) a son propre cache, pour ne jamais effacer celui de la production.
 const P = self.registration.scope.includes('/beta/') ? 'mouns-beta-' : 'mouns-v';
-const C = P + '41';
+const C = P + '42';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/vendor/nostr.bundle.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
 self.addEventListener('install', e => {
@@ -47,9 +47,14 @@ self.addEventListener('push', e => {
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  if (e.action === 'decline') return;
   const room = e.notification.data && e.notification.data.room, acc = e.notification.data && e.notification.data.call ? '&accept=1' : '';
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => {
+    if (e.action === 'decline') {
+      // Refus depuis la notification : prévenir celui qui appelle
+      if (!room) return;
+      if (l.length) return l[0].postMessage({ declineRoom: room });
+      return clients.openWindow(self.registration.scope + '?room=' + encodeURIComponent(room) + '&decline=1');
+    }
     if (l.length) { if (room) l[0].postMessage({ openRoom: room, accept: !!acc }); return l[0].focus(); }
     return clients.openWindow(self.registration.scope + (room ? '?room=' + encodeURIComponent(room) + acc : ''));
   }));
