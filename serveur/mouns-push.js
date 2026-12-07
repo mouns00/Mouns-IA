@@ -69,7 +69,6 @@ export default {
         const j = await r.json().catch(() => ({}));
         return out({ text: j.text || '' }, r.ok ? 200 : 502);
       }
-      const x = await req.json();
       if (path === '/transcribe') {
         // Transcrit un fichier audio ou vidéo envoyé à MOUNS (musique, vocal, vidéo). Rien n'est gardé.
         if (!env.GROQ_KEY) return out({ err: 'pas de clé' }, 501);
@@ -80,10 +79,10 @@ export default {
         const j = await r.json().catch(() => ({}));
         return out({ text: j.text || '', err: r.ok ? undefined : ((j.error || {}).message || 'transcription impossible') }, r.ok ? 200 : 502);
       }
+      const x = await req.json();
       if (path === '/vision') {
         // Décrit une ou plusieurs images (photos, images d'une vidéo) pour MOUNS. Rien n'est gardé.
         if (!env.GROQ_KEY) return out({ err: 'pas de clé' }, 501);
-        const x = await req.json();
         const imgs = [].concat(x.images || []).filter(u => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(u)).slice(0, 5);
         if (!imgs.length) return out({ err: 'aucune image' }, 400);
         const content = [{ type: 'text', text: String(x.prompt || 'Décris précisément cette image en français.').slice(0, 3000) }, ...imgs.map(u => ({ type: 'image_url', image_url: { url: u } }))];
