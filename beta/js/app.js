@@ -1548,7 +1548,7 @@ async function peerPC(pk){
   call.st.getTracks().forEach(t=>pc.addTrack(t,call.st));
   pc.ontrack=e=>{let v=document.getElementById('kv-'+pk);if(!v){v=document.createElement('video');v.id='kv-'+pk;v.autoplay=v.playsInline=true;v.dataset.n=nameOf(pk);$('#kGrid').append(v)}v.srcObject=e.streams[0];if(call.sink&&v.setSinkId)v.setSinkId(call.sink).catch(()=>{});callUI()};
   pc.onconnectionstatechange=()=>{if(!call||call.peers[pk]!==pc)return;const s=pc.connectionState;
-    if(s==='connected'){ringback(false);clearTimeout(call.timer);call.t0=call.t0||Date.now();tune(pc);callUI()}
+    if(s==='connected'){ringback(false);if(call.room.members.length===2)clearInterval(call.rp);clearTimeout(call.timer);call.t0=call.t0||Date.now();tune(pc);callUI()}
     else if(s==='failed'||s==='closed')dropPeer(pk,s==='failed'?nameOf(pk)+' : connexion perdue.':'');
     else if(s==='disconnected')setTimeout(()=>{if(call&&call.peers[pk]===pc&&pc.connectionState==='disconnected')dropPeer(pk,nameOf(pk)+' : connexion perdue.')},10000)};
   call.peers[pk]=pc;return pc;
@@ -1568,7 +1568,7 @@ async function startCall(video){
     await sig(room,{t:'ring',id:call.id,video});pushNotify(room,'call',{video});
     if(call&&!call.got)call.state=room.members.length>2?'On appelle le groupe…':'Appel en cours…';callUI();
     call.timer=setTimeout(()=>{if(call&&!call.t0){pushNotify(room,'missed',{video});endCall(true,'Pas de réponse.')}},45000);
-    {const c=call;c.rp=setInterval(()=>{if(call!==c||c.t0)return clearInterval(c.rp);pushNotify(room,'call',{video});if(!c.got&&(c.n=(c.n||0)+1)%2===0)sig(room,{t:'ring',id:c.id,video}).catch(()=>{})},5000)}
+    {const c=call;c.rp=setInterval(()=>{if(call!==c||c.t0)return clearInterval(c.rp);pushNotify(room,'call',{video});if(!c.got)sig(room,{t:'ring',id:c.id,video}).catch(()=>{})},8000)}
     if(room.members.length===2)room.members.filter(p=>p!==myPk).forEach(p=>offerTo(p).catch(()=>{}));
   }catch(e){endCall(false,e.name==='NotAllowedError'?'Autorise le micro'+(video?' et la caméra':'')+' pour appeler.':'Appel impossible.')}
 }
@@ -1630,6 +1630,7 @@ function callLog(c,msg){
 function endCall(tell,msg){
   if(!call)return;aiListen(false);duck(false);const c=call;if(tell&&c.inc&&!c.joined)c.declined=1;try{callLog(c,msg)}catch(e){}call=null;callDone.add(c.id);ring(false);ringback(false);clearTimeout(c.timer);clearInterval(callTick);
   clearInterval(c.rp);
+  if(!c.inc&&!c.t0&&msg!=='Pas de réponse.')pushNotify(c.room,'end',{});
   if(tell){const o={t:c.joined?'leave':'decline',id:c.id};sig(c.room,o).catch(()=>{});setTimeout(()=>sig(c.room,o).catch(()=>{}),2000)}
   try{c.st&&c.st.getTracks().forEach(t=>t.stop());Object.values(c.peers).forEach(pc=>pc.close())}catch(e){}
   $('#callView').hidden=true;$('#callView').classList.remove('mini','swap');$('#kGrid').innerHTML='';$('#kLocal').srcObject=null;
