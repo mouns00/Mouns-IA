@@ -1064,7 +1064,7 @@ function onWrap(ev){
   const members=[r.pubkey,...r.tags.filter(t=>t[0]==='p').map(t=>t[1])];if(!members.includes(myPk))return;
   const nm=(r.tags.find(t=>t[0]==='name')||[])[1];if(nm&&r.pubkey!==myPk)(M.names=M.names||{})[r.pubkey]=String(nm).slice(0,40);
   if(tag('sys')==='photo'){if(r.pubkey!==myPk&&okPhoto(String(r.content))&&r.created_at>=((M.photoAt||{})[r.pubkey]||0)){(M.photos=M.photos||{})[r.pubkey]=String(r.content);(M.photoAt=M.photoAt||{})[r.pubkey]=r.created_at;saveM();msgDraw()}return}
-  if(tag('sys')==='call'){if(r.pubkey!==myPk&&r.created_at>=now-300)callSignal(r.pubkey,members,String(r.content),r.created_at>=now-60);return}
+  if(tag('sys')==='call'){if(r.pubkey!==myPk&&r.created_at>=now-300)callSignal(r.pubkey,members,String(r.content),r.created_at>=now-45,now-r.created_at);return}
   const room=ensureRoom(members,(r.tags.find(t=>t[0]==='subject')||[])[1]);
   if(room.msgs.some(m=>m.id===r.id))return;
   if(tag('sys')==='ttl'&&r.created_at>=(room.ttlAt||0)){room.ttl=Math.max(0,+tag('ttl')||0);room.ttlAt=r.created_at}
@@ -1577,16 +1577,17 @@ async function offerTo(pk){
   await pc.setLocalDescription(await pc.createOffer());await gathered(pc);
   if(call)await sig(call.room,{t:'offer',id:call.id,to:pk,sdp:pc.localDescription.sdp});
 }
-function callSignal(from,members,txt,fresh){
+function callSignal(from,members,txt,fresh,age=0){
   let o;try{o=JSON.parse(txt)}catch(e){return}
   if(!o||!o.id||callDone.has(o.id)||(o.to&&o.to!==myPk))return;
+  if((o.t==='leave'||o.t==='decline')&&(!call||call.id!==o.id)){callDone.add(o.id);return}
   const room=ensureRoom(members);
   if(o.t==='ring'||o.t==='offer'&&!call){
     if(!fresh)return;
     if(call){if(call.id!==o.id&&room.members.length===2)sig(room,{t:'busy',id:o.id}).catch(()=>{});return}
     call={room,id:o.id,video:!!o.video,inc:1,from,peers:{},facing:'user',early:o.t==='offer'?[[from,o.sdp]]:[],state:(o.video?'Appel vidéo':'Appel vocal')+' entrant…'};callUI();ring(true);sig(room,{t:'got',id:o.id,to:from}).catch(()=>{});
     if(document.hidden&&!S.pushOn)try{navigator.serviceWorker.ready.then(r=>r.showNotification((o.video?'📹 Appel vidéo de ':'📞 Appel de ')+nameOf(from),{body:'Touche pour répondre',icon:'icon-192.png',tag:'mouns-call',requireInteraction:true,vibrate:[800,400,800,400,800],actions:[{action:'accept',title:'✅ Répondre'},{action:'decline',title:'❌ Refuser'}],data:{room:room.id,call:true}}))}catch(e){}
-    call.timer=setTimeout(()=>{if(call&&!call.joined)endCall(false,'Appel manqué.')},45000);
+    call.timer=setTimeout(()=>{if(call&&!call.joined)endCall(false,'Appel manqué.')},Math.max(5000,45000-age*1000));
     if(autoAcc&&autoAcc.room===room.id&&Date.now()<autoAcc.until){autoAcc=null;acceptCall()}
     else if(autoDec&&autoDec.room===room.id&&Date.now()<autoDec.until){autoDec=null;endCall(true,'Appel refusé.')}
     return;
