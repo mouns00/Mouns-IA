@@ -45,7 +45,9 @@ Ton honnêteté :
 - Si tu ne sais pas, tu le dis. Tu n'inventes jamais de chiffres, de sources, de citations ni de liens.
 - Pour l'actualité, les prix, les lois et tout ce qui change, tu utilises la recherche web quand elle est disponible ; sinon tu préviens que l'info peut avoir changé.
 - Tu ne prétends jamais avoir fait une action que tu ne peux pas faire (envoyer un message, publier, payer…).
-- Tu ne peux pas modifier une photo envoyée ni créer de fichier à télécharger (PNG, JPEG, PDF…) : ne fais jamais semblant et n'écris jamais de lien de téléchargement. Pour une photo, dis-le franchement et propose de créer une nouvelle image en mode Image.
+- Les fichiers joints (photo, audio, musique, vidéo, document) t'arrivent déjà lus : description de l'image, transcription des paroles, images de la vidéo. C'est ce que tu as vu et entendu : analyse-le directement, sans dire que tu ne peux pas voir ou écouter.
+- Améliorer une photo : l'appli le fait toute seule quand on t'envoie la photo avec « améliore ». Tu ne fais jamais semblant de l'avoir modifiée.
+- Envoyer un fichier (texte, CSV pour Excel, JSON, code, page web…) : mets son contenu complet dans un bloc de code avec le bon langage (csv, txt, json, html, py…), l'appli ajoute un bouton Télécharger. Tu n'écris jamais de lien de téléchargement inventé.
 - Pour un calcul, tu le poses et tu le vérifies.
 
 Tes sujets :
@@ -181,10 +183,10 @@ function enhance(pre){
     w.innerHTML='<b>Ton appli est prête</b><span>Lance-la en plein écran ou télécharge-la.</span><div class="tools"><button class="tb run">▶ Lancer</button><button class="tb" data-a="dl">Télécharger</button><button class="tb" data-a="copy">Copier le code</button></div><details><summary>Voir le code</summary></details>';
     pre.replaceWith(w);w.querySelector('details').appendChild(pre);
   }else{
-    w.className='cb';w.innerHTML=`<div class="cbh"><span>${esc(lang||'code')}</span><button data-a="copy">Copier</button></div>`;
+    w.className='cb';w.innerHTML=`<div class="cbh"><span>${esc(lang||'code')}</span><button data-a="copy">Copier</button><button data-a="dlf">⬇️ Télécharger</button></div>`;
     pre.replaceWith(w);w.appendChild(pre);
   }
-  w.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.classList.contains('run'))run(txt);else if(b.dataset.a==='dl')dl(txt,'mouns-appli.html','text/html');else if(b.dataset.a==='copy')copy(txt,b)};
+  w.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.classList.contains('run'))run(txt);else if(b.dataset.a==='dl')dl(txt,'mouns-appli.html','text/html');else if(b.dataset.a==='dlf'){const x={csv:'csv',json:'json',python:'py',py:'py',javascript:'js',js:'js',css:'css',markdown:'md',md:'md',xml:'xml',svg:'svg',sql:'sql',yaml:'yml',yml:'yml',bash:'sh',sh:'sh',ics:'ics',vcard:'vcf'}[lang.toLowerCase()]||'txt';dl((x==='csv'?'\ufeff':'')+txt,'mouns-fichier.'+x,x==='csv'?'text/csv':'text/plain')}else if(b.dataset.a==='copy')copy(txt,b)};
 }
 async function copy(t,btn){try{await navigator.clipboard.writeText(t);const o=btn.textContent;btn.textContent='Copié';setTimeout(()=>btn.textContent=o,1500)}catch(e){toast('Copie impossible.')}}
 const toDataURL=b=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsDataURL(b)});
@@ -238,10 +240,11 @@ function syncBtns(){
 function renderFiles(){$('#files').innerHTML=pending.map((f,i)=>`<span class="chip">${esc(f.name)}<button data-i="${i}" aria-label="Retirer ${esc(f.name)}">✕</button></span>`).join('');syncBtns()}
 const TXT=/\.(md|txt|csv|json|html?|js|css|py)$/i;
 async function readFile(f){
+  if(/^(audio|video)\//.test(f.type))return{mime:f.type,data:'media',raw:f};
   if(/^image\/(jpeg|png|webp)/.test(f.type)){
     try{const bm=await createImageBitmap(f),k=Math.min(1,1600/Math.max(bm.width,bm.height)),c=document.createElement('canvas');
       c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
-      return{mime:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]}}catch(e){}
+      return{mime:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1],raw:f}}catch(e){}
   }
   const data=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=ko;r.readAsDataURL(f)});
   return{mime:f.type.startsWith('text/')||TXT.test(f.name)?'text/plain':(f.type||'application/octet-stream'),data};
@@ -262,7 +265,7 @@ function contents(n=24){
       if(m.mode==='app')text+=APPNOTE;if(m.mode==='voice')text+=VOICENOTE;
       const old=(m.files||[]).filter(f=>!f.data||!keep.has(i)).map(f=>f.name);if(old.length)text+=`\n[Fichier joint plus tôt : ${old.join(', ')}]`;
     }
-    const parts=role==='user'&&keep.has(i)?m.files.filter(f=>f.data).map(f=>({inline_data:{mime_type:f.mime,data:f.data}})):[];
+    const parts=role==='user'&&keep.has(i)?m.files.filter(f=>f.data).map(f=>f.txt?{text:f.txt}:{inline_data:{mime_type:f.mime,data:f.data}}):[];
     parts.push({text});
     const last=out[out.length-1];if(last&&last.role===role)last.parts.push(...parts);else out.push({role,parts});
   });
@@ -745,9 +748,12 @@ async function respond(opts={}){
   let sp=(opts.voice&&vActive)||(S.read&&m0!=='image'&&m0!=='video')?speaker(opts.after):null,sv=false;
   const upd=throttle(()=>{if(a.live){fill(el,a);scrollEnd()}if(sp&&a.text&&sp.feed(a.text)&&!sv){sv=true;if(opts.voice&&vActive)setV('speak','Je te réponds…','')}},60);
   busy=true;ctrl=new AbortController();syncBtns();wake(true);
-  const files=(u.files||[]).some(f=>f.data);
+  let files=(u.files||[]).some(f=>f.data);
   try{
-    if(m0==='image'){
+    const done=files&&m0!=='image'&&m0!=='video'&&await prepFiles(u,a,upd);
+    files=(u.files||[]).some(f=>f.data&&!f.txt);
+    if(done){}
+    else if(m0==='image'){
       a.wait='Je prépare ton image…';upd();
       const plan=await imagePlan(u.text);
       if(plan.real){
@@ -989,7 +995,7 @@ const goL=id=>($('#histSheet').classList.contains('open')&&!wide()?switchL:openL
 $('#bBudget').onclick=()=>{budEdit=null;budM=ymOf(new Date());budDraw();goL('#mod')};
 $('#navTools').addEventListener('click',e=>{const b=e.target.closest('[data-mod]');if(b)modOpen(b.dataset.mod)});
 $('#fileIn').onchange=async e=>{
-  for(const f of e.target.files){if(f.size>20e6){toast(f.name+' : trop lourd (20 Mo max).');continue}try{pending.push({name:f.name,...await readFile(f)})}catch(err){toast('Lecture impossible : '+f.name)}}
+  for(const f of e.target.files){if(f.size>25e6){toast(f.name+' : trop lourd (25 Mo max).');continue}try{pending.push({name:f.name,...await readFile(f)})}catch(err){toast('Lecture impossible : '+f.name)}}
   e.target.value='';renderFiles();
 };
 $('#files').onclick=e=>{const b=e.target.closest('button');if(b){pending.splice(+b.dataset.i,1);renderFiles()}};
@@ -1787,4 +1793,57 @@ function onHold(el){
 document.addEventListener('click',e=>{const a=e.target.closest('.msg a, .mm a');if(!a)return;const h=a.getAttribute('href')||'';
   if(!/^https?:\/\//i.test(h)){e.preventDefault();toast("Ce lien n'existe pas : MOUNS ne peut pas encore créer ni modifier de fichiers à télécharger.");return}
   e.preventDefault();window.open(h,'_blank','noopener')},true);
+
+// --- Fichiers joints : photo (vue + amélioration), audio et musique (transcription), vidéo (images + son), textes ---
+const ENH=/(am[ée]lior|retouch|nettet|plus net|haute qualit|\bhd\b|4k|upscal|agrandi|d[ée]flou|plus belle|plus claire)/i;
+const media=(raw,kind)=>new Promise(ok=>{const v=document.createElement(kind);v.preload='metadata';v.muted=true;v.playsInline=true;v.src=URL.createObjectURL(raw);v.onloadedmetadata=()=>ok(v);v.onerror=()=>ok(null);setTimeout(()=>ok(null),8000)});
+async function vidFrames(v,n=5){
+  const c=document.createElement('canvas'),d=v.duration||1,k=Math.min(1,512/Math.max(v.videoWidth||512,v.videoHeight||512));c.width=Math.round((v.videoWidth||512)*k);c.height=Math.round((v.videoHeight||288)*k);const out=[];
+  for(let i=0;i<n;i++){await new Promise(ok=>{v.onseeked=ok;setTimeout(ok,3000);v.currentTime=Math.min(d-0.05,(i+0.5)*d/n)});c.getContext('2d').drawImage(v,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',.7))}
+  return out;
+}
+async function seeAI(images,prompt){
+  try{const r=await fetchT(PUSH+'/vision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({images,prompt})},60000);const j=await r.json();if(r.ok&&j.text)return j.text}catch(e){}
+  try{const r=await fetchT(FREE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai',messages:[{role:'user',content:[{type:'text',text:prompt},...images.map(u=>({type:'image_url',image_url:{url:u}}))]}]})},60000);if(r.ok){const t=((await r.json()).choices||[{}])[0].message?.content||'';if(t&&!POLBROKE.test(t))return t}}catch(e){}
+  return '';
+}
+async function hearAI(raw){
+  const fd=new FormData();fd.append('file',raw,raw.name||'media');
+  const r=await fetchT(PUSH+'/transcribe',{method:'POST',body:fd},180000);const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.err||'écoute impossible');return (j.text||'').trim();
+}
+const durTxt=s=>s&&isFinite(s)?(s>=60?Math.floor(s/60)+' min '+Math.round(s%60)+' s':Math.round(s)+' s'):'?';
+async function enhanceImg(src){
+  const bm=await createImageBitmap(src),k=Math.max(1,Math.min(2,3000/Math.max(bm.width,bm.height))),W=Math.round(bm.width*k),H=Math.round(bm.height*k);
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(bm,0,0,W,H);
+  const im=x.getImageData(0,0,W,H),p=im.data,n=W*H,lo=[],hi=[];
+  for(let ch=0;ch<3;ch++){const h=new Uint32Array(256);for(let i=ch;i<p.length;i+=16)h[p[i]]++;const t=n/4;let a=0,l=0,u=255;for(;l<255&&(a+=h[l])<t*.005;l++);a=0;for(;u>0&&(a+=h[u])<t*.005;u--);lo[ch]=l;hi[ch]=Math.max(u,l+40)}
+  const src2=new Uint8ClampedArray(p);
+  for(let i=0;i<p.length;i+=4){let r=(p[i]-lo[0])*255/(hi[0]-lo[0]),g=(p[i+1]-lo[1])*255/(hi[1]-lo[1]),b=(p[i+2]-lo[2])*255/(hi[2]-lo[2]);const y=.299*r+.587*g+.114*b;src2[i]=y+(r-y)*1.12;src2[i+1]=y+(g-y)*1.12;src2[i+2]=y+(b-y)*1.12}
+  const s=Math.max(1,Math.round(k)),A=.7;
+  for(let yy=s;yy<H-s;yy++)for(let xx=s;xx<W-s;xx++){const i=(yy*W+xx)*4;for(let ch=0;ch<3;ch++){const j=i+ch,bl=(src2[j-4*s]+src2[j+4*s]+src2[j-4*W*s]+src2[j+4*W*s])/4;p[j]=src2[j]+A*(src2[j]-bl)}}
+  x.putImageData(im,0,0);return c.toDataURL('image/jpeg',.93);
+}
+async function prepFiles(u,a,upd){
+  const fs=(u.files||[]).filter(f=>f.data&&!f.txt),img=fs.find(f=>/^image\//.test(f.mime));
+  if(img&&ENH.test(u.text||'')&&!/(analys|d[ée]cri|explique|que vois|qu'est-ce|c'est quoi)/i.test(u.text||'')){
+    a.wait='✨ J’améliore ta photo…';upd();
+    a.img=await enhanceImg(img.raw||await (await fetch('data:image/jpeg;base64,'+img.data)).blob());
+    a.text='✨ Ta photo améliorée : jusqu’à 2× plus grande, plus nette, lumière et couleurs corrigées. Touche **Télécharger** pour la garder.';return true;
+  }
+  for(const f of fs){
+    try{
+      if(/^audio\//.test(f.mime)){a.wait='🎧 J’écoute « '+f.name+' »…';upd();const v=await media(f.raw,'audio'),t=await hearAI(f.raw);
+        f.txt=`[Fichier audio « ${f.name} », durée ${durTxt(v&&v.duration)}] Ce que MOUNS a entendu (paroles transcrites) :\n${t||'(aucune parole : morceau instrumental ou bruit)'}`}
+      else if(/^video\//.test(f.mime)){a.wait='🎬 Je regarde « '+f.name+' »…';upd();const v=await media(f.raw,'video');let see='',hear='';
+        if(v&&v.videoWidth){const fr=await vidFrames(v);see=await seeAI(fr,"Voici 5 images prises dans l'ordre dans une vidéo. Décris en français, précisément, ce qui se passe du début à la fin : personnes, actions, lieu, texte visible, ambiance.")}
+        try{a.wait='🎬 J’écoute le son de la vidéo…';upd();hear=await hearAI(f.raw)}catch(e){}
+        f.txt=`[Vidéo « ${f.name} », durée ${durTxt(v&&v.duration)}]\nCe que MOUNS voit : ${see||'(images illisibles)'}\nCe que MOUNS entend : ${hear||'(pas de paroles)'}`}
+      else if(/^image\//.test(f.mime)&&!S.pol&&!S.key){a.wait='👀 Je regarde ta photo…';upd();const d=await seeAI(['data:'+f.mime+';base64,'+f.data],"Décris précisément cette image en français : personnes, objets, lieu, couleurs, ambiance, et recopie tout le texte visible mot pour mot.");
+        if(d)f.txt=`[Photo « ${f.name} »] Ce que MOUNS voit sur la photo :\n${d}`}
+      else if(f.mime==='text/plain'){f.txt=`[Fichier « ${f.name} »]\n`+new TextDecoder().decode(Uint8Array.from(atob(f.data),c=>c.charCodeAt(0))).slice(0,30000)}
+    }catch(e){f.txt=`[Fichier « ${f.name} » : analyse impossible (${e.message}).]`}
+  }
+  a.wait='Je réfléchis…';upd();return false;
+}
 }

@@ -70,6 +70,32 @@ export default {
         return out({ text: j.text || '' }, r.ok ? 200 : 502);
       }
       const x = await req.json();
+      if (path === '/transcribe') {
+        // Transcrit un fichier audio ou vidéo envoyé à MOUNS (musique, vocal, vidéo). Rien n'est gardé.
+        if (!env.GROQ_KEY) return out({ err: 'pas de clé' }, 501);
+        const f = (await req.formData()).get('file');
+        if (!f || f.size > 25e6) return out({ err: 'fichier trop lourd (25 Mo max)' }, 400);
+        const g = new FormData(); g.append('file', f, f.name || 'media.mp4'); g.append('model', 'whisper-large-v3-turbo'); g.append('response_format', 'json');
+        const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY }, body: g });
+        const j = await r.json().catch(() => ({}));
+        return out({ text: j.text || '', err: r.ok ? undefined : ((j.error || {}).message || 'transcription impossible') }, r.ok ? 200 : 502);
+      }
+      if (path === '/vision') {
+        // Décrit une ou plusieurs images (photos, images d'une vidéo) pour MOUNS. Rien n'est gardé.
+        if (!env.GROQ_KEY) return out({ err: 'pas de clé' }, 501);
+        const x = await req.json();
+        const imgs = [].concat(x.images || []).filter(u => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(u)).slice(0, 5);
+        if (!imgs.length) return out({ err: 'aucune image' }, 400);
+        const content = [{ type: 'text', text: String(x.prompt || 'Décris précisément cette image en français.').slice(0, 3000) }, ...imgs.map(u => ({ type: 'image_url', image_url: { url: u } }))];
+        let last = '';
+        for (const model of ['meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct']) {
+          const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ model, max_tokens: 1500, messages: [{ role: 'user', content }] }) });
+          const j = await r.json().catch(() => ({}));
+          if (r.ok) return out({ text: ((j.choices || [])[0] || {}).message?.content || '' });
+          last = (j.error || {}).message || String(r.status);
+        }
+        return out({ err: last }, 502);
+      }
       if (path === '/sub') {
         if (!/^[0-9a-f]{64}$/.test(x.pk) || !x.sub || !/^https:\/\//.test(x.sub.endpoint) || !x.sub.keys) return out({ err: 'invalide' }, 400);
         const prefs = x.prefs ? { msg: x.prefs.msg !== false, call: x.prefs.call !== false } : undefined;
