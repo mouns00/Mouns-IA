@@ -411,3 +411,7 @@ footer{border-top:0;background:transparent}
 .hmenu button.red{color:#ff5a5a}
 .crow{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .mact{flex-wrap:wrap}.mact button{white-space:nowrap}
+.mq{font-size:.8em;opacity:.8;border-left:3px solid #1f9d55;padding:2px 8px;margin:0 0 4px;border-radius:4px;background:#ffffff10;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mre{display:inline-block;font-size:.9em;background:#ffffff14;border-radius:10px;padding:0 6px;margin-top:2px}
+#mReplyBar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;background:#ffffff10;border-left:3px solid #1f9d55;font-size:.85em}
+#mReplyBar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mReplyBar button{background:none;border:0;color:inherit;font-size:1.1em}

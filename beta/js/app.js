@@ -216,7 +216,11 @@ function openL(id){lastFocus=document.activeElement;$(id).classList.add('open');
 function switchL(id){for(const l of LAYERS)$(l).classList.remove('open');$(id).classList.add('open');history.replaceState({l:id},'');focusIn(id)}
 function closeAll(){for(const l of LAYERS)$(l).classList.remove('open');frame('');stopVoice();if(lastFocus&&lastFocus.focus)lastFocus.focus({preventScroll:true});lastFocus=null}
 function closeL(){if(history.state&&history.state.l)history.back();else closeAll()}
-addEventListener('popstate',closeAll);
+addEventListener('popstate',e=>{const st=e.state,mv=$('#msgView').classList.contains('open');
+  if(mv&&st&&st.l==='#msgView'){try{gvStop()}catch(x){}mScreen=st.m&&(st.m!=='room'&&st.m!=='info'||M.rooms[st.r])?st.m:'list';mRoom=st.r||null;mLast=mScreen+'|'+(mRoom||'');msgDraw();return}
+  if(st&&st.l&&$(st.l)){for(const l of LAYERS)if(l!==st.l)$(l).classList.remove('open');$(st.l).classList.add('open');return}
+  closeAll()});
+let mLast='';
 addEventListener('keydown',e=>{
   const open=LAYERS.map(l=>$(l)).filter(x=>x.classList.contains('open')).pop();if(!open)return;
   if(e.key==='Escape'){e.preventDefault();closeL();return}
@@ -1073,10 +1077,11 @@ function onWrap(ev){
   if(tag('sys')==='photo'){if(r.pubkey!==myPk&&okPhoto(String(r.content))&&r.created_at>=((M.photoAt||{})[r.pubkey]||0)){(M.photos=M.photos||{})[r.pubkey]=String(r.content);(M.photoAt=M.photoAt||{})[r.pubkey]=r.created_at;saveM();msgDraw()}return}
   if(tag('sys')==='call'){if(r.pubkey!==myPk&&r.created_at>=now-300)callSignal(r.pubkey,members,String(r.content),r.created_at>=now-45,now-r.created_at);return}
   const room=ensureRoom(members,(r.tags.find(t=>t[0]==='subject')||[])[1]);
+  if(tag('sys')==='react'||tag('sys')==='del'){const t=room.msgs.find(m=>m.id===tag('e'));if(t){if(tag('sys')==='del'){if(t.from===r.pubkey)room.msgs.splice(room.msgs.indexOf(t),1)}else{t.re=t.re||{};const c=String(r.content).slice(0,8);if(c)t.re[r.pubkey]=c;else delete t.re[r.pubkey]}saveM();msgDraw()}return}
   if(room.msgs.some(m=>m.id===r.id))return;
   if(tag('sys')==='ttl'&&r.created_at>=(room.ttlAt||0)){room.ttl=Math.max(0,+tag('ttl')||0);room.ttlAt=r.created_at}
   const m={id:r.id,from:r.pubkey,text:String(r.content).slice(0,8000),at:r.created_at,ai:r.tags.some(t=>t[0]==='mouns')};
-  if(exp)m.exp=exp;if(tag('sys'))m.sys=1;
+  if(exp)m.exp=exp;if(tag('sys'))m.sys=1;if(tag('q'))m.q=String(tag('q')).slice(0,64);
   if(r.kind===15){const u=String(r.content);if(!/^https:\/\//.test(u)||!/^[0-9a-f]{64}$/.test(tag('decryption-key')||'')||!/^[0-9a-f]{24}$/.test(tag('decryption-nonce')||''))return;m.text='';m.file={url:u,mime:String(tag('file-type')||'').slice(0,80),key:tag('decryption-key'),nonce:tag('decryption-nonce'),x:String(tag('x')||'').slice(0,64),size:+tag('size')||0,name:String(tag('filename')||'').slice(0,80),voice:+tag('voice')||0}}
   room.msgs.push(m);
   if(gv&&gv.room===room.id&&r.created_at>=now-60&&(m.ai||r.pubkey!==myPk)&&!m.sys){gv.q.push(m.ai?m.text:m.file?`${nameOf(r.pubkey)} a envoyé ${m.file.voice?'un message vocal':'un fichier'}.`:`${nameOf(r.pubkey)} : ${m.text}`);if(rec&&!gv.hear)try{rec.abort()}catch(e){}}
@@ -1232,6 +1237,7 @@ function msgDot(){const u=Object.values(M.rooms).some(r=>r.unread);$('#msgDot').
 const timeOf=s=>{const d=new Date(s*1000),n=new Date(),h=d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});if(d.toDateString()===n.toDateString())return h;const y=new Date(n-864e5);return(d.toDateString()===y.toDateString()?'hier':d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'}))+' '+h};
 function msgDraw(){
   if(!$('#msgView').classList.contains('open'))return;
+  {const k=mScreen+'|'+(mRoom||''),st=history.state||{};if(k!==mLast){if(mScreen!=='list'&&mScreen!=='setup'&&!(st.m===mScreen&&(st.r||'')===(mRoom||'')))history.pushState({l:'#msgView',m:mScreen,r:mRoom||null},'');mLast=k;if(mReply&&mScreen!=='room'){mReply=null;replyBar()}}}
   const b=$('#mBody');if(!M.nsec)mScreen='setup';
   $('#mForm').hidden=mScreen!=='room';$('#mMe').hidden=$('#mNew').hidden=!M.nsec||mScreen==='room'||mScreen==='info';$('#mInfo').hidden=mScreen!=='room';{const r=mScreen==='room'&&M.rooms[mRoom];$('#mCallA').hidden=$('#mCallV').hidden=!(r&&r.members.length<=5)}$('#gvBar').hidden=!(gv&&mScreen==='room');
   $('#mTitle').textContent=mScreen==='room'?roomName(M.rooms[mRoom]):mScreen==='info'?'Infos de la discussion':mScreen==='me'?'Mon profil':mScreen==='new'?'Nouvelle discussion':'Messages';
@@ -1258,7 +1264,7 @@ function msgDraw(){
   }else if(mScreen==='room'){
     const r=M.rooms[mRoom];r.unread=0;r.missed=0;saveM();msgDot();
     const unknown=r.members.filter(p=>p!==myPk&&!M.contacts.some(c=>c.pk===p));
-    b.innerHTML='<p class="hint">Chiffré de bout en bout, photos et fichiers compris (stockés chiffrés sur nostr.download). Avec @MOUNS, les 20 derniers messages partent chez un fournisseur IA (Groq, Pollinations ou Google).</p>'+(r.ttl?`<p class="hint">⏱️ Messages éphémères : effacés après ${ttlName(r.ttl)}.</p>`:'')+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button></div></div>`:'')+(r.msgs.map((m,i)=>m.sys?`<p class="msys${m.miss?' miss':''}">${esc(m.text)}${m.call?' · '+timeOf(m.at):''}</p>`:`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}" data-hold="mm:${i}">${m.from!==myPk||m.ai?`<small>${m.ai?'MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}<div class="b">${m.file?fileHtml(m,i):esc(m.text).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u.length>42?u.slice(0,42)+'…':u}</a>`)}</div><small>${timeOf(m.at)}${m.exp?' · ⏱️':''}${m.ai?` <button type="button" class="mspk" data-say="${i}" aria-label="Écouter MOUNS">🔊</button>`:''}</small></div>`).join('')+(mWait.has(r.id)?'<div class="mm ai"><div class="b"><span class="dots"><i></i><i></i><i></i></span> MOUNS écrit…</div></div>':'')||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
+    b.innerHTML='<p class="hint">Chiffré de bout en bout, photos et fichiers compris (stockés chiffrés sur nostr.download). Avec @MOUNS, les 20 derniers messages partent chez un fournisseur IA (Groq, Pollinations ou Google).</p>'+(r.ttl?`<p class="hint">⏱️ Messages éphémères : effacés après ${ttlName(r.ttl)}.</p>`:'')+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button></div></div>`:'')+(r.msgs.map((m,i)=>m.sys?`<p class="msys${m.miss?' miss':''}">${esc(m.text)}${m.call?' · '+timeOf(m.at):''}</p>`:`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}" data-hold="mm:${i}">${m.from!==myPk||m.ai?`<small>${m.ai?'MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}${m.q?(q=>`<div class="mq">${q?`<b>${esc(nameOf(q.from))}</b> ${esc((q.file?'📎 '+(q.file.name||'Fichier'):q.text).slice(0,90))}`:'Message supprimé'}</div>`)(r.msgs.find(x=>x.id===m.q)):''}<div class="b">${m.file?fileHtml(m,i):esc(m.text).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u.length>42?u.slice(0,42)+'…':u}</a>`)}</div>${m.re&&Object.keys(m.re).length?`<span class="mre">${Object.values(m.re).join('')}</span>`:''}<small>${timeOf(m.at)}${m.exp?' · ⏱️':''}${m.ai?` <button type="button" class="mspk" data-say="${i}" aria-label="Écouter MOUNS">🔊</button>`:''}</small></div>`).join('')+(mWait.has(r.id)?'<div class="mm ai"><div class="b"><span class="dots"><i></i><i></i><i></i></span> MOUNS écrit…</div></div>':'')||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
     const ua=$('#uAdd');if(ua)ua.onclick=()=>{for(const p of unknown){const n=(prompt('Prénom de ce contact ?',(M.names||{})[p]||'')||'').trim();if(n)M.contacts.push({pk:p,name:n})}saveM();msgDraw()};
     const ub=$('#uBlock');if(ub)ub.onclick=()=>{M.blocked.push(...unknown);delete M.rooms[mRoom];mRoom=null;mScreen='list';saveM();msgDraw()};
     b.querySelectorAll('[data-f]').forEach(el=>{const m=r.msgs[+el.dataset.f];if(m&&m.file)getFile(m.file).then(u=>{el.src=u}).catch(()=>el.replaceWith(Object.assign(document.createElement('span'),{className:'hint',textContent:'Fichier expiré ou introuvable.'})))});
@@ -1307,7 +1313,7 @@ function msgDraw(){
   }
 }
 $('#bMsg').onclick=async()=>{goL('#msgView');mScreen='list';mRoom=null;$('#mBody').innerHTML='<p class="hint">Chargement…</p>';try{await msgStart()}catch(e){$('#mBody').innerHTML=`<p class="err">${esc(e.message)}</p>`;return}applyInvite();msgDraw()};
-$('#mBack').onclick=()=>{gvStop();if(mScreen==='info'){mScreen='room';msgDraw();return}if(mScreen==='room'||mScreen==='me'||mScreen==='new'){if(M.nsec){mScreen='list';mRoom=null;msgDraw();return}}closeL()};
+$('#mBack').onclick=()=>{gvStop();if(history.state&&history.state.m){history.back();return}if(mScreen==='info'){mScreen='room';msgDraw();return}if(mScreen==='room'||mScreen==='me'||mScreen==='new'){if(M.nsec){mScreen='list';mRoom=null;msgDraw();return}}closeL()};
 $('#mMe').onclick=()=>{mScreen='me';msgDraw()};
 $('#mInfo').onclick=()=>{mScreen='info';msgDraw()};
 $('#mAtt').onclick=()=>$('#mFile').click();
@@ -1319,7 +1325,8 @@ $('#mRecX').onclick=()=>{mRecX=true;if(mRecorder)mRecorder.stop()};
 $('#mNew').onclick=()=>{mScreen='new';msgDraw()};
 $('#mForm').onsubmit=async e=>{
   e.preventDefault();const t=$('#mInp').value.trim(),r=M.rooms[mRoom];if(!t||!r)return;$('#mInp').value='';
-  msgSend(r,t,false).catch(err=>toast(err.message||'Envoi impossible.'));
+  const q=mReply;mReply=null;replyBar();
+  msgSend(r,t,false,q?{tags:[['q',q]]}:{}).catch(err=>toast(err.message||'Envoi impossible.'));
   if(/@mouns\b/i.test(t))mounsReply(r).catch(err=>toast(err.message||'MOUNS ne peut pas répondre.'));
 };
 $('#mInp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('#mForm').requestSubmit()}});
@@ -1773,7 +1780,8 @@ function onHold(el){
   const[t,id]=el.dataset.hold.split(/:(.*)/s),ok=q=>confirm(q);
   if(t==='chat'){const c=chats.find(x=>x.id===id);if(!c)return;holdMenu(c.title,[['✎ Renommer',()=>{const v=prompt('Nouveau nom de la conversation',c.title);if(v&&v.trim()){c.title=v.trim().slice(0,60);saveChats();showHist()}}],['🗑️ Supprimer la conversation',()=>{if(!ok('Supprimer « '+c.title+' » ?'))return;chats=chats.filter(x=>x!==c);if(!chats.includes(cur))cur=chats[0]||newChat();saveChats();showHist();render()},1]])}
   else if(t==='msg'){const i=+id,m=cur.msgs[i];if(!m)return;holdMenu('Message',[['📋 Copier',()=>navigator.clipboard.writeText(m.text||'').then(()=>toast('Copié.'),()=>{})],['🗑️ Supprimer ce message',()=>{cur.msgs.splice(i,1);saveChats();render()},1]])}
-  else if(t==='mm'){const r=M.rooms[mRoom],i=+id,m=r&&r.msgs[i];if(!m)return;holdMenu('Message',[...(m.text?[['📋 Copier',()=>navigator.clipboard.writeText(m.text).then(()=>toast('Copié.'),()=>{})]]:[]),['🗑️ Supprimer pour moi',()=>{r.msgs.splice(i,1);saveM();msgDraw()},1]])}
+  else if(t==='mm'){const r=M.rooms[mRoom],i=+id,m=r&&r.msgs[i];if(!m)return;const react=e=>msgSend(r,e,false,{tags:[['sys','react'],['e',m.id]]}).catch(()=>{});
+    holdMenu('Message',[['↩️ Répondre',()=>{mReply=m.id;replyBar();$('#mInp').focus()}],...['❤️','👍','😂','🔥'].map(e=>[e+' Réagir',()=>react((m.re||{})[myPk]===e?'':e)]),...(m.text?[['📋 Copier',()=>navigator.clipboard.writeText(m.text).then(()=>toast('Copié.'),()=>{})]]:[]),['🗑️ Supprimer pour moi',()=>{r.msgs.splice(i,1);saveM();msgDraw()},1],...(m.from===myPk&&!m.ai?[['🗑️ Supprimer pour tout le monde',()=>{if(!confirm('Supprimer ce message chez tout le monde ?'))return;msgSend(r,'',false,{tags:[['sys','del'],['e',m.id]]}).catch(()=>{});r.msgs.splice(i,1);saveM();msgDraw()},1]]:[])])}
   else if(t==='room'){const r=M.rooms[id];if(!r)return;const o=r.members.filter(p=>p!==myPk),c=o.length===1&&M.contacts.find(x=>x.pk===o[0]);
     holdMenu(roomName(r),[['🧹 Effacer les messages',()=>{if(!ok('Effacer tous les messages de cette discussion ?'))return;r.msgs=[];r.unread=0;saveM();msgDraw();msgDot()}],['🗑️ Supprimer la discussion',()=>{if(!ok('Supprimer cette discussion de ton téléphone ?'))return;if(c)r.msgs=[];else delete M.rooms[id];saveM();msgDraw();msgDot()},1],...(c?[['👤 Supprimer le contact',()=>delContact(c.pk),1]]:[])])}
   else if(t==='fix'){if(!FX[id])return;holdMenu(fixItem(id).n,[['✏️ Changer le montant',()=>fixAmount(id)],['🗑️ Supprimer',()=>{delete FX[id];saveFX();papDraw();toast('Dépense supprimée.')},1]])}
@@ -1851,5 +1859,12 @@ async function prepFiles(u,a,upd){
     }catch(e){f.txt=`[Fichier « ${f.name} » : analyse impossible (${e.message}).]`}
   }
   a.wait='Je réfléchis…';upd();return false;
+}
+
+let mReply=null;
+function replyBar(){let b=$('#mReplyBar');const r=M.rooms[mRoom],m=mReply&&r&&r.msgs.find(x=>x.id===mReply);
+  if(!m){if(b)b.remove();mReply=null;return}
+  if(!b){b=document.createElement('div');b.id='mReplyBar';$('#mForm').before(b)}
+  b.innerHTML=`<span>↩️ <b>${esc(nameOf(m.from))}</b> ${esc((m.text||'📎 Fichier').slice(0,60))}</span><button type="button" aria-label="Annuler la réponse">✕</button>`;b.lastChild.onclick=()=>{mReply=null;replyBar()};
 }
 }
