@@ -1079,9 +1079,10 @@ async function msgSend(room,text,ai,x={}){
 // Le plus rapide d'abord : Groq, puis Pollinations (modèle rapide), puis le mode gratuit, puis Google.
 async function quickAI(sysTxt,user){
   const msgs=[{role:'system',content:sysTxt},{role:'user',content:user}];
-  const oa=async(url,h,b)=>{try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({...b,messages:msgs})});if(!r.ok)return'';const c=(((await r.json()).choices[0].message.content)||'').trim();return POLBROKE.test(c)?'':c}catch(e){return''}};
+  const oa=async(url,h,b)=>{try{const r=await fetchT(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({...b,messages:msgs})});if(!r.ok)return'';const c=(((await r.json()).choices[0].message.content)||'').trim();return POLBROKE.test(c)?'':c}catch(e){return''}};
   let t='';
   if(S.groq)t=await oa(GROQ,{Authorization:'Bearer '+S.groq},{model:'openai/gpt-oss-120b',reasoning_effort:'low'});
+  if(!t&&!S.groq)t=await oa(TURBO,{},{model:'openai/gpt-oss-120b',reasoning_effort:'low',max_tokens:1500});
   if(!t&&hasPol())t=await oa(polURL('/v1/chat/completions'),polH(),{model:'openai/gpt-5.4-nano',reasoning_effort:'low',max_tokens:1500});
   if(!t)t=await oa(FREE,{},{model:'openai-fast',seed:Math.floor(Math.random()*1e9)});
   if(!t&&S.key){try{const[r]=await gfetch('generateContent',{system_instruction:{parts:[{text:sysTxt}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{thinkingConfig:{thinkingLevel:'low'}}},undefined,models());const j=await r.json();t=((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(x=>x.text||'').join('').trim()}catch(e){}}
@@ -1092,17 +1093,20 @@ const mWait=new Set();
 // En groupe, MOUNS fait ses recherches lui-même (outils gratuits), du plus rapide au plus fiable.
 async function groupAI(user){
   const base=[{role:'system',content:GROUP_SYS+RSYS},{role:'user',content:user}];
-  for(const pr of [S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],hasPol()&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-5.4-nano'],[FREE,{},'openai-fast']].filter(Boolean)){
-    const src=[];try{const t=await toolChat(pr,base.slice(),null,null,src);if(t){const l=uniqSrc(src.map(x=>x.pic?{t:x.t,u:x.page}:x)).slice(0,3);return t+(l.length?'\n\nSources : '+l.map(x=>x.u).join(' · '):'')}}catch(e){}
+  const end=Date.now()+35000;
+  for(const pr of [S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],!S.groq&&[TURBO,{},'openai/gpt-oss-120b'],hasPol()&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-5.4-nano'],[FREE,{},'openai-fast']].filter(Boolean)){
+    if(Date.now()>end)break;
+    const src=[],ac=new AbortController();try{const t=await race(toolChat(pr,base.slice(),ac.signal,null,src),end-Date.now(),'');ac.abort();if(t&&!NOWEB.test(t)){const l=uniqSrc(src.map(x=>x.pic?{t:x.t,u:x.page}:x)).slice(0,3);return t+(l.length?'\n\nSources : '+l.map(x=>x.u).join(' · '):'')}}catch(e){}
   }
-  return quickAI(GROUP_SYS,user);
+  return quickAI(GROUP_SYS+(LIVE||''),user);
 }
 const asText=m=>m.file?(m.file.voice?'[message vocal]':`[fichier : ${m.file.name||m.file.mime}]`):m.text;
 async function mounsReply(room){
+  if(mWait.has(room.id))return;
   mWait.add(room.id);msgDraw();
   try{
     const hist=room.msgs.filter(m=>!m.sys).slice(-20).map(m=>`${m.ai?'MOUNS':nameOf(m.from)} : ${asText(m)}`).join('\n');
-    const t=await groupAI(hist);mWait.delete(room.id);if(t)await msgSend(room,t,true);
+    let t=await race(groupAI(hist),60000,'');t=String(t||'').replace(/^\s*@?mouns\b\s*[:,]?\s*/i,'').trim();mWait.delete(room.id);if(t)await msgSend(room,t,true);else toast('MOUNS met trop de temps. Réessaie.');
   }finally{mWait.delete(room.id);msgDraw()}
 }
 // --- Fichiers, photos, vidéos et messages vocaux : chiffrés dans le téléphone, puis stockés chiffrés ---
@@ -1196,7 +1200,7 @@ function applyInvite(){
 }
 const hue=pk=>parseInt(pk.slice(0,6),16)%360;
 function msgDot(){const u=Object.values(M.rooms).some(r=>r.unread);$('#msgDot').hidden=!u;$('#menuDot').hidden=!u}
-const timeOf=s=>new Date(s*1000).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const timeOf=s=>{const d=new Date(s*1000),n=new Date(),h=d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});if(d.toDateString()===n.toDateString())return h;const y=new Date(n-864e5);return(d.toDateString()===y.toDateString()?'hier':d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'}))+' '+h};
 function msgDraw(){
   if(!$('#msgView').classList.contains('open'))return;
   const b=$('#mBody');if(!M.nsec)mScreen='setup';
