@@ -1038,6 +1038,10 @@ const sentToday=r=>{const k=dayN();return r.msgs.some(m=>!m.sys&&m.from===myPk&&
 function daily(){const d=dayN(),c=M.daily||{};if(c.d===d)return;c.n=c.d===d-1?(c.n||1)+1:1;c.d=d;M.daily=c;saveM();if(c.n>1)toast(`🔥 ${c.n} jours d'affilée sur MOUNS ! Reviens demain pour garder ta série.`)}
 const hourglass=all=>{const h=all.filter(r=>streak(r)>0&&!sentToday(r));return h.length?`<p class="hint">⏳ Ne perds pas ta flamme avec ${esc(h.slice(0,3).map(roomName).join(', '))} : écris-lui avant minuit.</p>`:''};
 const CHAL=["Envoie la photo la plus drôle de ta galerie à un ami 📸","Décris ta journée en 3 emojis 😄","Si tu gagnais 1 million demain, tu fais quoi en premier ? 💰","Ton son du moment ? Envoie un vocal qui le chante 🎤","Quel super-pouvoir tu choisirais ? 🦸","Envoie une photo de ce que tu vois là, maintenant 👀","Raconte ton pire fou rire 😂","Ton plat préféré, en une photo ou un mot 🍕","Si on partait en voyage demain, on va où ? ✈️","Pose une question à MOUNS et partage sa réponse 🦊","Quel film tu regarderais encore 10 fois ? 🎬","Envoie un vocal de 5 secondes : ton meilleur cri de victoire 🏆","Donne un surnom à ton ami et explique pourquoi 😏","Ton objectif de la semaine ? On se tient au courant 💪","Vrai ou faux : raconte un truc incroyable, l'autre devine 🤔","Quel jeu vidéo tu conseilles en ce moment ? 🎮","Montre ton fond d'écran 📱","Ta chanson pour te motiver, partage-la 🔊","Si tu étais un animal, tu serais lequel ? 🦊","Fais deviner un film avec seulement des emojis 🎥","Le meilleur conseil qu'on t'ait donné ? 🙏"];
+const okPhoto=u=>typeof u==='string'&&u.length<60000&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(u);
+const photoOf=pk=>pk===myPk?M.photo:(M.photos||{})[pk];
+const avStyle=pk=>{const u=photoOf(pk);return okPhoto(u)?` style="background:url('${u}') center/cover"`:''};
+function sendPhoto(r){if(!okPhoto(M.photo))return;(M.photoSent=M.photoSent||{})[r.id]=1;saveM();msgSend(r,M.photo,false,{tags:[['sys','photo']]}).catch(()=>{})}
 const roomName=r=>r.name||r.members.filter(p=>p!==myPk).map(nameOf).join(', ')||'Moi';
 async function msgStart(){
   await loadNT();if(!M.nsec)return false;
@@ -1059,6 +1063,7 @@ function onWrap(ev){
   if(exp&&exp<=now)return;
   const members=[r.pubkey,...r.tags.filter(t=>t[0]==='p').map(t=>t[1])];if(!members.includes(myPk))return;
   const nm=(r.tags.find(t=>t[0]==='name')||[])[1];if(nm&&r.pubkey!==myPk)(M.names=M.names||{})[r.pubkey]=String(nm).slice(0,40);
+  if(tag('sys')==='photo'){if(r.pubkey!==myPk&&okPhoto(String(r.content))&&r.created_at>=((M.photoAt||{})[r.pubkey]||0)){(M.photos=M.photos||{})[r.pubkey]=String(r.content);(M.photoAt=M.photoAt||{})[r.pubkey]=r.created_at;saveM();msgDraw()}return}
   if(tag('sys')==='call'){if(r.pubkey!==myPk&&r.created_at>=now-300)callSignal(r.pubkey,members,String(r.content),r.created_at>=now-60);return}
   const room=ensureRoom(members,(r.tags.find(t=>t[0]==='subject')||[])[1]);
   if(room.msgs.some(m=>m.id===r.id))return;
@@ -1074,6 +1079,7 @@ function onWrap(ev){
   room.t=Math.max(room.t,r.created_at);
   const seen=mRoom===room.id&&mScreen==='room'&&$('#msgView').classList.contains('open');
   if(r.pubkey!==myPk&&!seen)room.unread++;
+  if(r.pubkey!==myPk&&!m.sys&&M.photo&&!(M.photoSent||{})[room.id]&&r.created_at>=now-120)sendPhoto(room);
   if(r.pubkey!==myPk&&!m.sys&&r.created_at>=now-120&&(document.hidden||!seen))notifyMsg(room,m);
   M.since=Math.floor(Date.now()/1000);saveM();msgDraw();msgDot();
 }
@@ -1229,10 +1235,13 @@ function msgDraw(){
     $('#mImport').onclick=async()=>{const v=(prompt('Colle ta clé secrète (nsec1…)')||'').trim();try{if(NT.nip19.decode(v).type!=='nsec')throw 0}catch(e){toast('Clé secrète invalide.');return}M.nsec=v;M.name=M.name||'Moi';saveM();await msgStart();mScreen='list';msgDraw()};
   }else if(mScreen==='me'){
     const code=npub(myPk);
-    b.innerHTML=`<div class="card"><b>${esc(M.name)}</b><p class="hint">Ton code ami : donne-le à tes amis pour qu'ils t'ajoutent.</p><div class="code" id="mCode">${code}</div><div class="tools"><button class="tb run" id="mShare">Inviter un ami</button><button class="tb" id="mCopy">Copier mon code</button></div></div><div class="card"><b>Sauvegarde</b><p class="hint">Ta clé secrète permet de retrouver ta messagerie sur un autre téléphone. Ne la donne jamais à personne.</p><button class="tb" id="mBackup">Copier ma clé secrète</button></div><p class="hint">Relais utilisés : ${esc(relays().join(', '))}. Ils transportent tes messages chiffrés sans pouvoir les lire, mais voient quand tu en envoies.</p>`;
+    b.innerHTML=`<div class="card pme"><button type="button" id="mPhoto" class="av2 big"${avStyle(myPk)}>${M.photo?'':esc((M.name||'?').slice(0,1).toUpperCase())}<i>📷</i></button><p class="hint">Touche ta photo pour la changer. Tes amis la voient.</p></div><div class="card"><b>${esc(M.name)}</b><p class="hint">Ton code ami : donne-le à tes amis pour qu'ils t'ajoutent.</p><div class="code" id="mCode">${code}</div><div class="tools"><button class="tb run" id="mShare">Inviter un ami</button><button class="tb" id="mCopy">Copier mon code</button></div></div><div class="card"><b>Sauvegarde</b><p class="hint">Ta clé secrète permet de retrouver ta messagerie sur un autre téléphone. Ne la donne jamais à personne.</p><button class="tb" id="mBackup">Copier ma clé secrète</button></div><p class="hint">Relais utilisés : ${esc(relays().join(', '))}. Ils transportent tes messages chiffrés sans pouvoir les lire, mais voient quand tu en envoies.</p>`;
     $('#mCopy').onclick=e=>copy(code,e.target);
     $('#mBackup').onclick=e=>copy(M.nsec,e.target);
     $('#mShare').onclick=e=>invite(e.target);
+    $('#mPhoto').onclick=()=>{const i=Object.assign(document.createElement('input'),{type:'file',accept:'image/*'});i.onchange=async()=>{try{const f=i.files[0],img=new Image(),u=URL.createObjectURL(f);await new Promise((ok,ko)=>{img.onload=ok;img.onerror=ko;img.src=u});
+      const c=document.createElement('canvas');c.width=c.height=128;const k=Math.min(img.width,img.height);c.getContext('2d').drawImage(img,(img.width-k)/2,(img.height-k)/2,k,k,0,0,128,128);URL.revokeObjectURL(u);
+      M.photo=c.toDataURL('image/jpeg',.8);M.photoSent={};saveM();msgDraw();toast('Photo de profil mise à jour ✅');for(const r of Object.values(M.rooms))if(r.members.length>1)sendPhoto(r)}catch(e){toast('Image illisible.')}};i.click()};
   }else if(mScreen==='new'){
     b.innerHTML=`<div class="card"><b>Ajouter un ami</b><p class="hint">Le plus simple : envoie-lui ton lien. Quand il l'ouvre, vous êtes connectés.</p><button class="big" id="cInv">📤 Envoyer mon lien d'invitation</button></div><div class="card"><b>Ou colle son lien / code</b><input id="cCode" placeholder="Lien ou code ami (npub1…)" autocomplete="off" spellcheck="false"><input id="cName" maxlength="40" placeholder="Son prénom"><button class="big ghost" id="cAdd">Ajouter</button></div><div class="card"><b>Choisir avec qui parler</b>${M.contacts.map(c=>`<label class="pick"><input type="checkbox" value="${esc(c.pk)}"> ${esc(c.name)}</label>`).join('')||'<p class="hint">Ajoute d\'abord un contact.</p>'}<input id="gName" maxlength="60" placeholder="Nom du groupe (si plusieurs amis)"><button class="big" id="cStart">Commencer</button></div>`;
     $('#cAdd').onclick=()=>{let pk;try{const raw=$('#cCode').value.trim(),d=NT.nip19.decode((raw.match(/npub1[02-9ac-hj-np-z]+/)||[raw])[0]);if(d.type!=='npub')throw 0;pk=d.data}catch(e){toast('Code ami invalide : il commence par npub1.');return}const n=$('#cName').value.trim()||decodeURIComponent((raw.match(/[&?]n=([^&]*)/)||[])[1]||'')||'Ami';if(pk===myPk){toast("C'est ton propre code.");return}M.contacts=M.contacts.filter(c=>c.pk!==pk).concat({pk,name:n});saveM();msgDraw();toast(n+' ajouté.')};
@@ -1270,7 +1279,7 @@ function msgDraw(){
     const ico=(k,i,t)=>`<button type="button" class="qa" data-a="${k}" aria-label="${t}">${i}</button>`;
     const row=r=>{const l=r.msgs.at(-1),o=r.members.filter(p=>p!==myPk),g=o.length>1,st=streak(r),hg=st&&!sentToday(r);
       const sub=g?o.map(nameOf).join(', '):l?(l.from===myPk&&!l.sys?'Toi : ':'')+(l.ai?'MOUNS : ':'')+(l.file?(l.file.voice?'🎤 Message vocal':'📎 '+(l.file.name||'Fichier')):l.text):'Dis-lui bonjour 👋';
-      return `<div class="room${r.unread?' new':''}" data-r="${esc(r.id)}"><span class="av2${r.unread?' ring':''}" style="background:${g?'linear-gradient(135deg,#1f9d55,#0e7490)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span><div class="rinfo"><b>${esc(roomName(r))}${st>1?` <i class="fire">🔥${st}${hg?'⏳':''}</i>`:''}</b><span>${esc(sub)}</span><small>${l?timeOf(l.at):''}${r.unread?` · <em>${r.unread} nouveau${r.unread>1?'x':''}</em>`:''}${r.missed?` · <i class="miss">📵 ${r.missed}</i>`:''}</small></div><div class="qas">${ico('w','💬','Écrire')}${o.length<=4?ico('a','📞','Appeler')+ico('v','📹','Appel vidéo'):''}${ico('f','📎','Envoyer un fichier')}</div></div>`};
+      return `<div class="room${r.unread?' new':''}" data-r="${esc(r.id)}">${!g&&okPhoto(photoOf(o[0]))?`<span class="av2${r.unread?' ring':''}"${avStyle(o[0])}></span>`:`<span class="av2${r.unread?' ring':''}" style="background:${g?'linear-gradient(135deg,#1f9d55,#0e7490)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span>`}<div class="rinfo"><b>${esc(roomName(r))}${st>1?` <i class="fire">🔥${st}${hg?'⏳':''}</i>`:''}</b><span>${esc(sub)}</span><small>${l?timeOf(l.at):''}${r.unread?` · <em>${r.unread} nouveau${r.unread>1?'x':''}</em>`:''}${r.missed?` · <i class="miss">📵 ${r.missed}</i>`:''}</small></div><div class="qas">${ico('w','💬','Écrire')}${o.length<=4?ico('a','📞','Appeler')+ico('v','📹','Appel vidéo'):''}${ico('f','📎','Envoyer un fichier')}</div></div>`};
     b.innerHTML=`<div class="dcard"><div class="dtop"><b>🦊 Défi du jour</b><span class="dstreak" title="Jours d'affilée sur MOUNS">🔥 ${cs.n||1} jour${(cs.n||1)>1?'s':''}</span></div><p>${esc(ch)}</p><div class="tools"><button class="tb run" id="dGo">Lancer le défi à un ami</button><button class="tb" id="dAi">Demander à MOUNS</button></div>${hourglass(all)}</div>
 <input id="mFind" class="mfind" placeholder="🔎 Chercher un ami ou un groupe" value="${esc(mFind||'')}" autocomplete="off">
 <div class="mtabs">${[['all','Tout'],['f','Amis'],['g','Groupes']].map(([k,t])=>`<button type="button" data-t="${k}" class="${tab===k?'on':''}">${t}</button>`).join('')}<button type="button" id="mGrp">＋ Groupe</button></div>
@@ -1629,6 +1638,7 @@ function endCall(tell,msg){
 function callUI(){
   if(!call)return;const v=$('#callView'),c=call,n=Object.keys(c.peers).length;v.hidden=false;v.classList.toggle('vid',c.video);
   $('#kGrid').dataset.n=Math.min(n,4);
+  {const pk=c.room.members.length>2?null:c.inc?c.from:c.room.members.find(p=>p!==myPk),u=pk&&photoOf(pk),a=$('#kAv');a.hidden=!okPhoto(u);if(okPhoto(u))a.src=u}
   $('#kName').textContent=c.room.members.length>2?roomName(c.room):nameOf(c.inc?c.from:c.room.members.find(p=>p!==myPk));
   const tick=()=>{if(!call)return;if(call.t0){const s=Math.floor((Date.now()-call.t0)/1000);$('#kState').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`+(call.room.members.length>2?` · ${Object.keys(call.peers).length+1} en appel`:'')}else $('#kState').textContent=call.state||''};
   tick();clearInterval(callTick);if(c.t0)callTick=setInterval(tick,1000);
