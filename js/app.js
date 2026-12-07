@@ -1536,7 +1536,7 @@ async function peerPC(pk){
   call.st.getTracks().forEach(t=>pc.addTrack(t,call.st));
   pc.ontrack=e=>{let v=document.getElementById('kv-'+pk);if(!v){v=document.createElement('video');v.id='kv-'+pk;v.autoplay=v.playsInline=true;v.dataset.n=nameOf(pk);$('#kGrid').append(v)}v.srcObject=e.streams[0];if(call.sink&&v.setSinkId)v.setSinkId(call.sink).catch(()=>{});callUI()};
   pc.onconnectionstatechange=()=>{if(!call||call.peers[pk]!==pc)return;const s=pc.connectionState;
-    if(s==='connected'){clearTimeout(call.timer);call.t0=call.t0||Date.now();tune(pc);callUI()}
+    if(s==='connected'){ringback(false);clearTimeout(call.timer);call.t0=call.t0||Date.now();tune(pc);callUI()}
     else if(s==='failed'||s==='closed')dropPeer(pk,s==='failed'?nameOf(pk)+' : connexion perdue.':'')};
   call.peers[pk]=pc;return pc;
 }
@@ -1548,7 +1548,7 @@ function dropPeer(pk,msg){
 async function startCall(video){
   const room=M.rooms[mRoom];if(!room||call)return;
   if(room.members.length>5){toast("Les appels de groupe marchent jusqu'à 5 personnes.");return}
-  call={room,id:Math.random().toString(36).slice(2),video,peers:{},joined:1,facing:'user',state:'Connexion…'};callUI();
+  call={room,id:Math.random().toString(36).slice(2),video,peers:{},joined:1,facing:'user',state:'Connexion…'};callUI();ringback(true);
   try{
     call.st=await getMedia(video);$('#kLocal').srcObject=call.st;
     await sig(room,{t:'ring',id:call.id,video});pushNotify(room,'call',{video});
@@ -1614,7 +1614,7 @@ function callLog(c,msg){
   saveM();msgDraw();msgDot();
 }
 function endCall(tell,msg){
-  if(!call)return;aiListen(false);duck(false);const c=call;if(tell&&c.inc&&!c.joined)c.declined=1;try{callLog(c,msg)}catch(e){}call=null;callDone.add(c.id);ring(false);clearTimeout(c.timer);clearInterval(callTick);
+  if(!call)return;aiListen(false);duck(false);const c=call;if(tell&&c.inc&&!c.joined)c.declined=1;try{callLog(c,msg)}catch(e){}call=null;callDone.add(c.id);ring(false);ringback(false);clearTimeout(c.timer);clearInterval(callTick);
   clearInterval(c.rp);
   if(tell){const o={t:c.joined?'leave':'decline',id:c.id};sig(c.room,o).catch(()=>{});setTimeout(()=>sig(c.room,o).catch(()=>{}),2000)}
   try{c.st&&c.st.getTracks().forEach(t=>t.stop());Object.values(c.peers).forEach(pc=>pc.close())}catch(e){}
@@ -1639,6 +1639,14 @@ function ringFile(){if(ringU)return ringU;const sr=22050,L=sr*2.6|0,d=new DataVi
   for(let i=0;i<L;i++){const t=i/sr;let v=0;for(const[f,s0]of notes){const x=t-s0;if(x>=0&&x<.16){const tri=2*Math.abs(2*((x*f)%1)-1)-1;v+=tri*Math.min(1,x/.02)*Math.exp(-x*28)}}d.setInt16(44+i*2,Math.max(-1,Math.min(1,v*.8))*32767,1)}
   return ringU=URL.createObjectURL(new Blob([d],{type:'audio/wav'}))}
 addEventListener('pointerdown',()=>{try{ringCtx=ringCtx||new AudioContext();if(ringCtx.state==='suspended')ringCtx.resume();if(!ringA){ringA=new Audio(ringFile());ringA.loop=true;ringA.volume=1;ringA.muted=true;ringA.play().then(()=>{if(!(call&&call.inc&&!call.joined)){ringA.pause();ringA.muted=false}}).catch(()=>{})}}catch(e){}},{capture:true});
+// Tonalité de retour pour celui qui appelle : bip-bip doux toutes les 3 s jusqu'à ce que l'autre décroche
+let rbT=null;
+function ringback(on){
+  clearInterval(rbT);rbT=null;if(!on)return;
+  const bip=()=>{try{ringCtx=ringCtx||new AudioContext();ringCtx.resume&&ringCtx.resume();const t0=ringCtx.currentTime;
+    [0,.45].forEach(d=>{const o=ringCtx.createOscillator(),g=ringCtx.createGain();o.type='sine';o.frequency.value=440;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.18,t0+d+.03);g.gain.setValueAtTime(.18,t0+d+.3);g.gain.linearRampToValueAtTime(0,t0+d+.35);o.connect(g).connect(ringCtx.destination);o.start(t0+d);o.stop(t0+d+.36)})}catch(e){}};
+  bip();rbT=setInterval(()=>{if(!call||call.t0||call.inc)return ringback(false);bip()},3000);
+}
 function ring(on){
   clearInterval(ringT);ringT=null;try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}
   if(ringA){ringA.pause();ringA.currentTime=0}
