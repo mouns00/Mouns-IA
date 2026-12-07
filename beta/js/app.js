@@ -1563,9 +1563,10 @@ async function startCall(video){
   if(call){if(call.t0||call.inc){toast('Un appel est déjà en cours.');$('#callView').hidden=false;$('#callView').classList.remove('mini');return}endCall(true)}
   if(room.members.length>5){toast("Les appels de groupe marchent jusqu'à 5 personnes.");return}
   call={room,id:Math.random().toString(36).slice(2),video,peers:{},joined:1,facing:'user',state:'Connexion…'};callUI();ringback(true);
+  pushNotify(room,'call',{video}); // la notification part tout de suite, avant le micro et le réseau
   try{
     call.st=await getMedia(video);$('#kLocal').srcObject=call.st;
-    await sig(room,{t:'ring',id:call.id,video});pushNotify(room,'call',{video});
+    await sig(room,{t:'ring',id:call.id,video});
     if(call&&!call.got)call.state=room.members.length>2?'On appelle le groupe…':'Appel en cours…';callUI();
     call.timer=setTimeout(()=>{if(call&&!call.t0){pushNotify(room,'missed',{video});endCall(true,'Pas de réponse.')}},45000);
     {const c=call;c.rp=setInterval(()=>{if(call!==c||c.t0)return clearInterval(c.rp);pushNotify(room,'call',{video});if(!c.got)sig(room,{t:'ring',id:c.id,video}).catch(()=>{})},8000)}
