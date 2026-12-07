@@ -1,7 +1,7 @@
 // Service worker de MOUNS : garde l'appli disponible hors ligne.
 // La bêta (/beta/) a son propre cache, pour ne jamais effacer celui de la production.
 const P = self.registration.scope.includes('/beta/') ? 'mouns-beta-' : 'mouns-v';
-const C = P + '36';
+const C = P + '37';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/vendor/nostr.bundle.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
 self.addEventListener('install', e => {
@@ -28,6 +28,20 @@ self.addEventListener('fetch', e => {
     // Cache à part, jamais vidé par les mises à jour : le cerveau hors ligne marche aussi en mode avion.
     e.respondWith(caches.match(req).then(m => m || fetch(req).then(r => { if (r.ok || r.type === 'opaque') { const c = r.clone(); caches.open('mouns-lib').then(x => x.put(req, c)); } return r; })));
   }
+});
+
+// Serveur MOUNS Push : message ou appel reçu, même appli fermée.
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) {}
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => {
+    if (l.some(c => c.visibilityState === 'visible')) return; // l'appli ouverte s'en charge
+    const call = d.type === 'call';
+    return self.registration.showNotification(call ? (d.video ? '📹 Appel vidéo' : '📞 Appel') + (d.from ? ' de ' + d.from : '') : (d.from || 'MOUNS'), {
+      body: call ? 'Touche pour répondre' : 'Nouveau message', icon: 'icon-192.png', badge: 'icon-192.png',
+      tag: call ? 'mouns-call' : 'mouns-msg-' + (d.room || ''), renotify: true, requireInteraction: call,
+      vibrate: call ? [600, 300, 600, 300, 600] : [200], data: { room: d.room }
+    });
+  }));
 });
 
 self.addEventListener('notificationclick', e => {
