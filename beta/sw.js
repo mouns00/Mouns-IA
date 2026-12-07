@@ -1,7 +1,7 @@
 // Service worker de MOUNS : garde l'appli disponible hors ligne.
 // La bêta (/beta/) a son propre cache, pour ne jamais effacer celui de la production.
 const P = self.registration.scope.includes('/beta/') ? 'mouns-beta-' : 'mouns-v';
-const C = P + '39';
+const C = P + '40';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/vendor/nostr.bundle.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
 self.addEventListener('install', e => {
@@ -39,16 +39,18 @@ self.addEventListener('push', e => {
     return self.registration.showNotification(call ? (d.video ? '📹 Appel vidéo' : '📞 Appel') + (d.from ? ' de ' + d.from : '') : (d.from || 'MOUNS'), {
       body: call ? 'Touche pour répondre' : 'Nouveau message', icon: 'icon-192.png', badge: 'icon-192.png',
       tag: call ? 'mouns-call' : 'mouns-msg-' + (d.room || ''), renotify: true, requireInteraction: call,
-      vibrate: call ? [600, 300, 600, 300, 600] : [200], data: { room: d.room }
+      vibrate: call ? [800, 400, 800, 400, 800, 400, 800, 400, 800] : [200], data: { room: d.room, call },
+      actions: call ? [{ action: 'accept', title: '✅ Répondre' }, { action: 'decline', title: '❌ Refuser' }] : []
     });
   }));
 });
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const room = e.notification.data && e.notification.data.room;
+  if (e.action === 'decline') return;
+  const room = e.notification.data && e.notification.data.room, acc = e.notification.data && e.notification.data.call ? '&accept=1' : '';
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => {
-    if (l.length) { if (room) l[0].postMessage({ openRoom: room }); return l[0].focus(); }
-    return clients.openWindow(self.registration.scope + (room ? '?room=' + encodeURIComponent(room) : ''));
+    if (l.length) { if (room) l[0].postMessage({ openRoom: room, accept: !!acc }); return l[0].focus(); }
+    return clients.openWindow(self.registration.scope + (room ? '?room=' + encodeURIComponent(room) + acc : ''));
   }));
 });
