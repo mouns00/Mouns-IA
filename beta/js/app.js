@@ -1519,7 +1519,8 @@ if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=
 const PUSH='https://mouns-push.tupacshadow01.workers.dev';
 async function pushSetup(){
   try{
-    S.pushWhy=!('PushManager' in window)?'Ce navigateur ne reçoit pas les notifications.':Notification.permission==='denied'?'Notifications bloquées : autorise-les dans les réglages du téléphone (Applis → Chrome → Notifications).':Notification.permission!=='granted'?'Notifications pas encore autorisées.':'';
+    const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),solo=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+    S.pushWhy=ios&&!solo?"Sur iPhone, les appels n'arrivent appli fermée que si MOUNS est sur l'écran d'accueil : dans Safari, touche Partager ⬆️ puis « Sur l'écran d'accueil », et ouvre MOUNS depuis cette icône.":!('PushManager' in window)?'Ce navigateur ne reçoit pas les notifications.':Notification.permission==='denied'?'Notifications bloquées : autorise-les dans les réglages du téléphone (Applis → Chrome → Notifications).':Notification.permission!=='granted'?'Notifications pas encore autorisées.':'';
     if(!myPk||S.pushWhy){S.pushOn=0;saveS();pushInfo();return}
     const reg=await navigator.serviceWorker.ready;
     let sub=await reg.pushManager.getSubscription();
@@ -1607,7 +1608,7 @@ async function answerOffer(from,sdp){
     if(call)await sig(call.room,{t:'answer',id:call.id,to:from,sdp:pc.localDescription.sdp})}catch(e){dropPeer(from,'')}
 }
 async function acceptCall(){
-  if(!call||!call.inc||call.joined)return;ring(false);call.state='Connexion…';callUI();
+  if(!call||!call.inc||call.joined)return;ring(false);call.state='Connexion…';callUI();try{navigator.serviceWorker.ready.then(r=>r.getNotifications({tag:'mouns-call'})).then(n=>n.forEach(x=>x.close()))}catch(e){}
   try{
     call.st=await getMedia(call.video);$('#kLocal').srcObject=call.st;call.joined=1;
     for(const[f,sdp]of call.early.splice(0))answerOffer(f,sdp);
