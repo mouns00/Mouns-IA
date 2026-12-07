@@ -19,7 +19,7 @@ jobs:
         working-directory: serveur
         run: |
           npm i -g wrangler@4 >/dev/null
-          id=$(wrangler kv namespace list | jq -r '.[] | select(.title=="mouns-push") | .id')
-          if [ -z "$id" ]; then wrangler kv namespace create mouns-push; id=$(wrangler kv namespace list | jq -r '.[] | select(.title=="mouns-push") | .id'); fi
+          id=$(wrangler kv namespace list | jq -r '.[] | select(.title|test("mouns-push$")) | .id')
+          if [ -z "$id" ]; then wrangler kv namespace create mouns-push; id=$(wrangler kv namespace list | jq -r '.[] | select(.title|test("mouns-push$")) | .id'); fi
           printf 'name = "mouns-push"\nmain = "mouns-push.js"\ncompatibility_date = "2026-12-01"\nworkers_dev = true\n\n[[kv_namespaces]]\nbinding = "KV"\nid = "%s"\n' "$id" > wrangler.toml
           wrangler deploy --keep-vars
