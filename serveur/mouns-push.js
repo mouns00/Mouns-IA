@@ -59,6 +59,16 @@ export default {
         const j = r.ok ? await r.json() : {};
         return out({ iceServers: [...stun, ...(j.iceServers ? [].concat(j.iceServers) : [])] });
       }
+      if (path === '/stt') {
+        // Transcrit une phrase dite pendant un appel (pour « Mouns, … »). L'audio n'est pas gardé.
+        if (!env.GROQ_KEY) return out({ err: 'pas de clé' }, 501);
+        const f = (await req.formData()).get('file');
+        if (!f || f.size > 2e6) return out({ err: 'audio invalide' }, 400);
+        const g = new FormData(); g.append('file', f, 'voix.webm'); g.append('model', 'whisper-large-v3-turbo'); g.append('language', 'fr'); g.append('prompt', 'Mouns, MOUNS.'); g.append('response_format', 'json');
+        const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY }, body: g });
+        const j = await r.json().catch(() => ({}));
+        return out({ text: j.text || '' }, r.ok ? 200 : 502);
+      }
       const x = await req.json();
       if (path === '/sub') {
         if (!/^[0-9a-f]{64}$/.test(x.pk) || !x.sub || !/^https:\/\//.test(x.sub.endpoint) || !x.sub.keys) return out({ err: 'invalide' }, 400);
