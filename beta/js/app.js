@@ -45,6 +45,7 @@ Ton honnêteté :
 - Si tu ne sais pas, tu le dis. Tu n'inventes jamais de chiffres, de sources, de citations ni de liens.
 - Pour l'actualité, les prix, les lois et tout ce qui change, tu utilises la recherche web quand elle est disponible ; sinon tu préviens que l'info peut avoir changé.
 - Tu ne prétends jamais avoir fait une action que tu ne peux pas faire (envoyer un message, publier, payer…).
+- Tu ne peux pas modifier une photo envoyée ni créer de fichier à télécharger (PNG, JPEG, PDF…) : ne fais jamais semblant et n'écris jamais de lien de téléchargement. Pour une photo, dis-le franchement et propose de créer une nouvelle image en mode Image.
 - Pour un calcul, tu le poses et tu le vérifies.
 
 Tes sujets :
@@ -133,8 +134,8 @@ function fill(b,m,i){
   if(m.src&&m.src.length){const s=document.createElement('div');s.className='src';s.innerHTML=m.src.map(x=>`<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a>`).join('');b.appendChild(s)}
   if(m.sugg){const host=document.createElement('div');host.className='gs';const r=host.attachShadow({mode:'open'});r.innerHTML=m.sugg;r.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener'});b.appendChild(host)}
   const act=document.createElement('div');act.className='mact';
-  act.innerHTML=(m.text?'<button data-a="copy">Copier</button><button data-a="say">Écouter</button>':'')+(m.text||m.img?'<button data-a="share">Partager</button>':'')+(m.cut&&i===cur.msgs.length-1?'<button data-a="cont">Continuer</button>':'')+(m.img?'<button data-a="dl">Télécharger</button>':'')+(i===cur.msgs.length-1?'<button data-a="redo">Refaire</button>':'')+(m.model?`<span class="mdl">${esc(String(m.model).replace(/^[\w-]+\//,''))}</span>`:'');
-  act.onclick=e=>{const a=e.target.dataset.a;if(a==='copy')copy(m.text,e.target);else if(a==='say')speak(m.text);else if(a==='dl')dl(m.img,'mouns-image.png');else if(a==='redo')redo();else if(a==='share')shareMsg(m,e.target);else if(a==='cont')send("Continue exactement où ta réponse s'est arrêtée, sans répéter le début.")};
+  act.innerHTML=(m.text?'<button data-a="copy">Copier</button><button data-a="say">Écouter</button>':'')+(m.text||m.img?'<button data-a="share">Partager</button>':'')+(m.cut&&i===cur.msgs.length-1?'<button data-a="cont">Continuer</button>':'')+(m.img?'<button data-a="dl">Télécharger</button>':'')+(i===cur.msgs.length-1?'<button data-a="redo">Refaire</button>':'')+'<button data-a="del" aria-label="Supprimer">🗑️</button>'+(m.model?`<span class="mdl">${esc(String(m.model).replace(/^[\w-]+\//,''))}</span>`:'');
+  act.onclick=e=>{const a=e.target.dataset.a;if(a==='copy')copy(m.text,e.target);else if(a==='say')speak(m.text);else if(a==='dl')dl(m.img,'mouns-image.png');else if(a==='redo')redo();else if(a==='share')shareMsg(m,e.target);else if(a==='del'){if(busy||!confirm('Supprimer ce message (et ta question) ?'))return;cur.msgs.splice(i>0&&cur.msgs[i-1].role==='user'?i-1:i,i>0&&cur.msgs[i-1].role==='user'?2:1);saveChats();render()}else if(a==='cont')send("Continue exactement où ta réponse s'est arrêtée, sans répéter le début.")};
   b.appendChild(act);
 }
 function editMsg(i){
@@ -930,7 +931,7 @@ function toggleBrain(){
 function showHist(){
   const q=($('#hSearch').value||'').trim().toLowerCase();
   const l=chats.filter(c=>c.msgs.length&&(!q||c.title.toLowerCase().includes(q)||c.msgs.some(m=>(m.text||'').toLowerCase().includes(q))));
-  $('#hist').innerHTML=l.map(c=>`<div class="hi${c===cur?' cur':''}" data-hold="chat:${esc(c.id)}"><button data-id="${esc(c.id)}">${esc(c.title)}</button><button data-ren="${esc(c.id)}" aria-label="Renommer ${esc(c.title)}">✎</button><button data-del="${esc(c.id)}" aria-label="Supprimer ${esc(c.title)}">✕</button></div>`).join('')||`<p class="hint">${q?'Aucun résultat.':'Aucune conversation pour l’instant.'}</p>`;
+  $('#hist').innerHTML=l.map(c=>`<div class="hi${c===cur?' cur':''}" data-hold="chat:${esc(c.id)}"><button data-id="${esc(c.id)}">${esc(c.title)}</button><button data-ren="${esc(c.id)}" aria-label="Renommer ${esc(c.title)}">✎</button><button data-del="${esc(c.id)}" aria-label="Supprimer ${esc(c.title)}">🗑️</button></div>`).join('')||`<p class="hint">${q?'Aucun résultat.':'Aucune conversation pour l’instant.'}</p>`;
 }
 let crea=[];
 function showCrea(){
@@ -1015,7 +1016,7 @@ $('#bNew').onclick=()=>{if(cur.msgs.length)cur=newChat();render();closeL()};
 $('#hist').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.ren){const c=chats.find(x=>x.id===b.dataset.ren),t=c&&prompt('Nouveau nom de la conversation',c.title);if(t&&t.trim()){c.title=t.trim().slice(0,60);saveChats();showHist()}return}
-  if(b.dataset.del){chats=chats.filter(c=>c.id!==b.dataset.del);if(!chats.includes(cur))cur=chats[0]||newChat();saveChats();showHist();render();return}
+  if(b.dataset.del){if(!confirm('Supprimer cette conversation ?'))return;chats=chats.filter(c=>c.id!==b.dataset.del);if(!chats.includes(cur))cur=chats[0]||newChat();saveChats();showHist();render();return}
   cur=chats.find(c=>c.id===b.dataset.id)||cur;render();closeL();
 };
 
@@ -1256,6 +1257,7 @@ function msgDraw(){
     const ub=$('#uBlock');if(ub)ub.onclick=()=>{M.blocked.push(...unknown);delete M.rooms[mRoom];mRoom=null;mScreen='list';saveM();msgDraw()};
     b.querySelectorAll('[data-f]').forEach(el=>{const m=r.msgs[+el.dataset.f];if(m&&m.file)getFile(m.file).then(u=>{el.src=u}).catch(()=>el.replaceWith(Object.assign(document.createElement('span'),{className:'hint',textContent:'Fichier expiré ou introuvable.'})))});
     b.onclick=async e=>{
+      const hm=e.target.closest('.mm[data-hold]');if(hm&&!e.target.closest('a,button,img,video,audio')){onHold(hm);return}
       const s=e.target.closest('[data-say]');if(s){const m=r.msgs[+s.dataset.say];if(m)speak(m.text);return}
       const o=e.target.closest('[data-fo]');if(!o)return;const m=r.msgs[+o.dataset.fo];if(!m||!m.file)return;
       o.disabled=true;o.textContent='Chargement…';
@@ -1280,7 +1282,7 @@ function msgDraw(){
     const ico=(k,i,t)=>`<button type="button" class="qa" data-a="${k}" aria-label="${t}">${i}</button>`;
     const row=r=>{const l=r.msgs.at(-1),o=r.members.filter(p=>p!==myPk),g=o.length>1,st=streak(r),hg=st&&!sentToday(r);
       const sub=g?o.map(nameOf).join(', '):l?(l.from===myPk&&!l.sys?'Toi : ':'')+(l.ai?'MOUNS : ':'')+(l.file?(l.file.voice?'🎤 Message vocal':'📎 '+(l.file.name||'Fichier')):l.text):'Dis-lui bonjour 👋';
-      return `<div class="room${r.unread?' new':''}" data-r="${esc(r.id)}" data-hold="room:${esc(r.id)}">${!g&&okPhoto(photoOf(o[0]))?`<span class="av2${r.unread?' ring':''}"${avStyle(o[0])}></span>`:`<span class="av2${r.unread?' ring':''}" style="background:${g?'linear-gradient(135deg,#1f9d55,#0e7490)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span>`}<div class="rinfo"><b>${esc(roomName(r))}${st>1?` <i class="fire">🔥${st}${hg?'⏳':''}</i>`:''}</b><span>${esc(sub)}</span><small>${l?timeOf(l.at):''}${r.unread?` · <em>${r.unread} nouveau${r.unread>1?'x':''}</em>`:''}${r.missed?` · <i class="miss">📵 ${r.missed}</i>`:''}</small></div><div class="qas">${ico('w','💬','Écrire')}${o.length<=4?ico('a','📞','Appeler')+ico('v','📹','Appel vidéo'):''}${ico('f','📎','Envoyer un fichier')}</div></div>`};
+      return `<div class="room${r.unread?' new':''}" data-r="${esc(r.id)}" data-hold="room:${esc(r.id)}">${!g&&okPhoto(photoOf(o[0]))?`<span class="av2${r.unread?' ring':''}"${avStyle(o[0])}></span>`:`<span class="av2${r.unread?' ring':''}" style="background:${g?'linear-gradient(135deg,#1f9d55,#0e7490)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span>`}<div class="rinfo"><b>${esc(roomName(r))}${st>1?` <i class="fire">🔥${st}${hg?'⏳':''}</i>`:''}</b><span>${esc(sub)}</span><small>${l?timeOf(l.at):''}${r.unread?` · <em>${r.unread} nouveau${r.unread>1?'x':''}</em>`:''}${r.missed?` · <i class="miss">📵 ${r.missed}</i>`:''}</small></div><div class="qas">${ico('w','💬','Écrire')}${o.length<=4?ico('a','📞','Appeler')+ico('v','📹','Appel vidéo'):''}${ico('f','📎','Envoyer un fichier')}${ico('d','🗑️','Supprimer')}</div></div>`};
     b.innerHTML=`<div class="dcard"><div class="dtop"><b>🦊 Défi du jour</b><span class="dstreak" title="Jours d'affilée sur MOUNS">🔥 ${cs.n||1} jour${(cs.n||1)>1?'s':''}</span></div><p>${esc(ch)}</p><div class="tools"><button class="tb run" id="dGo">Lancer le défi à un ami</button><button class="tb" id="dAi">Demander à MOUNS</button></div>${hourglass(all)}</div>
 <input id="mFind" class="mfind" placeholder="🔎 Chercher un ami ou un groupe" value="${esc(mFind||'')}" autocomplete="off">
 <div class="mtabs">${[['all','Tout'],['f','Amis'],['g','Groupes']].map(([k,t])=>`<button type="button" data-t="${k}" class="${tab===k?'on':''}">${t}</button>`).join('')}<button type="button" id="mGrp">＋ Groupe</button></div>
@@ -1293,7 +1295,7 @@ function msgDraw(){
     $('#mAiRow').onclick=()=>closeL();
     $('#dGo').onclick=()=>{mDraft='🦊 Défi du jour : '+ch;toast('Choisis un ami 👇 le défi est prêt à envoyer.')};
     $('#dAi').onclick=()=>{closeL();setTimeout(()=>{const i=$('#inp');if(i){i.value=ch;i.focus()}},300)};
-    b.querySelectorAll('.room[data-r]').forEach(x=>x.onclick=e=>{const a=(e.target.closest('[data-a]')||{}).dataset?.a||'w';mRoom=x.dataset.r;mScreen='room';msgDraw();
+    b.querySelectorAll('.room[data-r]').forEach(x=>x.onclick=e=>{const a=(e.target.closest('[data-a]')||{}).dataset?.a||'w';if(a==='d'){onHold(x);return}mRoom=x.dataset.r;mScreen='room';msgDraw();
       if(a==='a')startCall(false);else if(a==='v')startCall(true);else if(a==='f')$('#mFile').click();
       else if(mDraft){$('#mInp').value=mDraft;mDraft='';$('#mInp').focus()}});
   }
@@ -1780,4 +1782,9 @@ function onHold(el){
   document.addEventListener('contextmenu',e=>{const el=e.target.closest('[data-hold]');if(!el)return;e.preventDefault();if(Date.now()-held>800)fire(el)},true);
   document.addEventListener('click',e=>{const h=e.target.closest('.hmenu');if(Date.now()-held<2500&&!(h&&h.armed)){e.preventDefault();e.stopPropagation()}},true);
 }
+
+// Liens des réponses : s'ouvrent à part ; un lien inventé par l'IA (sans vraie adresse) prévient au lieu de ne rien faire
+document.addEventListener('click',e=>{const a=e.target.closest('.msg a, .mm a');if(!a)return;const h=a.getAttribute('href')||'';
+  if(!/^https?:\/\//i.test(h)){e.preventDefault();toast("Ce lien n'existe pas : MOUNS ne peut pas encore créer ni modifier de fichiers à télécharger.");return}
+  e.preventDefault();window.open(h,'_blank','noopener')},true);
 }
