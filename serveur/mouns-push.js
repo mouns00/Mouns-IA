@@ -73,19 +73,25 @@ export default {
       if (path === '/sub') {
         if (!/^[0-9a-f]{64}$/.test(x.pk) || !x.sub || !/^https:\/\//.test(x.sub.endpoint) || !x.sub.keys) return out({ err: 'invalide' }, 400);
         const prefs = x.prefs ? { msg: x.prefs.msg !== false, call: x.prefs.call !== false } : undefined;
-        await env.KV.put('sub:' + x.pk, JSON.stringify({ ...x.sub, prefs }), { expirationTtl: 60 * 86400 });
+        // un même compte peut avoir plusieurs appareils ou versions (appli, bêta, iPhone…) : on les garde tous (5 max)
+        const old = [].concat((await env.KV.get('sub:' + x.pk, 'json')) || []).filter(o => o && o.endpoint !== x.sub.endpoint);
+        await env.KV.put('sub:' + x.pk, JSON.stringify([{ ...x.sub, prefs }, ...old].slice(0, 5)), { expirationTtl: 60 * 86400 });
         return out({ ok: 1 });
       }
       if (path === '/notify') {
         const to = [].concat(x.to || []).filter(p => /^[0-9a-f]{64}$/.test(p)).slice(0, 30), call = x.type === 'call';
-        const data = { type: call ? 'call' : ['end', 'missed'].includes(x.type) ? x.type : 'msg', from: String(x.from || '').slice(0, 40), video: !!x.video, room: String(x.room || '').slice(0, 2000) };
+        const data = { type: call ? 'call' : ['end', 'missed'].includes(x.type) ? x.type : 'msg', from: String(x.from || '').slice(0, 40), video: !!x.video, room: String(x.room || '').slice(0, 2000), t: Date.now() };
         await Promise.all(to.map(async p => {
           // anti-spam : 1 notification de message toutes les 5 s par personne (les appels passent toujours)
           if (data.type === 'msg') { if (await env.KV.get('rl:' + p)) return; await env.KV.put('rl:' + p, '1', { expirationTtl: 60 }); }
-          const s = await env.KV.get('sub:' + p, 'json'); if (!s) return;
-          if (s.prefs && ((data.type === 'msg' && !s.prefs.msg) || (data.type === 'missed' && !s.prefs.call))) return;
-          const r = await send(env, s, data, call ? 60 : 86400);
-          if (r.status === 404 || r.status === 410) await env.KV.delete('sub:' + p);
+          const subs = [].concat((await env.KV.get('sub:' + p, 'json')) || []); if (!subs.length) return;
+          const dead = new Set();
+          await Promise.all(subs.map(async s => {
+            if (s.prefs && ((data.type === 'msg' && !s.prefs.msg) || (data.type === 'missed' && !s.prefs.call))) return;
+            const r = await send(env, s, data, call || data.type === 'end' ? 30 : 86400).catch(() => null);
+            if (r && (r.status === 404 || r.status === 410)) dead.add(s.endpoint);
+          }));
+          if (dead.size) { const keep = subs.filter(s => !dead.has(s.endpoint)); if (keep.length) await env.KV.put('sub:' + p, JSON.stringify(keep), { expirationTtl: 60 * 86400 }); else await env.KV.delete('sub:' + p); }
         }));
         return out({ ok: 1 });
       }
