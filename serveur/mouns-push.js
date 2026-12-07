@@ -100,7 +100,7 @@ export default {
       }
       if (path === '/sub') {
         if (!/^[0-9a-f]{64}$/.test(x.pk) || !x.sub || !/^https:\/\//.test(x.sub.endpoint) || !x.sub.keys) return out({ err: 'invalide' }, 400);
-        const prefs = x.prefs ? { msg: x.prefs.msg !== false, call: x.prefs.call !== false } : undefined;
+        const prefs = x.prefs ? { msg: x.prefs.msg !== false, call: x.prefs.call !== false, mute: [].concat(x.prefs.mute || []).slice(0, 50).map(m => String(m).slice(0, 2000)) } : undefined;
         // un même compte peut avoir plusieurs appareils ou versions (appli, bêta, iPhone…) : on les garde tous (5 max)
         const old = [].concat((await env.KV.get('sub:' + x.pk, 'json')) || []).filter(o => o && o.endpoint !== x.sub.endpoint);
         await env.KV.put('sub:' + x.pk, JSON.stringify([{ ...x.sub, prefs }, ...old].slice(0, 5)), { expirationTtl: 60 * 86400 });
@@ -115,7 +115,7 @@ export default {
           const subs = [].concat((await env.KV.get('sub:' + p, 'json')) || []); if (!subs.length) return;
           const dead = new Set();
           await Promise.all(subs.map(async s => {
-            if (s.prefs && ((data.type === 'msg' && !s.prefs.msg) || (data.type === 'missed' && !s.prefs.call))) return;
+            if (s.prefs && ((data.type === 'msg' && (!s.prefs.msg || (s.prefs.mute || []).includes(data.room))) || (data.type === 'missed' && !s.prefs.call))) return;
             const r = await send(env, s, data, call || data.type === 'end' ? 30 : 86400).catch(() => null);
             if (r && (r.status === 404 || r.status === 410)) dead.add(s.endpoint);
           }));

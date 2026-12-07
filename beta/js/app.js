@@ -171,7 +171,7 @@ async function shareMsg(m,btn){
 let wl=null;
 async function wake(on){try{if(on){if(!wl&&navigator.wakeLock&&!document.hidden){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}else if(wl){const w=wl;wl=null;await w.release()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&busy)wake(true)});
-function notifyMsg(room,m){try{if(S.pushOn||S.nMsg===false||Notification.permission!=='granted'||!navigator.serviceWorker)return;const who=m.ai?'MOUNS':nameOf(m.from);navigator.serviceWorker.ready.then(r=>r.showNotification(room.name||who,{body:(room.name?who+' : ':'')+(m.file?(m.file.voice?'🎤 Message vocal':'📎 Fichier'):m.text).slice(0,140),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-msg-'+room.id,renotify:true,data:{room:room.id}})).catch(()=>{})}catch(e){}}
+function notifyMsg(room,m){try{if(room.mute||S.pushOn||S.nMsg===false||Notification.permission!=='granted'||!navigator.serviceWorker)return;const who=m.ai?'MOUNS':nameOf(m.from);navigator.serviceWorker.ready.then(r=>r.showNotification(room.name||who,{body:(room.name?who+' : ':'')+(m.file?(m.file.voice?'🎤 Message vocal':'📎 Fichier'):m.text).slice(0,140),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-msg-'+room.id,renotify:true,data:{room:room.id}})).catch(()=>{})}catch(e){}}
 // Notifications activées d'office : on demande l'accord au premier toucher.
 addEventListener('pointerdown',()=>{try{if(S.notif!==false&&Notification.permission==='default')Notification.requestPermission().then(p=>{S.notif=p==='granted';saveS();if(S.notif&&myPk)pushSetup();$('#sNotif').checked=S.notif})}catch(e){}},{once:true});
 function notifyDone(a){try{if(Notification.permission==='granted'&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification('MOUNS a répondu',{body:cleanSpeech(a.text||a.err||'Ta réponse est prête.').slice(0,140),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-done'})).catch(()=>{})}catch(e){}}
@@ -1077,7 +1077,10 @@ function onWrap(ev){
   if(tag('sys')==='photo'){if(r.pubkey!==myPk&&okPhoto(String(r.content))&&r.created_at>=((M.photoAt||{})[r.pubkey]||0)){(M.photos=M.photos||{})[r.pubkey]=String(r.content);(M.photoAt=M.photoAt||{})[r.pubkey]=r.created_at;saveM();msgDraw()}return}
   if(tag('sys')==='call'){if(r.pubkey!==myPk&&r.created_at>=now-300)callSignal(r.pubkey,members,String(r.content),r.created_at>=now-45,now-r.created_at);return}
   const room=ensureRoom(members,(r.tags.find(t=>t[0]==='subject')||[])[1]);
-  if(tag('sys')==='react'||tag('sys')==='del'){const t=room.msgs.find(m=>m.id===tag('e'));if(t){if(tag('sys')==='del'){if(t.from===r.pubkey)room.msgs.splice(room.msgs.indexOf(t),1)}else{t.re=t.re||{};const c=String(r.content).slice(0,8);if(c)t.re[r.pubkey]=c;else delete t.re[r.pubkey]}saveM();msgDraw()}return}
+  const sy=tag('sys');
+  if(sy==='typing'){if(r.pubkey!==myPk&&r.created_at>=now-10){(room.typing=room.typing||{})[r.pubkey]=Date.now();msgDraw();setTimeout(msgDraw,7000)}return}
+  if(sy==='read'){if(r.pubkey!==myPk){const rb=room.readBy=room.readBy||{};rb[r.pubkey]=Math.max(rb[r.pubkey]||0,+r.content||0);if(room.typing)delete room.typing[r.pubkey];saveM();msgDraw()}return}
+  if(sy==='react'||sy==='del'||sy==='edit'){const t=room.msgs.find(m=>m.id===tag('e'));if(t){if(sy==='edit'){if(t.from===r.pubkey&&!t.file){t.text=String(r.content).slice(0,8000);t.ed=1}}else if(sy==='del'){if(t.from===r.pubkey)room.msgs.splice(room.msgs.indexOf(t),1)}else{t.re=t.re||{};const c=String(r.content).slice(0,8);if(c)t.re[r.pubkey]=c;else delete t.re[r.pubkey]}saveM();msgDraw()}return}
   if(room.msgs.some(m=>m.id===r.id))return;
   if(tag('sys')==='ttl'&&r.created_at>=(room.ttlAt||0)){room.ttl=Math.max(0,+tag('ttl')||0);room.ttlAt=r.created_at}
   const m={id:r.id,from:r.pubkey,text:String(r.content).slice(0,8000),at:r.created_at,ai:r.tags.some(t=>t[0]==='mouns')};
@@ -1090,7 +1093,7 @@ function onWrap(ev){
   room.msgs.sort((a,b)=>a.at-b.at);if(room.msgs.length>500)room.msgs.splice(0,room.msgs.length-500);
   room.t=Math.max(room.t,r.created_at);
   const seen=mRoom===room.id&&mScreen==='room'&&$('#msgView').classList.contains('open');
-  if(r.pubkey!==myPk&&!seen)room.unread++;
+  if(r.pubkey!==myPk&&!seen)room.unread++;if(room.typing)delete room.typing[r.pubkey];
   if(r.pubkey!==myPk&&!m.sys&&M.photo&&!(M.photoSent||{})[room.id]&&r.created_at>=now-120)sendPhoto(room);
   if(r.pubkey!==myPk&&!m.sys&&r.created_at>=now-120&&(document.hidden||!seen))notifyMsg(room,m);
   M.since=Math.floor(Date.now()/1000);saveM();msgDraw();msgDot();
@@ -1101,13 +1104,13 @@ function wrapTo(ev,p,exp){
   return NT.finalizeEvent({kind:1059,content:NT.nip44.encrypt(JSON.stringify(seal),NT.nip44.getConversationKey(rk,p)),created_at:Math.floor(Date.now()/1000)-Math.floor(Math.random()*172800),tags:[['p',p],['expiration',String(exp)]]},rk);
 }
 async function msgSend(room,text,ai,x={}){
-  const now=Math.floor(Date.now()/1000),exp=room.ttl?now+room.ttl:0,tags=room.members.filter(p=>p!==myPk).map(p=>['p',p]);
+  const now=Math.floor(Date.now()/1000),exp=x.exp?now+x.exp:room.ttl?now+room.ttl:0,tags=room.members.filter(p=>p!==myPk).map(p=>['p',p]);
   if(room.name)tags.push(['subject',room.name]);if(ai)tags.push(['mouns','1']);if(M.name)tags.push(['name',M.name]);if(exp)tags.push(['expiration',String(exp)]);if(x.tags)tags.push(...x.tags);
   const ev={kind:x.kind||14,content:text,tags,created_at:now};
   const wraps=room.members.map(p=>[p,wrapTo(ev,p,exp)]);
   onWrap(wraps.find(w=>w[0]===myPk)[1]);
   const res=await Promise.allSettled(wraps.flatMap(w=>pool.publish(relays(),w[1])));
-  if(!res.some(r=>r.status==='fulfilled'))toast("Message non envoyé : aucun relais n'a répondu. Réessaie.");
+  if(!res.some(r=>r.status==='fulfilled')){if(!x.quiet)toast("Message non envoyé : aucun relais n'a répondu. Réessaie.")}
   else if(!(x.tags||[]).some(t=>t[0]==='sys'))pushNotify(room,'msg');
 }
 // Le plus rapide d'abord : Groq, puis Pollinations (modèle rapide), puis le mode gratuit, puis Google.
@@ -1264,7 +1267,7 @@ function msgDraw(){
   }else if(mScreen==='room'){
     const r=M.rooms[mRoom];r.unread=0;r.missed=0;saveM();msgDot();
     const unknown=r.members.filter(p=>p!==myPk&&!M.contacts.some(c=>c.pk===p));
-    b.innerHTML='<p class="hint">Chiffré de bout en bout, photos et fichiers compris (stockés chiffrés sur nostr.download). Avec @MOUNS, les 20 derniers messages partent chez un fournisseur IA (Groq, Pollinations ou Google).</p>'+(r.ttl?`<p class="hint">⏱️ Messages éphémères : effacés après ${ttlName(r.ttl)}.</p>`:'')+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button></div></div>`:'')+(r.msgs.map((m,i)=>m.sys?`<p class="msys${m.miss?' miss':''}">${esc(m.text)}${m.call?' · '+timeOf(m.at):''}</p>`:`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}" data-hold="mm:${i}">${m.from!==myPk||m.ai?`<small>${m.ai?'MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}${m.q?(q=>`<div class="mq">${q?`<b>${esc(nameOf(q.from))}</b> ${esc((q.file?'📎 '+(q.file.name||'Fichier'):q.text).slice(0,90))}`:'Message supprimé'}</div>`)(r.msgs.find(x=>x.id===m.q)):''}<div class="b">${m.file?fileHtml(m,i):esc(m.text).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u.length>42?u.slice(0,42)+'…':u}</a>`)}</div>${m.re&&Object.keys(m.re).length?`<span class="mre">${Object.values(m.re).join('')}</span>`:''}<small>${timeOf(m.at)}${m.exp?' · ⏱️':''}${m.ai?` <button type="button" class="mspk" data-say="${i}" aria-label="Écouter MOUNS">🔊</button>`:''}</small></div>`).join('')+(mWait.has(r.id)?'<div class="mm ai"><div class="b"><span class="dots"><i></i><i></i><i></i></span> MOUNS écrit…</div></div>':'')||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
+    b.innerHTML='<p class="hint">Chiffré de bout en bout, photos et fichiers compris (stockés chiffrés sur nostr.download). Avec @MOUNS, les 20 derniers messages partent chez un fournisseur IA (Groq, Pollinations ou Google).</p>'+(r.ttl?`<p class="hint">⏱️ Messages éphémères : effacés après ${ttlName(r.ttl)}.</p>`:'')+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button></div></div>`:'')+(r.msgs.map((m,i)=>m.sys?`<p class="msys${m.miss?' miss':''}">${esc(m.text)}${m.call?' · '+timeOf(m.at):''}</p>`:`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}" data-hold="mm:${i}">${m.from!==myPk||m.ai?`<small>${m.ai?'MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}${m.q?(q=>`<div class="mq">${q?`<b>${esc(nameOf(q.from))}</b> ${esc((q.file?'📎 '+(q.file.name||'Fichier'):q.text).slice(0,90))}`:'Message supprimé'}</div>`)(r.msgs.find(x=>x.id===m.q)):''}<div class="b">${m.file?fileHtml(m,i):esc(m.text).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u.length>42?u.slice(0,42)+'…':u}</a>`)}</div>${m.re&&Object.keys(m.re).length?`<span class="mre">${Object.values(m.re).join('')}</span>`:''}${m.tr?`<div class="mtr">${esc(m.tr)}</div>`:''}<small>${timeOf(m.at)}${m.ed?' · modifié':''}${m.exp?' · ⏱️':''}${m.from===myPk&&!m.ai?tickOf(r,m):''}${m.ai?` <button type="button" class="mspk" data-say="${i}" aria-label="Écouter MOUNS">🔊</button>`:''}</small></div>`).join('')+(mWait.has(r.id)?'<div class="mm ai"><div class="b"><span class="dots"><i></i><i></i><i></i></span> MOUNS écrit…</div></div>':'')+typingHtml(r)||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
     const ua=$('#uAdd');if(ua)ua.onclick=()=>{for(const p of unknown){const n=(prompt('Prénom de ce contact ?',(M.names||{})[p]||'')||'').trim();if(n)M.contacts.push({pk:p,name:n})}saveM();msgDraw()};
     const ub=$('#uBlock');if(ub)ub.onclick=()=>{M.blocked.push(...unknown);delete M.rooms[mRoom];mRoom=null;mScreen='list';saveM();msgDraw()};
     b.querySelectorAll('[data-f]').forEach(el=>{const m=r.msgs[+el.dataset.f];if(m&&m.file)getFile(m.file).then(u=>{el.src=u}).catch(()=>el.replaceWith(Object.assign(document.createElement('span'),{className:'hint',textContent:'Fichier expiré ou introuvable.'})))});
@@ -1276,25 +1279,29 @@ function msgDraw(){
       try{const u=await getFile(m.file);if(/^video\//.test(m.file.mime))o.replaceWith(Object.assign(document.createElement('video'),{src:u,controls:true,playsInline:true}));else{const a=document.createElement('a');a.href=u;a.download=m.file.name||'fichier';document.body.appendChild(a);a.click();a.remove();o.disabled=false;o.textContent='📄 '+(m.file.name||'Fichier')}}
       catch(err){o.textContent=err.message}
     };
-    b.scrollTop=b.scrollHeight;
+    b.scrollTop=b.scrollHeight;sendRead(r);
+    if(mGoto){const k=r.msgs.findIndex(x=>x.id===mGoto);mGoto=null;const el=b.querySelector(`[data-hold="mm:${k}"]`);if(el){el.scrollIntoView({block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2000)}}
   }else if(mScreen==='info'){
     const r=M.rooms[mRoom];if(!r){mScreen='list';return msgDraw()}
-    b.innerHTML=`<div class="card"><b>${esc(roomName(r))}</b><p class="hint">${esc(r.members.map(nameOf).join(', '))}</p></div><div class="card"><label for="rTtl">⏱️ Messages éphémères</label><select id="rTtl">${TTLS.map(([v,l])=>`<option value="${v}"${(r.ttl||0)===v?' selected':''}>${l}</option>`).join('')}</select><p class="hint">Les nouveaux messages s'effacent tout seuls chez tout le monde après ce délai, comme sur Snapchat.</p></div><label class="check"><input type="checkbox" id="rSpeak"${r.speak?' checked':''}> 🔊 MOUNS lit ses réponses à voix haute</label><button class="big red" id="rDel">Supprimer la discussion</button><p class="hint">Elle disparaît de ton téléphone. Si quelqu'un t'écrit à nouveau, elle revient.</p>`;
+    b.innerHTML=`<div class="card"><b>${esc(roomName(r))}</b><p class="hint">${esc(r.members.map(nameOf).join(', '))}</p></div><div class="card"><label for="rTtl">⏱️ Messages éphémères</label><select id="rTtl">${TTLS.map(([v,l])=>`<option value="${v}"${(r.ttl||0)===v?' selected':''}>${l}</option>`).join('')}</select><p class="hint">Les nouveaux messages s'effacent tout seuls chez tout le monde après ce délai, comme sur Snapchat.</p></div><label class="check"><input type="checkbox" id="rSpeak"${r.speak?' checked':''}> 🔊 MOUNS lit ses réponses à voix haute</label><div class="card"><input id="rFind" placeholder="🔎 Chercher dans la discussion" autocomplete="off"><div id="rRes"></div></div><div class="card"><button class="big ghost" id="rSum">📝 MOUNS, résume la discussion</button><div id="rSumT"></div></div><button class="big red" id="rDel">Supprimer la discussion</button><p class="hint">Elle disparaît de ton téléphone. Si quelqu'un t'écrit à nouveau, elle revient.</p>`;
     $('#rTtl').onchange=e=>{const v=+e.target.value;r.ttl=v;r.ttlAt=Math.floor(Date.now()/1000);saveM();msgSend(r,`⏱️ ${M.name||'Quelqu’un'} a réglé les messages éphémères : ${ttlName(v)}.`,false,{tags:[['sys','ttl'],['ttl',String(v)]]}).catch(()=>{});mScreen='room';msgDraw()};
     $('#rSpeak').onchange=e=>{r.speak=e.target.checked;saveM()};
+    $('#rFind').oninput=e=>{const q=e.target.value.trim().toLowerCase();$('#rRes').innerHTML=q.length<2?'':r.msgs.filter(m=>!m.sys&&(m.text||'').toLowerCase().includes(q)).slice(-30).reverse().map(m=>`<button type="button" class="hitem" data-go="${esc(m.id)}"><b>${esc(nameOf(m.from))}</b> · ${timeOf(m.at)}<br>${esc(m.text.slice(0,120))}</button>`).join('')||'<p class="hint">Aucun message trouvé.</p>'};
+    $('#rRes').onclick=e=>{const g=e.target.closest('[data-go]');if(!g)return;mGoto=g.dataset.go;if(history.state&&history.state.m==='info')history.back();else{mScreen='room';msgDraw()}};
+    $('#rSum').onclick=async e=>{const t=r.msgs.filter(m=>!m.sys&&m.text).slice(-150).map(m=>nameOf(m.from)+' : '+m.text.slice(0,300)).join('\n');if(!t){toast('Rien à résumer.');return}e.target.disabled=true;e.target.textContent='📝 MOUNS lit la discussion…';const x=await quickAI("Résume cette discussion entre amis en français, en 5 points courts maximum : sujets, décisions, rendez-vous, choses à faire. Pas d'introduction.",t);$('#rSumT').innerHTML=x?md(x):'<p class="hint">Résumé impossible pour le moment.</p>';e.target.disabled=false;e.target.textContent='📝 Résumer à nouveau'};
     $('#rDel').onclick=()=>{if(!confirm('Supprimer cette discussion de ton téléphone ?'))return;delete M.rooms[mRoom];mRoom=null;mScreen='list';saveM();msgDraw()};
   }else{
     daily();
     // chaque ami a sa ligne, même sans discussion ; les groupes affichent tous les prénoms
     for(const c of M.contacts)if(!M.blocked.includes(c.pk))ensureRoom([myPk,c.pk]);
-    const all=Object.values(M.rooms).sort((x,y)=>(y.t||0)-(x.t||0)),q=(mFind||'').toLowerCase();
+    const all=Object.values(M.rooms).sort((x,y)=>(!!y.pin-!!x.pin)||(y.t||0)-(x.t||0)),q=(mFind||'').toLowerCase();
     const rooms=all.filter(r=>!q||roomName(r).toLowerCase().includes(q)||r.members.some(p=>nameOf(p).toLowerCase().includes(q)));
     const tab=mTab||'all',shown=rooms.filter(r=>tab==='all'||(tab==='g'?r.members.length>2:r.members.length===2));
     const dd=dayN(),cs=M.daily||{},ch=CHAL[dd%CHAL.length];
     const ico=(k,i,t)=>`<button type="button" class="qa" data-a="${k}" aria-label="${t}">${i}</button>`;
     const row=r=>{const l=r.msgs.at(-1),o=r.members.filter(p=>p!==myPk),g=o.length>1,st=streak(r),hg=st&&!sentToday(r);
-      const sub=g?o.map(nameOf).join(', '):l?(l.from===myPk&&!l.sys?'Toi : ':'')+(l.ai?'MOUNS : ':'')+(l.file?(l.file.voice?'🎤 Message vocal':'📎 '+(l.file.name||'Fichier')):l.text):'Dis-lui bonjour 👋';
-      return `<div class="room${r.unread?' new':''}" data-r="${esc(r.id)}" data-hold="room:${esc(r.id)}">${!g&&okPhoto(photoOf(o[0]))?`<span class="av2${r.unread?' ring':''}"${avStyle(o[0])}></span>`:`<span class="av2${r.unread?' ring':''}" style="background:${g?'linear-gradient(135deg,#1f9d55,#0e7490)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span>`}<div class="rinfo"><b>${esc(roomName(r))}${st>1?` <i class="fire">🔥${st}${hg?'⏳':''}</i>`:''}</b><span>${esc(sub)}</span><small>${l?timeOf(l.at):''}${r.unread?` · <em>${r.unread} nouveau${r.unread>1?'x':''}</em>`:''}${r.missed?` · <i class="miss">📵 ${r.missed}</i>`:''}</small></div><div class="qas">${ico('w','💬','Écrire')}${o.length<=4?ico('a','📞','Appeler')+ico('v','📹','Appel vidéo'):''}${ico('f','📎','Envoyer un fichier')}${ico('d','🗑️','Supprimer')}</div></div>`};
+      const ty=typers(r),sub=ty.length?'✍️ '+ty.join(', ')+' écrit…':g?o.map(nameOf).join(', '):l?(l.from===myPk&&!l.sys?'Toi : ':'')+(l.ai?'MOUNS : ':'')+(l.file?(l.file.voice?'🎤 Message vocal':'📎 '+(l.file.name||'Fichier')):l.text):'Dis-lui bonjour 👋';
+      return `<div class="room${r.unread?' new':''}" data-r="${esc(r.id)}" data-hold="room:${esc(r.id)}">${!g&&okPhoto(photoOf(o[0]))?`<span class="av2${r.unread?' ring':''}"${avStyle(o[0])}></span>`:`<span class="av2${r.unread?' ring':''}" style="background:${g?'linear-gradient(135deg,#1f9d55,#0e7490)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span>`}<div class="rinfo"><b>${r.pin?'📌 ':''}${esc(roomName(r))}${r.mute?' 🔕':''}${st>1?` <i class="fire">🔥${st}${hg?'⏳':''}</i>`:''}</b><span>${esc(sub)}</span><small>${l?timeOf(l.at):''}${r.unread?` · <em>${r.unread} nouveau${r.unread>1?'x':''}</em>`:''}${r.missed?` · <i class="miss">📵 ${r.missed}</i>`:''}</small></div><div class="qas">${ico('w','💬','Écrire')}${o.length<=4?ico('a','📞','Appeler')+ico('v','📹','Appel vidéo'):''}${ico('f','📎','Envoyer un fichier')}${ico('d','🗑️','Supprimer')}</div></div>`};
     b.innerHTML=`<div class="dcard"><div class="dtop"><b>🦊 Défi du jour</b><span class="dstreak" title="Jours d'affilée sur MOUNS">🔥 ${cs.n||1} jour${(cs.n||1)>1?'s':''}</span></div><p>${esc(ch)}</p><div class="tools"><button class="tb run" id="dGo">Lancer le défi à un ami</button><button class="tb" id="dAi">Demander à MOUNS</button></div>${hourglass(all)}</div>
 <input id="mFind" class="mfind" placeholder="🔎 Chercher un ami ou un groupe" value="${esc(mFind||'')}" autocomplete="off">
 <div class="mtabs">${[['all','Tout'],['f','Amis'],['g','Groupes']].map(([k,t])=>`<button type="button" data-t="${k}" class="${tab===k?'on':''}">${t}</button>`).join('')}<button type="button" id="mGrp">＋ Groupe</button></div>
@@ -1329,6 +1336,7 @@ $('#mForm').onsubmit=async e=>{
   msgSend(r,t,false,q?{tags:[['q',q]]}:{}).catch(err=>toast(err.message||'Envoi impossible.'));
   if(/@mouns\b/i.test(t))mounsReply(r).catch(err=>toast(err.message||'MOUNS ne peut pas répondre.'));
 };
+{let tyAt=0;$('#mInp').addEventListener('input',()=>{const r=M.rooms[mRoom];if(!r||!$('#mInp').value.trim()||Date.now()-tyAt<4000)return;tyAt=Date.now();msgSend(r,'',false,{tags:[['sys','typing']],exp:60,quiet:1}).catch(()=>{})})}
 $('#mInp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('#mForm').requestSubmit()}});
 // --- Papio : papiers, garanties, courriers, résiliations (tout reste dans le téléphone) ---
 let PAP=LS.get('papio',[]),papEdit=null;
@@ -1542,7 +1550,7 @@ async function pushSetup(){
     const reg=await navigator.serviceWorker.ready;
     let sub=await reg.pushManager.getSubscription();
     if(!sub){const k=(await (await fetchT(PUSH+'/key',{},8000)).json()).key,b=atob(k.replace(/-/g,'+').replace(/_/g,'/'));sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(b,c=>c.charCodeAt(0))})}
-    const r=await fetchT(PUSH+'/sub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pk:myPk,sub,prefs:{msg:S.nMsg!==false,call:S.nCall!==false}})},8000);
+    const r=await fetchT(PUSH+'/sub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pk:myPk,sub,prefs:{msg:S.nMsg!==false,call:S.nCall!==false,mute:Object.values(M.rooms||{}).filter(r=>r.mute).map(r=>r.id).slice(0,50)}})},8000);
     S.pushOn=r.ok?1:0;S.pushWhy=r.ok?'':'Le serveur de notifications ne répond pas.';saveS();pushInfo();
   }catch(e){S.pushOn=0;S.pushWhy='Inscription aux notifications impossible ('+(e.message||e)+').';saveS();pushInfo()}
 }
@@ -1781,9 +1789,14 @@ function onHold(el){
   if(t==='chat'){const c=chats.find(x=>x.id===id);if(!c)return;holdMenu(c.title,[['✎ Renommer',()=>{const v=prompt('Nouveau nom de la conversation',c.title);if(v&&v.trim()){c.title=v.trim().slice(0,60);saveChats();showHist()}}],['🗑️ Supprimer la conversation',()=>{if(!ok('Supprimer « '+c.title+' » ?'))return;chats=chats.filter(x=>x!==c);if(!chats.includes(cur))cur=chats[0]||newChat();saveChats();showHist();render()},1]])}
   else if(t==='msg'){const i=+id,m=cur.msgs[i];if(!m)return;holdMenu('Message',[['📋 Copier',()=>navigator.clipboard.writeText(m.text||'').then(()=>toast('Copié.'),()=>{})],['🗑️ Supprimer ce message',()=>{cur.msgs.splice(i,1);saveChats();render()},1]])}
   else if(t==='mm'){const r=M.rooms[mRoom],i=+id,m=r&&r.msgs[i];if(!m)return;const react=e=>msgSend(r,e,false,{tags:[['sys','react'],['e',m.id]]}).catch(()=>{});
-    holdMenu('Message',[['↩️ Répondre',()=>{mReply=m.id;replyBar();$('#mInp').focus()}],...['❤️','👍','😂','🔥'].map(e=>[e+' Réagir',()=>react((m.re||{})[myPk]===e?'':e)]),...(m.text?[['📋 Copier',()=>navigator.clipboard.writeText(m.text).then(()=>toast('Copié.'),()=>{})]]:[]),['🗑️ Supprimer pour moi',()=>{r.msgs.splice(i,1);saveM();msgDraw()},1],...(m.from===myPk&&!m.ai?[['🗑️ Supprimer pour tout le monde',()=>{if(!confirm('Supprimer ce message chez tout le monde ?'))return;msgSend(r,'',false,{tags:[['sys','del'],['e',m.id]]}).catch(()=>{});r.msgs.splice(i,1);saveM();msgDraw()},1]]:[])])}
+    holdMenu('Message',[['↩️ Répondre',()=>{mReply=m.id;replyBar();$('#mInp').focus()}],
+      ...(m.from===myPk&&!m.ai&&!m.file&&m.text?[['✏️ Modifier',()=>{const v=(prompt('Modifier ton message',m.text)||'').trim();if(v&&v!==m.text)msgSend(r,v,false,{tags:[['sys','edit'],['e',m.id]]}).catch(()=>{})}]]:[]),
+      ['↪️ Transférer',()=>{const rs=Object.values(M.rooms).filter(x=>x!==r&&x.members.length>1).sort((x,y)=>(y.t||0)-(x.t||0)).slice(0,12);if(!rs.length){toast('Aucune autre discussion.');return}
+        holdMenu('Transférer à…',rs.map(x=>[esc(roomName(x)),()=>{const f=m.file;(f?msgSend(x,f.url,false,{kind:15,tags:[['file-type',f.mime],['encryption-algorithm','aes-gcm'],['decryption-key',f.key],['decryption-nonce',f.nonce],['x',f.x],['size',String(f.size)],['filename',f.name||'fichier'],...(f.voice?[['voice',String(f.voice)]]:[])]}):msgSend(x,m.text,false)).then(()=>toast('Transféré à '+roomName(x)+' ✅'),()=>{})}]))}],
+      ...(m.text&&!m.file?[['🌍 Traduire',async()=>{toast('Traduction…');const t=await quickAI("Traduis ce message en français ; s'il est déjà en français, traduis-le en anglais. Réponds seulement avec la traduction.",m.text);if(t){m.tr='🌍 '+t;saveM();msgDraw()}else toast('Traduction impossible.')}]]:[]),
+      ...(m.file&&/^(audio|video)\//.test(m.file.mime)?[['📝 Transcrire',async()=>{toast('MOUNS écoute…');try{const u=await getFile(m.file),bl=await (await fetch(u)).blob(),t=await hearAI(new File([bl],m.file.name||'vocal.webm',{type:m.file.mime}));m.tr='📝 '+(t||'(aucune parole)');saveM();msgDraw()}catch(e){toast('Transcription impossible.')}}]]:[]),...['❤️','👍','😂','🔥'].map(e=>[e+' Réagir',()=>react((m.re||{})[myPk]===e?'':e)]),...(m.text?[['📋 Copier',()=>navigator.clipboard.writeText(m.text).then(()=>toast('Copié.'),()=>{})]]:[]),['🗑️ Supprimer pour moi',()=>{r.msgs.splice(i,1);saveM();msgDraw()},1],...(m.from===myPk&&!m.ai?[['🗑️ Supprimer pour tout le monde',()=>{if(!confirm('Supprimer ce message chez tout le monde ?'))return;msgSend(r,'',false,{tags:[['sys','del'],['e',m.id]]}).catch(()=>{});r.msgs.splice(i,1);saveM();msgDraw()},1]]:[])])}
   else if(t==='room'){const r=M.rooms[id];if(!r)return;const o=r.members.filter(p=>p!==myPk),c=o.length===1&&M.contacts.find(x=>x.pk===o[0]);
-    holdMenu(roomName(r),[['🧹 Effacer les messages',()=>{if(!ok('Effacer tous les messages de cette discussion ?'))return;r.msgs=[];r.unread=0;saveM();msgDraw();msgDot()}],['🗑️ Supprimer la discussion',()=>{if(!ok('Supprimer cette discussion de ton téléphone ?'))return;if(c)r.msgs=[];else delete M.rooms[id];saveM();msgDraw();msgDot()},1],...(c?[['👤 Supprimer le contact',()=>delContact(c.pk),1]]:[])])}
+    holdMenu(roomName(r),[[r.pin?'📌 Désépingler':'📌 Épingler',()=>{r.pin=!r.pin;saveM();msgDraw()}],[r.mute?'🔔 Réactiver les notifications':'🔕 Mettre en sourdine',()=>{r.mute=!r.mute;saveM();msgDraw();if(S.pushOn)pushSetup();toast(r.mute?'Discussion en sourdine.':'Notifications réactivées.')}],['🧹 Effacer les messages',()=>{if(!ok('Effacer tous les messages de cette discussion ?'))return;r.msgs=[];r.unread=0;saveM();msgDraw();msgDot()}],['🗑️ Supprimer la discussion',()=>{if(!ok('Supprimer cette discussion de ton téléphone ?'))return;if(c)r.msgs=[];else delete M.rooms[id];saveM();msgDraw();msgDot()},1],...(c?[['👤 Supprimer le contact',()=>delContact(c.pk),1]]:[])])}
   else if(t==='fix'){if(!FX[id])return;holdMenu(fixItem(id).n,[['✏️ Changer le montant',()=>fixAmount(id)],['🗑️ Supprimer',()=>{delete FX[id];saveFX();papDraw();toast('Dépense supprimée.')},1]])}
   else if(t==='pap'){const p=PAP.find(x=>x.id===id);if(!p)return;holdMenu(p.name,[['✏️ Modifier',()=>{papEdit={...p};papDraw()}],['🗑️ Supprimer',()=>{if(!ok('Supprimer « '+p.name+' » ?'))return;PAP=PAP.filter(x=>x.id!==id);savePap();papDraw()},1]])}
   else if(t==='bud'){const x=BUD.find(y=>y.id===id);if(!x)return;holdMenu(x.shop,[['✏️ Modifier',()=>{budEdit={...x};budDraw()}],['🗑️ Supprimer',()=>{if(!ok('Supprimer cette dépense ?'))return;BUD=BUD.filter(y=>y.id!==id);LS.set('budget',BUD);budDraw()},1]])}
@@ -1839,7 +1852,17 @@ async function prepFiles(u,a,upd){
     for(let i=cur.msgs.length-2;i>=0&&!img;i--){const m=cur.msgs[i];if(m.role==='user')img=[...(m.files||[])].reverse().find(f=>/^image\//.test(f.mime)&&(f.raw||f.data));else if(m.img&&m.img.startsWith('data:'))img={raw:await (await fetch(m.img)).blob()}}
     if(!img&&cur.msgs.some(m=>(m.files||[]).some(f=>/^image\//.test(f.mime)))){a.text="Ta photo d'avant n'est plus en mémoire (l'appli a été fermée depuis). Renvoie-la une fois avec « améliore » et je m'en occupe.";return true}
   }
+  const wantEdit=EDIT.test(u.text||'')&&!/(analys|d[ée]cri|explique|que vois|qu'est-ce|c'est quoi)/i.test(u.text||'');
+  if(!img&&!fs.length&&wantEdit&&/(photo|image|fond|moi)/i.test(u.text||''))for(let i=cur.msgs.length-2;i>=0&&!img;i--){const m=cur.msgs[i];if(m.role==='user')img=[...(m.files||[])].reverse().find(f=>/^image\//.test(f.mime)&&(f.raw||f.data));else if(m.img&&m.img.startsWith('data:'))img={raw:await (await fetch(m.img)).blob()}}
   if(!fs.length&&!img)return false;
+  if(img&&wantEdit&&!want){
+    a.wait='🎨 Je retouche ta photo avec l’IA… (jusqu’à 1 minute)';upd();
+    const bl=img.data&&img.data.length>10?await (await fetch('data:image/jpeg;base64,'+img.data)).blob():img.raw;
+    let out='';try{out=await aiEdit(bl,u.text)}catch(e){}
+    if(out){a.img=out;a.text='🎨 Voilà ta photo retouchée. Touche **Télécharger** pour la garder, ou dis-moi quoi changer.'}
+    else a.text="La retouche par l'IA n'a pas marché cette fois (service occupé). Réessaie dans un moment, ou essaie « améliore » pour la rendre plus nette.";
+    return true;
+  }
   if(img&&want&&!/(analys|d[ée]cri|explique|que vois|qu'est-ce|c'est quoi)/i.test(u.text||'')){
     a.wait='✨ J’améliore ta photo…';upd();
     a.img=await enhanceImg(img.raw||await (await fetch('data:image/jpeg;base64,'+img.data)).blob());
@@ -1866,5 +1889,25 @@ function replyBar(){let b=$('#mReplyBar');const r=M.rooms[mRoom],m=mReply&&r&&r.
   if(!m){if(b)b.remove();mReply=null;return}
   if(!b){b=document.createElement('div');b.id='mReplyBar';$('#mForm').before(b)}
   b.innerHTML=`<span>↩️ <b>${esc(nameOf(m.from))}</b> ${esc((m.text||'📎 Fichier').slice(0,60))}</span><button type="button" aria-label="Annuler la réponse">✕</button>`;b.lastChild.onclick=()=>{mReply=null;replyBar()};
+}
+
+let mGoto=null;
+const typers=r=>Object.entries(r.typing||{}).filter(([p,t])=>p!==myPk&&Date.now()-t<6500).map(([p])=>nameOf(p));
+const typingHtml=r=>{const t=typers(r);return t.length?`<p class="mtyping">✍️ ${esc(t.join(', '))} écrit…</p>`:''};
+function tickOf(r,m){const o=r.members.filter(p=>p!==myPk),rb=r.readBy||{},n=o.filter(p=>(rb[p]||0)>=m.at).length;return n&&n===o.length?' <b class="tk seen">✓✓</b>':n?' <b class="tk">✓✓</b>':' <b class="tk">✓</b>'}
+function sendRead(r){const l=[...r.msgs].reverse().find(m=>m.from!==myPk&&!m.sys);if(!l||(r.myRead||0)>=l.at||S.noRead)return;r.myRead=l.at;saveM();msgSend(r,String(l.at),false,{tags:[['sys','read']],exp:7*86400,quiet:1}).catch(()=>{})}
+// --- Retouche de photo par l'IA : « enlève le fond », « mets-moi en costume »… ---
+const EDIT=/(enl[eè]ve|retire|efface|supprime le fond|fond (blanc|noir|flou)|change|remplace|ajoute|mets[- ]moi|met[- ]moi|transforme|en style|style (manga|cartoon|pixar|anime|dessin)|colorise|habille|coiffure|d[ée]tour)/i;
+async function aiEdit(blob,instr){
+  const b64=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.readAsDataURL(blob)});
+  if(S.key){try{const[r]=await gfetch('generateContent',{contents:[{role:'user',parts:[{text:instr},{inline_data:{mime_type:'image/jpeg',data:b64}}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}},undefined,['gemini-3.1-flash-image','gemini-2.5-flash-image']);
+    const j=await r.json(),p=((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).find(p=>p.inlineData||p.inline_data);if(p){const d=p.inlineData||p.inline_data;return `data:${d.mimeType||d.mime_type||'image/png'};base64,${d.data}`}}catch(e){}}
+  await loadNT();const key=sk||NT.generateSecretKey(),bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),x=hexOf(await crypto.subtle.digest('SHA-256',bytes)),now=Math.floor(Date.now()/1000);
+  const auth='Nostr '+btoa(JSON.stringify(NT.finalizeEvent({kind:24242,created_at:now,content:'Upload',tags:[['t','upload'],['x',x],['expiration',String(now+3600)]]},key)));
+  const up=await fetch(BLOSSOM+'/upload',{method:'PUT',headers:{Authorization:auth,'Content-Type':'image/jpeg'},body:bytes});if(!up.ok)throw new Error('envoi de la photo impossible');
+  let url='';try{url=(await up.json()).url||''}catch(e){}url=/^https:\/\//.test(url)?url:`${BLOSSOM}/${x}.jpg`;
+  const pr=encodeURIComponent(instr.slice(0,800)),tries=[...(S.pol?['kontext','nanobanana','gptimage','seedream'].map(m=>[`https://gen.pollinations.ai/image/${pr}?model=${m}&image=${encodeURIComponent(url)}&nologo=true`,polH()]):[]),...['kontext','nanobanana','gptimage'].map(m=>[`https://image.pollinations.ai/prompt/${pr}?model=${m}&image=${encodeURIComponent(url)}&nologo=true&seed=${Math.floor(Math.random()*1e9)}`,{}])];
+  for(const[u,h]of tries){try{const r=await fetchT(u,{headers:h},120000);if(r.ok&&/^image\//.test(r.headers.get('content-type')||''))return await toDataURL(await r.blob())}catch(e){}}
+  return '';
 }
 }
