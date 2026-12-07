@@ -410,3 +410,4 @@ footer{border-top:0;background:transparent}
 .hmenu button{background:#2c2c2e;color:#fff;border:0;border-radius:12px;padding:14px;font-size:1em;text-align:left}
 .hmenu button.red{color:#ff5a5a}
 .crow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mact{flex-wrap:wrap}.mact button{white-space:nowrap}

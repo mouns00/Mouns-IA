@@ -69,7 +69,7 @@ Nous sommes le ${d}.${LIVE}`;
 
 function newChat(){const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:'Nouvelle conversation',msgs:[],t:Date.now()};chats.unshift(c);return c}
 function saveChats(){
-  const slim=chats.filter(c=>c.msgs.length).map(c=>({...c,msgs:c.msgs.map(m=>({...m,live:undefined,wait:undefined,files:(m.files||[]).map(f=>({name:f.name,mime:f.mime})),img:m.img&&m.img.startsWith('data:')?'':m.img}))}));
+  const slim=chats.filter(c=>c.msgs.length).map(c=>({...c,msgs:c.msgs.map(m=>({...m,live:undefined,wait:undefined,files:(m.files||[]).map(f=>({name:f.name,mime:f.mime,...(f.txt?{txt:f.txt.slice(0,6000)}:{})})),img:m.img&&m.img.startsWith('data:')?'':m.img}))}));
   for(const n of [40,20,8,2])if(LS.set('chats',slim.slice(0,n)))return;
 }
 function status(t){const s=$('#status');s.textContent=t||'';s.hidden=!t;const k=$('#kMsg');if(k){k.textContent=t||'';k.hidden=!t}}
@@ -263,7 +263,7 @@ function contents(n=24){
       if(i!==lastCode)text=text.replace(/```(\w*)\n[\s\S]*?```/g,(x,l)=>x.length>1500?`[code ${l} déjà donné plus haut]`:x);
     }else{
       if(m.mode==='app')text+=APPNOTE;if(m.mode==='voice')text+=VOICENOTE;
-      const old=(m.files||[]).filter(f=>!f.data||!keep.has(i)).map(f=>f.name);if(old.length)text+=`\n[Fichier joint plus tôt : ${old.join(', ')}]`;
+      const oldF=(m.files||[]).filter(f=>!f.data||!keep.has(i)),old=oldF.filter(f=>!f.txt).map(f=>f.name);if(old.length)text+=`\n[Fichier joint plus tôt : ${old.join(', ')}]`;for(const f of oldF)if(f.txt)text+='\n'+f.txt.slice(0,4000);
     }
     const parts=role==='user'&&keep.has(i)?m.files.filter(f=>f.data).map(f=>f.txt?{text:f.txt}:{inline_data:{mime_type:f.mime,data:f.data}}):[];
     parts.push({text});
@@ -750,7 +750,7 @@ async function respond(opts={}){
   busy=true;ctrl=new AbortController();syncBtns();wake(true);
   let files=(u.files||[]).some(f=>f.data);
   try{
-    const done=files&&m0!=='image'&&m0!=='video'&&await prepFiles(u,a,upd);
+    const done=m0!=='image'&&m0!=='video'&&await prepFiles(u,a,upd);
     files=(u.files||[]).some(f=>f.data&&!f.txt);
     if(done){}
     else if(m0==='image'){
@@ -1825,8 +1825,14 @@ async function enhanceImg(src){
   x.putImageData(im,0,0);return c.toDataURL('image/jpeg',.93);
 }
 async function prepFiles(u,a,upd){
-  const fs=(u.files||[]).filter(f=>f.data&&!f.txt),img=fs.find(f=>/^image\//.test(f.mime));
-  if(img&&ENH.test(u.text||'')&&!/(analys|d[ée]cri|explique|que vois|qu'est-ce|c'est quoi)/i.test(u.text||'')){
+  const fs=(u.files||[]).filter(f=>f.data&&!f.txt);let img=fs.find(f=>/^image\//.test(f.mime));
+  const prevU=[...cur.msgs].slice(0,-2).reverse().find(m=>m.role==='user'),want=ENH.test(u.text||'')||(/(en haut|plus haut|d[ée]j[àa]|la photo|cette photo|ma photo|celle)/i.test(u.text||'')&&ENH.test((prevU||{}).text||''));
+  if(!fs.length&&want){ // pas de photo jointe : MOUNS reprend la dernière photo de la conversation
+    for(let i=cur.msgs.length-2;i>=0&&!img;i--){const m=cur.msgs[i];if(m.role==='user')img=[...(m.files||[])].reverse().find(f=>/^image\//.test(f.mime)&&(f.raw||f.data));else if(m.img&&m.img.startsWith('data:'))img={raw:await (await fetch(m.img)).blob()}}
+    if(!img&&cur.msgs.some(m=>(m.files||[]).some(f=>/^image\//.test(f.mime)))){a.text="Ta photo d'avant n'est plus en mémoire (l'appli a été fermée depuis). Renvoie-la une fois avec « améliore » et je m'en occupe.";return true}
+  }
+  if(!fs.length&&!img)return false;
+  if(img&&want&&!/(analys|d[ée]cri|explique|que vois|qu'est-ce|c'est quoi)/i.test(u.text||'')){
     a.wait='✨ J’améliore ta photo…';upd();
     a.img=await enhanceImg(img.raw||await (await fetch('data:image/jpeg;base64,'+img.data)).blob());
     a.text='✨ Ta photo améliorée : jusqu’à 2× plus grande, plus nette, lumière et couleurs corrigées. Touche **Télécharger** pour la garder.';return true;
