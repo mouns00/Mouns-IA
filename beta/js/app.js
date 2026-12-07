@@ -911,7 +911,7 @@ function browserSpeak(clean,after){
 
 // --- Réglages et cerveaux ---
 function openSettings(msg){
-  $('#sTheme').value=S.theme||'auto';$('#sNotif').checked=!!S.notif;$('#sMem').checked=S.memOn!==false;memDraw();$('#sVoice').value=S.voice||'fr-FR-Soleil';polInfo();$('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sOll').value=S.oll||'';$('#sOllKey').value=S.ollKey||'';$('#sOllModel').value=S.ollModel||'';$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sRead').checked=S.read;$('#sAbout').value=S.about;
+  pushInfo();$('#sTheme').value=S.theme||'auto';$('#sNotif').checked=!!S.notif;$('#sMem').checked=S.memOn!==false;memDraw();$('#sVoice').value=S.voice||'fr-FR-Soleil';polInfo();$('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sOll').value=S.oll||'';$('#sOllKey').value=S.ollKey||'';$('#sOllModel').value=S.ollModel||'';$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sRead').checked=S.read;$('#sAbout').value=S.about;
   $('#setMsg').className='hint err';$('#setMsg').textContent=msg||'';$('#setMsg').hidden=!msg;
   $('#localInfo').textContent=engine?'Cerveau hors ligne prêt.':S.localReady?'Déjà téléchargé : il se recharge en quelques secondes.':'';
   ($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)('#setSheet');
@@ -1510,14 +1510,16 @@ if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=
 const PUSH='https://mouns-push.tupacshadow01.workers.dev';
 async function pushSetup(){
   try{
-    if(!myPk||!('PushManager' in window)||Notification.permission!=='granted')return;
+    S.pushWhy=!('PushManager' in window)?'Ce navigateur ne reçoit pas les notifications.':Notification.permission==='denied'?'Notifications bloquées : autorise-les dans les réglages du téléphone (Applis → Chrome → Notifications).':Notification.permission!=='granted'?'Notifications pas encore autorisées.':'';
+    if(!myPk||S.pushWhy){S.pushOn=0;saveS();pushInfo();return}
     const reg=await navigator.serviceWorker.ready;
     let sub=await reg.pushManager.getSubscription();
     if(!sub){const k=(await (await fetchT(PUSH+'/key',{},8000)).json()).key,b=atob(k.replace(/-/g,'+').replace(/_/g,'/'));sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(b,c=>c.charCodeAt(0))})}
     const r=await fetchT(PUSH+'/sub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pk:myPk,sub,prefs:{msg:S.nMsg!==false,call:S.nCall!==false}})},8000);
-    S.pushOn=r.ok?1:0;saveS();
-  }catch(e){S.pushOn=0;saveS()}
+    S.pushOn=r.ok?1:0;S.pushWhy=r.ok?'':'Le serveur de notifications ne répond pas.';saveS();pushInfo();
+  }catch(e){S.pushOn=0;S.pushWhy='Inscription aux notifications impossible ('+(e.message||e)+').';saveS();pushInfo()}
 }
+function pushInfo(){const el=$('#sPush');if(!el)return;el.innerHTML=S.pushOn?'✅ Appels et messages reçus même appli fermée.':'❌ '+esc(S.pushWhy||'Appels appli fermée pas encore activés.')+' <button type="button" class="tb" id="sPushFix">Activer</button>';const f=$('#sPushFix');if(f)f.onclick=async()=>{if(window.Notification&&Notification.permission==='default')await Notification.requestPermission();if(!myPk)try{await loadNT();await msgStart()}catch(e){}await pushSetup();toast(S.pushOn?'Notifications activées ✅':'Toujours bloqué : '+(S.pushWhy||''))}}
 function pushNotify(room,type,extra={}){
   const to=room.members.filter(p=>p!==myPk);if(!to.length)return;
   fetchT(PUSH+'/notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to,type,from:M.name||'',room:room.id,...extra})},8000).catch(()=>{});
