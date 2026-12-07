@@ -1418,7 +1418,6 @@ applyTheme();polCallback();syncBrain();setMode('chat');$('#bWeb').classList.togg
 try{speechSynthesis.getVoices()}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(S.brainOn==='local')loadLocal().catch(e=>{S.brainOn=brains().find(b=>b!=='local')||'cloud';saveS();syncBrain();toast(e.message)});
-}
 // Toucher une notification de message : ouvre la conversation.
 async function openRoomFromNotif(id){try{await $('#bMsg').onclick();if(M.rooms[id]){mRoom=id;mScreen='room';M.rooms[id].unread=0;saveM();msgDraw();msgDot()}}catch(e){}}
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.openRoom)openRoomFromNotif(e.data.openRoom)});
@@ -1520,3 +1519,4 @@ $('#mCallA').onclick=()=>startCall(false);$('#mCallV').onclick=()=>startCall(tru
 $('#cAcc').onclick=acceptCall;$('#cHang').onclick=()=>endCall(true);
 $('#cMic').onclick=e=>{if(!call||!call.st)return;const t=call.st.getAudioTracks()[0];t.enabled=!t.enabled;e.currentTarget.classList.toggle('off',!t.enabled)};
 $('#cCam').onclick=e=>{if(!call||!call.st)return;const t=call.st.getVideoTracks()[0];if(t){t.enabled=!t.enabled;e.currentTarget.classList.toggle('off',!t.enabled)}};
+}
