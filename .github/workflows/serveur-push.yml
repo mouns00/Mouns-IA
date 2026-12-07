@@ -1,0 +1,25 @@
+# Met en ligne le serveur MOUNS Push sur Cloudflare, tout seul.
+name: Serveur MOUNS Push
+on:
+  push:
+    branches: [gh-pages]
+    paths: ['serveur/**', '.github/workflows/serveur-push.yml']
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Base KV + mise en ligne
+        working-directory: serveur
+        run: |
+          npm i -g wrangler@4 >/dev/null
+          id=$(wrangler kv namespace list | jq -r '.[] | select(.title|test("mouns-push$")) | .id')
+          if [ -z "$id" ]; then wrangler kv namespace create mouns-push; id=$(wrangler kv namespace list | jq -r '.[] | select(.title|test("mouns-push$")) | .id'); fi
+          printf 'name = "mouns-push"\nmain = "mouns-push.js"\ncompatibility_date = "2026-12-01"\nworkers_dev = true\n\n[[kv_namespaces]]\nbinding = "KV"\nid = "%s"\n' "$id" > wrangler.toml
+          wrangler deploy --keep-vars
