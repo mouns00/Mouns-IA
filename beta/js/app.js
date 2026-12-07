@@ -884,7 +884,7 @@ function speaker(after){
       const it=q.shift();let blob=null;
       if(it.p)try{blob=await it.p}catch(e){}
       if(tok!==speakTok)break;
-      if(blob){const url=URL.createObjectURL(blob);curAudio=new Audio(url);await new Promise(res=>{curRes=res;curAudio.onended=curAudio.onerror=res;curAudio.play().catch(res)});URL.revokeObjectURL(url);curAudio=null;curRes=null}
+      if(blob){const url=URL.createObjectURL(blob);curAudio=new Audio(url);if(callVoice)try{ringCtx=ringCtx||new AudioContext();const g=ringCtx.createGain();g.gain.value=2.2;ringCtx.createMediaElementSource(curAudio).connect(g).connect(ringCtx.destination)}catch(e){}await new Promise(res=>{curRes=res;curAudio.onended=curAudio.onerror=res;curAudio.play().catch(res)});URL.revokeObjectURL(url);curAudio=null;curRes=null}
       else await new Promise(res=>browserSpeak(it.t,res));
     }
     run=false;
@@ -1057,7 +1057,7 @@ function onWrap(ev){
   room.msgs.push(m);
   if(gv&&gv.room===room.id&&r.created_at>=now-60&&(m.ai||r.pubkey!==myPk)&&!m.sys){gv.q.push(m.ai?m.text:m.file?`${nameOf(r.pubkey)} a envoyé ${m.file.voice?'un message vocal':'un fichier'}.`:`${nameOf(r.pubkey)} : ${m.text}`);if(rec&&!gv.hear)try{rec.abort()}catch(e){}}
   else if(m.ai&&room.speak&&r.created_at>=now-60&&mRoom===room.id&&$('#msgView').classList.contains('open'))speak(m.text);
-  if(m.ai&&call&&call.joined&&call.room===room&&r.created_at>=now-60)speak(m.text);
+  if(m.ai&&call&&call.joined&&call.room===room&&r.created_at>=now-60)callSpeak(m.text);
   room.msgs.sort((a,b)=>a.at-b.at);if(room.msgs.length>500)room.msgs.splice(0,room.msgs.length-500);
   room.t=Math.max(room.t,r.created_at);
   const seen=mRoom===room.id&&mScreen==='room'&&$('#msgView').classList.contains('open');
@@ -1456,7 +1456,7 @@ async function peerPC(pk){
   call.st.getTracks().forEach(t=>pc.addTrack(t,call.st));
   pc.ontrack=e=>{let v=document.getElementById('kv-'+pk);if(!v){v=document.createElement('video');v.id='kv-'+pk;v.autoplay=v.playsInline=true;v.dataset.n=nameOf(pk);$('#kGrid').append(v)}v.srcObject=e.streams[0];if(call.sink&&v.setSinkId)v.setSinkId(call.sink).catch(()=>{});callUI()};
   pc.onconnectionstatechange=()=>{if(!call||call.peers[pk]!==pc)return;const s=pc.connectionState;
-    if(s==='connected'){clearTimeout(call.timer);call.t0=call.t0||Date.now();tune(pc);if(call.ai===undefined)aiListen(true);callUI()}
+    if(s==='connected'){clearTimeout(call.timer);call.t0=call.t0||Date.now();tune(pc);callUI()}
     else if(s==='failed'||s==='closed')dropPeer(pk,s==='failed'?nameOf(pk)+' : connexion perdue.':'')};
   call.peers[pk]=pc;return pc;
 }
@@ -1495,7 +1495,8 @@ function callSignal(from,members,txt){
   }
   if(!call||call.id!==o.id)return;
   if(o.t==='offer'){if(!call.joined){call.early.push([from,o.sdp]);return}answerOffer(from,o.sdp)}
-  else if(o.t==='join'&&call.joined&&from!==myPk)offerTo(from).catch(()=>{});
+  else if(o.t==='join'&&call.joined&&from!==myPk){offerTo(from).catch(()=>{});if(call.ai)sig(call.room,{t:'ai',id:call.id,on:1,to:from}).catch(()=>{})}
+  else if(o.t==='ai'&&call.joined){if(!!o.on!==!!call.ai){aiListen(!!o.on);toast(o.on?'🦊 '+nameOf(from)+' a activé MOUNS : dites « Mouns, … ».':'🦊 '+nameOf(from)+' a coupé MOUNS.')}}
   else if(o.t==='answer'){const pc=call.peers[from];if(pc&&pc.signalingState==='have-local-offer')pc.setRemoteDescription({type:'answer',sdp:o.sdp}).catch(()=>dropPeer(from,''))}
   else if(o.t==='leave'||o.t==='decline'||o.t==='busy'){
     if(call.peers[from])dropPeer(from,nameOf(from)+' a quitté l\'appel.');
@@ -1517,10 +1518,10 @@ async function acceptCall(){
   }catch(e){endCall(true,e.name==='NotAllowedError'?'Autorise le micro'+(call&&call.video?' et la caméra':'')+' pour répondre.':'Appel impossible.')}
 }
 function endCall(tell,msg){
-  if(!call)return;aiListen(false);const c=call;call=null;callDone.add(c.id);ring(false);clearTimeout(c.timer);clearInterval(callTick);
+  if(!call)return;aiListen(false);duck(false);const c=call;call=null;callDone.add(c.id);ring(false);clearTimeout(c.timer);clearInterval(callTick);
   if(tell)sig(c.room,{t:c.joined?'leave':'decline',id:c.id}).catch(()=>{});
   try{c.st&&c.st.getTracks().forEach(t=>t.stop());Object.values(c.peers).forEach(pc=>pc.close())}catch(e){}
-  $('#callView').hidden=true;$('#callView').classList.remove('mini');$('#kGrid').innerHTML='';$('#kLocal').srcObject=null;
+  $('#callView').hidden=true;$('#callView').classList.remove('mini','swap');$('#kGrid').innerHTML='';$('#kLocal').srcObject=null;
   try{navigator.serviceWorker.ready.then(r=>r.getNotifications({tag:'mouns-call'})).then(n=>n.forEach(x=>x.close()))}catch(e){}
   if(msg)toast(msg);
 }
@@ -1537,8 +1538,10 @@ let ringT=null,ringCtx=null;
 function ring(on){
   clearInterval(ringT);ringT=null;try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}
   if(!on)return;
-  const beep=()=>{try{navigator.vibrate&&navigator.vibrate([400,200,400]);ringCtx=ringCtx||new AudioContext();const o=ringCtx.createOscillator(),g=ringCtx.createGain();o.frequency.value=480;g.gain.value=.15;o.connect(g).connect(ringCtx.destination);o.start();o.stop(ringCtx.currentTime+.8)}catch(e){}};
-  beep();ringT=setInterval(beep,2000);
+  // Sonnerie MOUNS : petite mélodie montante (mi-sol-si-mi), deux fois, puis une pause
+  const beep=()=>{try{navigator.vibrate&&navigator.vibrate([300,150,300,150,600]);ringCtx=ringCtx||new AudioContext();const t0=ringCtx.currentTime;
+    [[659,0],[784,.16],[988,.32],[1319,.48],[659,.9],[784,1.06],[988,1.22],[1319,1.38]].forEach(([f,d])=>{const o=ringCtx.createOscillator(),g=ringCtx.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.35,t0+d+.02);g.gain.exponentialRampToValueAtTime(.001,t0+d+.15);o.connect(g).connect(ringCtx.destination);o.start(t0+d);o.stop(t0+d+.16)})}catch(e){}};
+  beep();ringT=setInterval(beep,2600);
 }
 $('#mCallA').onclick=()=>startCall(false);$('#mCallV').onclick=()=>startCall(true);
 $('#kAcc').onclick=acceptCall;$('#kHang').onclick=()=>endCall(true);
@@ -1569,7 +1572,7 @@ function aiListen(on){
   const buf=new Float32Array(an.fftSize);let last=0,t0=0;
   call.vadT=setInterval(()=>{
     if(!call||!call.ai)return;an.getFloatTimeDomainData(buf);let e=0;for(const v of buf)e+=v*v;const loud=Math.sqrt(e/buf.length)>0.02&&tr.enabled;const now=Date.now();
-    const busy=speechSynthesis.speaking||mWait.has(call.room.id);
+    const busy=mounsTalk||speechSynthesis.speaking||mWait.has(call.room.id);
     if(loud)last=now;
     if(!call.rec&&loud&&!busy){
       const chunks=[],rec=new MediaRecorder(ms,{mimeType:MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':''});
@@ -1588,7 +1591,7 @@ async function heard(b){
     if(t&&WAKE2.test(t)&&!mWait.has(room.id)){toast('🦊 MOUNS a entendu : '+t.slice(0,60));await msgSend(room,'@MOUNS 🎙️ '+t,false);mounsReply(room).catch(()=>{})}
   }catch(e){}
 }
-$('#kAi').onclick=()=>{if(!call)return;const on=!call.ai;aiListen(on);toast(on?'🦊 MOUNS écoute : dis « Mouns, … » pour lui parler.':'🦊 MOUNS n\'écoute plus.')};
+$('#kAi').onclick=()=>{if(!call)return;const on=!call.ai;aiListen(on);sig(call.room,{t:'ai',id:call.id,on:on?1:0}).catch(()=>{});toast(on?'🦊 MOUNS écoute : dis « Mouns, … » pour lui parler.':'🦊 MOUNS n\'écoute plus.')};
 // 🔊 Haut-parleur / écouteur : passe d'une sortie son à l'autre quand le téléphone le permet
 $('#kSpk').onclick=async e=>{
   if(!call)return;const btn=e.currentTarget,vs=[...document.querySelectorAll('#kGrid video')];
@@ -1602,4 +1605,10 @@ $('#kSpk').onclick=async e=>{
     btn.classList.toggle('on',k!==0);toast('🔊 '+(outs[k].label||(k?'Haut-parleur':'Son normal')));
   }catch(x){btn.classList.toggle('on');toast(btn.classList.contains('on')?'🔊 Monte le volume : ton téléphone choisit la sortie du son (réglable dans la vraie appli).':'🔈 Son normal.')}
 };
+let callVoice=false,mounsTalk=false,duckT=null;
+function duck(on){for(const v of document.querySelectorAll('#kGrid video'))v.volume=on?.25:1}
+function callSpeak(t){mounsTalk=callVoice=true;duck(true);clearTimeout(duckT);const end=()=>{mounsTalk=callVoice=false;duck(false)};duckT=setTimeout(end,90000);speak(t,()=>{clearTimeout(duckT);end()})}
+// Grand écran / petit écran : toucher la petite vidéo pour inverser
+$('#kLocal').addEventListener('click',e=>{e.stopPropagation();$('#callView').classList.toggle('swap')});
+$('#kGrid').addEventListener('click',e=>{if($('#callView').classList.contains('swap')){e.stopPropagation();$('#callView').classList.remove('swap')}});
 }
