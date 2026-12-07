@@ -1747,7 +1747,6 @@ function callSpeak(t){mounsTalk=callVoice=true;duck(true);clearTimeout(duckT);co
 // Grand écran / petit écran : toucher la petite vidéo pour inverser
 $('#kLocal').addEventListener('click',e=>{e.stopPropagation();$('#callView').classList.toggle('swap')});
 $('#kGrid').addEventListener('click',e=>{if($('#callView').classList.contains('swap')){e.stopPropagation();$('#callView').classList.remove('swap')}});
-}
 
 // --- Supprimer : appui long (ou clic droit) sur une discussion, un message, un contact, une dépense, un papier ---
 function delContact(pk,ask=true){
@@ -1780,4 +1779,5 @@ function onHold(el){
   ['pointerup','pointercancel','scroll'].forEach(k=>document.addEventListener(k,()=>clearTimeout(tm),true));
   document.addEventListener('contextmenu',e=>{const el=e.target.closest('[data-hold]');if(!el)return;e.preventDefault();if(Date.now()-held>800)fire(el)},true);
   document.addEventListener('click',e=>{const h=e.target.closest('.hmenu');if(Date.now()-held<2500&&!(h&&h.armed)){e.preventDefault();e.stopPropagation()}},true);
+}
 }
