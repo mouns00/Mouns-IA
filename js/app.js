@@ -45,6 +45,9 @@ Ton honnêteté :
 - Si tu ne sais pas, tu le dis. Tu n'inventes jamais de chiffres, de sources, de citations ni de liens.
 - Pour l'actualité, les prix, les lois et tout ce qui change, tu utilises la recherche web quand elle est disponible ; sinon tu préviens que l'info peut avoir changé.
 - Tu ne prétends jamais avoir fait une action que tu ne peux pas faire (envoyer un message, publier, payer…).
+- Les fichiers joints (photo, audio, musique, vidéo, document) t'arrivent déjà lus : description de l'image, transcription des paroles, images de la vidéo. C'est ce que tu as vu et entendu : analyse-le directement, sans dire que tu ne peux pas voir ou écouter.
+- Améliorer une photo : l'appli le fait toute seule quand on t'envoie la photo avec « améliore ». Tu ne fais jamais semblant de l'avoir modifiée.
+- Envoyer un fichier (texte, CSV pour Excel, JSON, code, page web…) : mets son contenu complet dans un bloc de code avec le bon langage (csv, txt, json, html, py…), l'appli ajoute un bouton Télécharger. Tu n'écris jamais de lien de téléchargement inventé.
 - Pour un calcul, tu le poses et tu le vérifies.
 
 Tes sujets :
@@ -66,7 +69,7 @@ Nous sommes le ${d}.${LIVE}`;
 
 function newChat(){const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:'Nouvelle conversation',msgs:[],t:Date.now()};chats.unshift(c);return c}
 function saveChats(){
-  const slim=chats.filter(c=>c.msgs.length).map(c=>({...c,msgs:c.msgs.map(m=>({...m,live:undefined,wait:undefined,files:(m.files||[]).map(f=>({name:f.name,mime:f.mime})),img:m.img&&m.img.startsWith('data:')?'':m.img}))}));
+  const slim=chats.filter(c=>c.msgs.length).map(c=>({...c,msgs:c.msgs.map(m=>({...m,live:undefined,wait:undefined,files:(m.files||[]).map(f=>({name:f.name,mime:f.mime,...(f.txt?{txt:f.txt.slice(0,6000)}:{})})),img:m.img&&m.img.startsWith('data:')?'':m.img}))}));
   for(const n of [40,20,8,2])if(LS.set('chats',slim.slice(0,n)))return;
 }
 function status(t){const s=$('#status');s.textContent=t||'';s.hidden=!t;const k=$('#kMsg');if(k){k.textContent=t||'';k.hidden=!t}}
@@ -133,8 +136,8 @@ function fill(b,m,i){
   if(m.src&&m.src.length){const s=document.createElement('div');s.className='src';s.innerHTML=m.src.map(x=>`<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a>`).join('');b.appendChild(s)}
   if(m.sugg){const host=document.createElement('div');host.className='gs';const r=host.attachShadow({mode:'open'});r.innerHTML=m.sugg;r.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener'});b.appendChild(host)}
   const act=document.createElement('div');act.className='mact';
-  act.innerHTML=(m.text?'<button data-a="copy">Copier</button><button data-a="say">Écouter</button>':'')+(m.text||m.img?'<button data-a="share">Partager</button>':'')+(m.cut&&i===cur.msgs.length-1?'<button data-a="cont">Continuer</button>':'')+(m.img?'<button data-a="dl">Télécharger</button>':'')+(i===cur.msgs.length-1?'<button data-a="redo">Refaire</button>':'')+(m.model?`<span class="mdl">${esc(String(m.model).replace(/^[\w-]+\//,''))}</span>`:'');
-  act.onclick=e=>{const a=e.target.dataset.a;if(a==='copy')copy(m.text,e.target);else if(a==='say')speak(m.text);else if(a==='dl')dl(m.img,'mouns-image.png');else if(a==='redo')redo();else if(a==='share')shareMsg(m,e.target);else if(a==='cont')send("Continue exactement où ta réponse s'est arrêtée, sans répéter le début.")};
+  act.innerHTML=(m.text?'<button data-a="copy">Copier</button><button data-a="say">Écouter</button>':'')+(m.text||m.img?'<button data-a="share">Partager</button>':'')+(m.cut&&i===cur.msgs.length-1?'<button data-a="cont">Continuer</button>':'')+(m.img?'<button data-a="dl">Télécharger</button>':'')+(i===cur.msgs.length-1?'<button data-a="redo">Refaire</button>':'')+'<button data-a="del" aria-label="Supprimer">🗑️</button>'+(m.model?`<span class="mdl">${esc(String(m.model).replace(/^[\w-]+\//,''))}</span>`:'');
+  act.onclick=e=>{const a=e.target.dataset.a;if(a==='copy')copy(m.text,e.target);else if(a==='say')speak(m.text);else if(a==='dl')dl(m.img,'mouns-image.png');else if(a==='redo')redo();else if(a==='share')shareMsg(m,e.target);else if(a==='del'){if(busy||!confirm('Supprimer ce message (et ta question) ?'))return;cur.msgs.splice(i>0&&cur.msgs[i-1].role==='user'?i-1:i,i>0&&cur.msgs[i-1].role==='user'?2:1);saveChats();render()}else if(a==='cont')send("Continue exactement où ta réponse s'est arrêtée, sans répéter le début.")};
   b.appendChild(act);
 }
 function editMsg(i){
@@ -168,7 +171,7 @@ async function shareMsg(m,btn){
 let wl=null;
 async function wake(on){try{if(on){if(!wl&&navigator.wakeLock&&!document.hidden){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}else if(wl){const w=wl;wl=null;await w.release()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&busy)wake(true)});
-function notifyMsg(room,m){try{if(S.pushOn||S.nMsg===false||Notification.permission!=='granted'||!navigator.serviceWorker)return;const who=m.ai?'MOUNS':nameOf(m.from);navigator.serviceWorker.ready.then(r=>r.showNotification(room.name||who,{body:(room.name?who+' : ':'')+(m.file?(m.file.voice?'🎤 Message vocal':'📎 Fichier'):m.text).slice(0,140),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-msg-'+room.id,renotify:true,data:{room:room.id}})).catch(()=>{})}catch(e){}}
+function notifyMsg(room,m){try{if(room.mute||S.pushOn||S.nMsg===false||Notification.permission!=='granted'||!navigator.serviceWorker)return;const who=m.ai?'MOUNS':nameOf(m.from);navigator.serviceWorker.ready.then(r=>r.showNotification(room.name||who,{body:(room.name?who+' : ':'')+(m.file?(m.file.voice?'🎤 Message vocal':'📎 Fichier'):m.text).slice(0,140),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-msg-'+room.id,renotify:true,data:{room:room.id}})).catch(()=>{})}catch(e){}}
 // Notifications activées d'office : on demande l'accord au premier toucher.
 addEventListener('pointerdown',()=>{try{if(S.notif!==false&&Notification.permission==='default')Notification.requestPermission().then(p=>{S.notif=p==='granted';saveS();if(S.notif&&myPk)pushSetup();$('#sNotif').checked=S.notif})}catch(e){}},{once:true});
 function notifyDone(a){try{if(Notification.permission==='granted'&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification('MOUNS a répondu',{body:cleanSpeech(a.text||a.err||'Ta réponse est prête.').slice(0,140),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-done'})).catch(()=>{})}catch(e){}}
@@ -180,10 +183,10 @@ function enhance(pre){
     w.innerHTML='<b>Ton appli est prête</b><span>Lance-la en plein écran ou télécharge-la.</span><div class="tools"><button class="tb run">▶ Lancer</button><button class="tb" data-a="dl">Télécharger</button><button class="tb" data-a="copy">Copier le code</button></div><details><summary>Voir le code</summary></details>';
     pre.replaceWith(w);w.querySelector('details').appendChild(pre);
   }else{
-    w.className='cb';w.innerHTML=`<div class="cbh"><span>${esc(lang||'code')}</span><button data-a="copy">Copier</button></div>`;
+    w.className='cb';w.innerHTML=`<div class="cbh"><span>${esc(lang||'code')}</span><button data-a="copy">Copier</button><button data-a="dlf">⬇️ Télécharger</button></div>`;
     pre.replaceWith(w);w.appendChild(pre);
   }
-  w.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.classList.contains('run'))run(txt);else if(b.dataset.a==='dl')dl(txt,'mouns-appli.html','text/html');else if(b.dataset.a==='copy')copy(txt,b)};
+  w.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.classList.contains('run'))run(txt);else if(b.dataset.a==='dl')dl(txt,'mouns-appli.html','text/html');else if(b.dataset.a==='dlf'){const x={csv:'csv',json:'json',python:'py',py:'py',javascript:'js',js:'js',css:'css',markdown:'md',md:'md',xml:'xml',svg:'svg',sql:'sql',yaml:'yml',yml:'yml',bash:'sh',sh:'sh',ics:'ics',vcard:'vcf'}[lang.toLowerCase()]||'txt';dl((x==='csv'?'\ufeff':'')+txt,'mouns-fichier.'+x,x==='csv'?'text/csv':'text/plain')}else if(b.dataset.a==='copy')copy(txt,b)};
 }
 async function copy(t,btn){try{await navigator.clipboard.writeText(t);const o=btn.textContent;btn.textContent='Copié';setTimeout(()=>btn.textContent=o,1500)}catch(e){toast('Copie impossible.')}}
 const toDataURL=b=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsDataURL(b)});
@@ -213,7 +216,11 @@ function openL(id){lastFocus=document.activeElement;$(id).classList.add('open');
 function switchL(id){for(const l of LAYERS)$(l).classList.remove('open');$(id).classList.add('open');history.replaceState({l:id},'');focusIn(id)}
 function closeAll(){for(const l of LAYERS)$(l).classList.remove('open');frame('');stopVoice();if(lastFocus&&lastFocus.focus)lastFocus.focus({preventScroll:true});lastFocus=null}
 function closeL(){if(history.state&&history.state.l)history.back();else closeAll()}
-addEventListener('popstate',closeAll);
+addEventListener('popstate',e=>{const st=e.state,mv=$('#msgView').classList.contains('open');
+  if(mv&&st&&st.l==='#msgView'){try{gvStop()}catch(x){}mScreen=st.m&&(st.m!=='room'&&st.m!=='info'||M.rooms[st.r])?st.m:'list';mRoom=st.r||null;mLast=mScreen+'|'+(mRoom||'');msgDraw();return}
+  if(st&&st.l&&$(st.l)){for(const l of LAYERS)if(l!==st.l)$(l).classList.remove('open');$(st.l).classList.add('open');return}
+  closeAll()});
+let mLast='';
 addEventListener('keydown',e=>{
   const open=LAYERS.map(l=>$(l)).filter(x=>x.classList.contains('open')).pop();if(!open)return;
   if(e.key==='Escape'){e.preventDefault();closeL();return}
@@ -237,10 +244,11 @@ function syncBtns(){
 function renderFiles(){$('#files').innerHTML=pending.map((f,i)=>`<span class="chip">${esc(f.name)}<button data-i="${i}" aria-label="Retirer ${esc(f.name)}">✕</button></span>`).join('');syncBtns()}
 const TXT=/\.(md|txt|csv|json|html?|js|css|py)$/i;
 async function readFile(f){
+  if(/^(audio|video)\//.test(f.type))return{mime:f.type,data:'media',raw:f};
   if(/^image\/(jpeg|png|webp)/.test(f.type)){
     try{const bm=await createImageBitmap(f),k=Math.min(1,1600/Math.max(bm.width,bm.height)),c=document.createElement('canvas');
       c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
-      return{mime:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1]}}catch(e){}
+      return{mime:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1],raw:f}}catch(e){}
   }
   const data=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=ko;r.readAsDataURL(f)});
   return{mime:f.type.startsWith('text/')||TXT.test(f.name)?'text/plain':(f.type||'application/octet-stream'),data};
@@ -259,9 +267,9 @@ function contents(n=24){
       if(i!==lastCode)text=text.replace(/```(\w*)\n[\s\S]*?```/g,(x,l)=>x.length>1500?`[code ${l} déjà donné plus haut]`:x);
     }else{
       if(m.mode==='app')text+=APPNOTE;if(m.mode==='voice')text+=VOICENOTE;
-      const old=(m.files||[]).filter(f=>!f.data||!keep.has(i)).map(f=>f.name);if(old.length)text+=`\n[Fichier joint plus tôt : ${old.join(', ')}]`;
+      const oldF=(m.files||[]).filter(f=>!f.data||!keep.has(i)),old=oldF.filter(f=>!f.txt).map(f=>f.name);if(old.length)text+=`\n[Fichier joint plus tôt : ${old.join(', ')}]`;for(const f of oldF)if(f.txt)text+='\n'+f.txt.slice(0,4000);
     }
-    const parts=role==='user'&&keep.has(i)?m.files.filter(f=>f.data).map(f=>({inline_data:{mime_type:f.mime,data:f.data}})):[];
+    const parts=role==='user'&&keep.has(i)?m.files.filter(f=>f.data).map(f=>f.txt?{text:f.txt}:{inline_data:{mime_type:f.mime,data:f.data}}):[];
     parts.push({text});
     const last=out[out.length-1];if(last&&last.role===role)last.parts.push(...parts);else out.push({role,parts});
   });
@@ -744,9 +752,12 @@ async function respond(opts={}){
   let sp=(opts.voice&&vActive)||(S.read&&m0!=='image'&&m0!=='video')?speaker(opts.after):null,sv=false;
   const upd=throttle(()=>{if(a.live){fill(el,a);scrollEnd()}if(sp&&a.text&&sp.feed(a.text)&&!sv){sv=true;if(opts.voice&&vActive)setV('speak','Je te réponds…','')}},60);
   busy=true;ctrl=new AbortController();syncBtns();wake(true);
-  const files=(u.files||[]).some(f=>f.data);
+  let files=(u.files||[]).some(f=>f.data);
   try{
-    if(m0==='image'){
+    const done=m0!=='image'&&m0!=='video'&&await prepFiles(u,a,upd);
+    files=(u.files||[]).some(f=>f.data&&!f.txt);
+    if(done){}
+    else if(m0==='image'){
       a.wait='Je prépare ton image…';upd();
       const plan=await imagePlan(u.text);
       if(plan.real){
@@ -930,7 +941,7 @@ function toggleBrain(){
 function showHist(){
   const q=($('#hSearch').value||'').trim().toLowerCase();
   const l=chats.filter(c=>c.msgs.length&&(!q||c.title.toLowerCase().includes(q)||c.msgs.some(m=>(m.text||'').toLowerCase().includes(q))));
-  $('#hist').innerHTML=l.map(c=>`<div class="hi${c===cur?' cur':''}" data-hold="chat:${esc(c.id)}"><button data-id="${esc(c.id)}">${esc(c.title)}</button><button data-ren="${esc(c.id)}" aria-label="Renommer ${esc(c.title)}">✎</button><button data-del="${esc(c.id)}" aria-label="Supprimer ${esc(c.title)}">✕</button></div>`).join('')||`<p class="hint">${q?'Aucun résultat.':'Aucune conversation pour l’instant.'}</p>`;
+  $('#hist').innerHTML=l.map(c=>`<div class="hi${c===cur?' cur':''}" data-hold="chat:${esc(c.id)}"><button data-id="${esc(c.id)}">${esc(c.title)}</button><button data-ren="${esc(c.id)}" aria-label="Renommer ${esc(c.title)}">✎</button><button data-del="${esc(c.id)}" aria-label="Supprimer ${esc(c.title)}">🗑️</button></div>`).join('')||`<p class="hint">${q?'Aucun résultat.':'Aucune conversation pour l’instant.'}</p>`;
 }
 let crea=[];
 function showCrea(){
@@ -988,7 +999,7 @@ const goL=id=>($('#histSheet').classList.contains('open')&&!wide()?switchL:openL
 $('#bBudget').onclick=()=>{budEdit=null;budM=ymOf(new Date());budDraw();goL('#mod')};
 $('#navTools').addEventListener('click',e=>{const b=e.target.closest('[data-mod]');if(b)modOpen(b.dataset.mod)});
 $('#fileIn').onchange=async e=>{
-  for(const f of e.target.files){if(f.size>20e6){toast(f.name+' : trop lourd (20 Mo max).');continue}try{pending.push({name:f.name,...await readFile(f)})}catch(err){toast('Lecture impossible : '+f.name)}}
+  for(const f of e.target.files){if(f.size>25e6){toast(f.name+' : trop lourd (25 Mo max).');continue}try{pending.push({name:f.name,...await readFile(f)})}catch(err){toast('Lecture impossible : '+f.name)}}
   e.target.value='';renderFiles();
 };
 $('#files').onclick=e=>{const b=e.target.closest('button');if(b){pending.splice(+b.dataset.i,1);renderFiles()}};
@@ -1015,7 +1026,7 @@ $('#bNew').onclick=()=>{if(cur.msgs.length)cur=newChat();render();closeL()};
 $('#hist').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.ren){const c=chats.find(x=>x.id===b.dataset.ren),t=c&&prompt('Nouveau nom de la conversation',c.title);if(t&&t.trim()){c.title=t.trim().slice(0,60);saveChats();showHist()}return}
-  if(b.dataset.del){chats=chats.filter(c=>c.id!==b.dataset.del);if(!chats.includes(cur))cur=chats[0]||newChat();saveChats();showHist();render();return}
+  if(b.dataset.del){if(!confirm('Supprimer cette conversation ?'))return;chats=chats.filter(c=>c.id!==b.dataset.del);if(!chats.includes(cur))cur=chats[0]||newChat();saveChats();showHist();render();return}
   cur=chats.find(c=>c.id===b.dataset.id)||cur;render();closeL();
 };
 
@@ -1066,10 +1077,14 @@ function onWrap(ev){
   if(tag('sys')==='photo'){if(r.pubkey!==myPk&&okPhoto(String(r.content))&&r.created_at>=((M.photoAt||{})[r.pubkey]||0)){(M.photos=M.photos||{})[r.pubkey]=String(r.content);(M.photoAt=M.photoAt||{})[r.pubkey]=r.created_at;saveM();msgDraw()}return}
   if(tag('sys')==='call'){if(r.pubkey!==myPk&&r.created_at>=now-300)callSignal(r.pubkey,members,String(r.content),r.created_at>=now-45,now-r.created_at);return}
   const room=ensureRoom(members,(r.tags.find(t=>t[0]==='subject')||[])[1]);
+  const sy=tag('sys');
+  if(sy==='typing'){if(r.pubkey!==myPk&&r.created_at>=now-10){(room.typing=room.typing||{})[r.pubkey]=Date.now();msgDraw();setTimeout(msgDraw,7000)}return}
+  if(sy==='read'){if(r.pubkey!==myPk){const rb=room.readBy=room.readBy||{};rb[r.pubkey]=Math.max(rb[r.pubkey]||0,+r.content||0);if(room.typing)delete room.typing[r.pubkey];saveM();msgDraw()}return}
+  if(sy==='react'||sy==='del'||sy==='edit'){const t=room.msgs.find(m=>m.id===tag('e'));if(t){if(sy==='edit'){if(t.from===r.pubkey&&!t.file){t.text=String(r.content).slice(0,8000);t.ed=1}}else if(sy==='del'){if(t.from===r.pubkey)room.msgs.splice(room.msgs.indexOf(t),1)}else{t.re=t.re||{};const c=String(r.content).slice(0,8);if(c)t.re[r.pubkey]=c;else delete t.re[r.pubkey]}saveM();msgDraw()}return}
   if(room.msgs.some(m=>m.id===r.id))return;
   if(tag('sys')==='ttl'&&r.created_at>=(room.ttlAt||0)){room.ttl=Math.max(0,+tag('ttl')||0);room.ttlAt=r.created_at}
   const m={id:r.id,from:r.pubkey,text:String(r.content).slice(0,8000),at:r.created_at,ai:r.tags.some(t=>t[0]==='mouns')};
-  if(exp)m.exp=exp;if(tag('sys'))m.sys=1;
+  if(exp)m.exp=exp;if(tag('sys'))m.sys=1;if(tag('q'))m.q=String(tag('q')).slice(0,64);
   if(r.kind===15){const u=String(r.content);if(!/^https:\/\//.test(u)||!/^[0-9a-f]{64}$/.test(tag('decryption-key')||'')||!/^[0-9a-f]{24}$/.test(tag('decryption-nonce')||''))return;m.text='';m.file={url:u,mime:String(tag('file-type')||'').slice(0,80),key:tag('decryption-key'),nonce:tag('decryption-nonce'),x:String(tag('x')||'').slice(0,64),size:+tag('size')||0,name:String(tag('filename')||'').slice(0,80),voice:+tag('voice')||0}}
   room.msgs.push(m);
   if(gv&&gv.room===room.id&&r.created_at>=now-60&&(m.ai||r.pubkey!==myPk)&&!m.sys){gv.q.push(m.ai?m.text:m.file?`${nameOf(r.pubkey)} a envoyé ${m.file.voice?'un message vocal':'un fichier'}.`:`${nameOf(r.pubkey)} : ${m.text}`);if(rec&&!gv.hear)try{rec.abort()}catch(e){}}
@@ -1078,7 +1093,7 @@ function onWrap(ev){
   room.msgs.sort((a,b)=>a.at-b.at);if(room.msgs.length>500)room.msgs.splice(0,room.msgs.length-500);
   room.t=Math.max(room.t,r.created_at);
   const seen=mRoom===room.id&&mScreen==='room'&&$('#msgView').classList.contains('open');
-  if(r.pubkey!==myPk&&!seen)room.unread++;
+  if(r.pubkey!==myPk&&!seen)room.unread++;if(room.typing)delete room.typing[r.pubkey];
   if(r.pubkey!==myPk&&!m.sys&&M.photo&&!(M.photoSent||{})[room.id]&&r.created_at>=now-120)sendPhoto(room);
   if(r.pubkey!==myPk&&!m.sys&&r.created_at>=now-120&&(document.hidden||!seen))notifyMsg(room,m);
   M.since=Math.floor(Date.now()/1000);saveM();msgDraw();msgDot();
@@ -1089,13 +1104,13 @@ function wrapTo(ev,p,exp){
   return NT.finalizeEvent({kind:1059,content:NT.nip44.encrypt(JSON.stringify(seal),NT.nip44.getConversationKey(rk,p)),created_at:Math.floor(Date.now()/1000)-Math.floor(Math.random()*172800),tags:[['p',p],['expiration',String(exp)]]},rk);
 }
 async function msgSend(room,text,ai,x={}){
-  const now=Math.floor(Date.now()/1000),exp=room.ttl?now+room.ttl:0,tags=room.members.filter(p=>p!==myPk).map(p=>['p',p]);
+  const now=Math.floor(Date.now()/1000),exp=x.exp?now+x.exp:room.ttl?now+room.ttl:0,tags=room.members.filter(p=>p!==myPk).map(p=>['p',p]);
   if(room.name)tags.push(['subject',room.name]);if(ai)tags.push(['mouns','1']);if(M.name)tags.push(['name',M.name]);if(exp)tags.push(['expiration',String(exp)]);if(x.tags)tags.push(...x.tags);
   const ev={kind:x.kind||14,content:text,tags,created_at:now};
   const wraps=room.members.map(p=>[p,wrapTo(ev,p,exp)]);
   onWrap(wraps.find(w=>w[0]===myPk)[1]);
   const res=await Promise.allSettled(wraps.flatMap(w=>pool.publish(relays(),w[1])));
-  if(!res.some(r=>r.status==='fulfilled'))toast("Message non envoyé : aucun relais n'a répondu. Réessaie.");
+  if(!res.some(r=>r.status==='fulfilled')){if(!x.quiet)toast("Message non envoyé : aucun relais n'a répondu. Réessaie.")}
   else if(!(x.tags||[]).some(t=>t[0]==='sys'))pushNotify(room,'msg');
 }
 // Le plus rapide d'abord : Groq, puis Pollinations (modèle rapide), puis le mode gratuit, puis Google.
@@ -1225,6 +1240,7 @@ function msgDot(){const u=Object.values(M.rooms).some(r=>r.unread);$('#msgDot').
 const timeOf=s=>{const d=new Date(s*1000),n=new Date(),h=d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});if(d.toDateString()===n.toDateString())return h;const y=new Date(n-864e5);return(d.toDateString()===y.toDateString()?'hier':d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'}))+' '+h};
 function msgDraw(){
   if(!$('#msgView').classList.contains('open'))return;
+  {const k=mScreen+'|'+(mRoom||''),st=history.state||{};if(k!==mLast){if(mScreen!=='list'&&mScreen!=='setup'&&!(st.m===mScreen&&(st.r||'')===(mRoom||'')))history.pushState({l:'#msgView',m:mScreen,r:mRoom||null},'');mLast=k;if(mReply&&mScreen!=='room'){mReply=null;replyBar()}}}
   const b=$('#mBody');if(!M.nsec)mScreen='setup';
   $('#mForm').hidden=mScreen!=='room';$('#mMe').hidden=$('#mNew').hidden=!M.nsec||mScreen==='room'||mScreen==='info';$('#mInfo').hidden=mScreen!=='room';{const r=mScreen==='room'&&M.rooms[mRoom];$('#mCallA').hidden=$('#mCallV').hidden=!(r&&r.members.length<=5)}$('#gvBar').hidden=!(gv&&mScreen==='room');
   $('#mTitle').textContent=mScreen==='room'?roomName(M.rooms[mRoom]):mScreen==='info'?'Infos de la discussion':mScreen==='me'?'Mon profil':mScreen==='new'?'Nouvelle discussion':'Messages';
@@ -1251,36 +1267,41 @@ function msgDraw(){
   }else if(mScreen==='room'){
     const r=M.rooms[mRoom];r.unread=0;r.missed=0;saveM();msgDot();
     const unknown=r.members.filter(p=>p!==myPk&&!M.contacts.some(c=>c.pk===p));
-    b.innerHTML='<p class="hint">Chiffré de bout en bout, photos et fichiers compris (stockés chiffrés sur nostr.download). Avec @MOUNS, les 20 derniers messages partent chez un fournisseur IA (Groq, Pollinations ou Google).</p>'+(r.ttl?`<p class="hint">⏱️ Messages éphémères : effacés après ${ttlName(r.ttl)}.</p>`:'')+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button></div></div>`:'')+(r.msgs.map((m,i)=>m.sys?`<p class="msys${m.miss?' miss':''}">${esc(m.text)}${m.call?' · '+timeOf(m.at):''}</p>`:`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}" data-hold="mm:${i}">${m.from!==myPk||m.ai?`<small>${m.ai?'MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}<div class="b">${m.file?fileHtml(m,i):esc(m.text).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u.length>42?u.slice(0,42)+'…':u}</a>`)}</div><small>${timeOf(m.at)}${m.exp?' · ⏱️':''}${m.ai?` <button type="button" class="mspk" data-say="${i}" aria-label="Écouter MOUNS">🔊</button>`:''}</small></div>`).join('')+(mWait.has(r.id)?'<div class="mm ai"><div class="b"><span class="dots"><i></i><i></i><i></i></span> MOUNS écrit…</div></div>':'')||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
+    b.innerHTML='<p class="hint">Chiffré de bout en bout, photos et fichiers compris (stockés chiffrés sur nostr.download). Avec @MOUNS, les 20 derniers messages partent chez un fournisseur IA (Groq, Pollinations ou Google).</p>'+(r.ttl?`<p class="hint">⏱️ Messages éphémères : effacés après ${ttlName(r.ttl)}.</p>`:'')+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button></div></div>`:'')+(r.msgs.map((m,i)=>m.sys?`<p class="msys${m.miss?' miss':''}">${esc(m.text)}${m.call?' · '+timeOf(m.at):''}</p>`:`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}" data-hold="mm:${i}">${m.from!==myPk||m.ai?`<small>${m.ai?'MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}${m.q?(q=>`<div class="mq">${q?`<b>${esc(nameOf(q.from))}</b> ${esc((q.file?'📎 '+(q.file.name||'Fichier'):q.text).slice(0,90))}`:'Message supprimé'}</div>`)(r.msgs.find(x=>x.id===m.q)):''}<div class="b">${m.file?fileHtml(m,i):esc(m.text).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u.length>42?u.slice(0,42)+'…':u}</a>`)}</div>${m.re&&Object.keys(m.re).length?`<span class="mre">${Object.values(m.re).join('')}</span>`:''}${m.tr?`<div class="mtr">${esc(m.tr)}</div>`:''}<small>${timeOf(m.at)}${m.ed?' · modifié':''}${m.exp?' · ⏱️':''}${m.from===myPk&&!m.ai?tickOf(r,m):''}${m.ai?` <button type="button" class="mspk" data-say="${i}" aria-label="Écouter MOUNS">🔊</button>`:''}</small></div>`).join('')+(mWait.has(r.id)?'<div class="mm ai"><div class="b"><span class="dots"><i></i><i></i><i></i></span> MOUNS écrit…</div></div>':'')+typingHtml(r)||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
     const ua=$('#uAdd');if(ua)ua.onclick=()=>{for(const p of unknown){const n=(prompt('Prénom de ce contact ?',(M.names||{})[p]||'')||'').trim();if(n)M.contacts.push({pk:p,name:n})}saveM();msgDraw()};
     const ub=$('#uBlock');if(ub)ub.onclick=()=>{M.blocked.push(...unknown);delete M.rooms[mRoom];mRoom=null;mScreen='list';saveM();msgDraw()};
     b.querySelectorAll('[data-f]').forEach(el=>{const m=r.msgs[+el.dataset.f];if(m&&m.file)getFile(m.file).then(u=>{el.src=u}).catch(()=>el.replaceWith(Object.assign(document.createElement('span'),{className:'hint',textContent:'Fichier expiré ou introuvable.'})))});
     b.onclick=async e=>{
+      const hm=e.target.closest('.mm[data-hold]');if(hm&&!e.target.closest('a,button,img,video,audio')){onHold(hm);return}
       const s=e.target.closest('[data-say]');if(s){const m=r.msgs[+s.dataset.say];if(m)speak(m.text);return}
       const o=e.target.closest('[data-fo]');if(!o)return;const m=r.msgs[+o.dataset.fo];if(!m||!m.file)return;
       o.disabled=true;o.textContent='Chargement…';
       try{const u=await getFile(m.file);if(/^video\//.test(m.file.mime))o.replaceWith(Object.assign(document.createElement('video'),{src:u,controls:true,playsInline:true}));else{const a=document.createElement('a');a.href=u;a.download=m.file.name||'fichier';document.body.appendChild(a);a.click();a.remove();o.disabled=false;o.textContent='📄 '+(m.file.name||'Fichier')}}
       catch(err){o.textContent=err.message}
     };
-    b.scrollTop=b.scrollHeight;
+    b.scrollTop=b.scrollHeight;sendRead(r);
+    if(mGoto){const k=r.msgs.findIndex(x=>x.id===mGoto);mGoto=null;const el=b.querySelector(`[data-hold="mm:${k}"]`);if(el){el.scrollIntoView({block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),2000)}}
   }else if(mScreen==='info'){
     const r=M.rooms[mRoom];if(!r){mScreen='list';return msgDraw()}
-    b.innerHTML=`<div class="card"><b>${esc(roomName(r))}</b><p class="hint">${esc(r.members.map(nameOf).join(', '))}</p></div><div class="card"><label for="rTtl">⏱️ Messages éphémères</label><select id="rTtl">${TTLS.map(([v,l])=>`<option value="${v}"${(r.ttl||0)===v?' selected':''}>${l}</option>`).join('')}</select><p class="hint">Les nouveaux messages s'effacent tout seuls chez tout le monde après ce délai, comme sur Snapchat.</p></div><label class="check"><input type="checkbox" id="rSpeak"${r.speak?' checked':''}> 🔊 MOUNS lit ses réponses à voix haute</label><button class="big red" id="rDel">Supprimer la discussion</button><p class="hint">Elle disparaît de ton téléphone. Si quelqu'un t'écrit à nouveau, elle revient.</p>`;
+    b.innerHTML=`<div class="card"><b>${esc(roomName(r))}</b><p class="hint">${esc(r.members.map(nameOf).join(', '))}</p></div><div class="card"><label for="rTtl">⏱️ Messages éphémères</label><select id="rTtl">${TTLS.map(([v,l])=>`<option value="${v}"${(r.ttl||0)===v?' selected':''}>${l}</option>`).join('')}</select><p class="hint">Les nouveaux messages s'effacent tout seuls chez tout le monde après ce délai, comme sur Snapchat.</p></div><label class="check"><input type="checkbox" id="rSpeak"${r.speak?' checked':''}> 🔊 MOUNS lit ses réponses à voix haute</label><div class="card"><input id="rFind" placeholder="🔎 Chercher dans la discussion" autocomplete="off"><div id="rRes"></div></div><div class="card"><button class="big ghost" id="rSum">📝 MOUNS, résume la discussion</button><div id="rSumT"></div></div><button class="big red" id="rDel">Supprimer la discussion</button><p class="hint">Elle disparaît de ton téléphone. Si quelqu'un t'écrit à nouveau, elle revient.</p>`;
     $('#rTtl').onchange=e=>{const v=+e.target.value;r.ttl=v;r.ttlAt=Math.floor(Date.now()/1000);saveM();msgSend(r,`⏱️ ${M.name||'Quelqu’un'} a réglé les messages éphémères : ${ttlName(v)}.`,false,{tags:[['sys','ttl'],['ttl',String(v)]]}).catch(()=>{});mScreen='room';msgDraw()};
     $('#rSpeak').onchange=e=>{r.speak=e.target.checked;saveM()};
+    $('#rFind').oninput=e=>{const q=e.target.value.trim().toLowerCase();$('#rRes').innerHTML=q.length<2?'':r.msgs.filter(m=>!m.sys&&(m.text||'').toLowerCase().includes(q)).slice(-30).reverse().map(m=>`<button type="button" class="hitem" data-go="${esc(m.id)}"><b>${esc(nameOf(m.from))}</b> · ${timeOf(m.at)}<br>${esc(m.text.slice(0,120))}</button>`).join('')||'<p class="hint">Aucun message trouvé.</p>'};
+    $('#rRes').onclick=e=>{const g=e.target.closest('[data-go]');if(!g)return;mGoto=g.dataset.go;if(history.state&&history.state.m==='info')history.back();else{mScreen='room';msgDraw()}};
+    $('#rSum').onclick=async e=>{const t=r.msgs.filter(m=>!m.sys&&m.text).slice(-150).map(m=>nameOf(m.from)+' : '+m.text.slice(0,300)).join('\n');if(!t){toast('Rien à résumer.');return}e.target.disabled=true;e.target.textContent='📝 MOUNS lit la discussion…';const x=await quickAI("Résume cette discussion entre amis en français, en 5 points courts maximum : sujets, décisions, rendez-vous, choses à faire. Pas d'introduction.",t);$('#rSumT').innerHTML=x?md(x):'<p class="hint">Résumé impossible pour le moment.</p>';e.target.disabled=false;e.target.textContent='📝 Résumer à nouveau'};
     $('#rDel').onclick=()=>{if(!confirm('Supprimer cette discussion de ton téléphone ?'))return;delete M.rooms[mRoom];mRoom=null;mScreen='list';saveM();msgDraw()};
   }else{
     daily();
     // chaque ami a sa ligne, même sans discussion ; les groupes affichent tous les prénoms
     for(const c of M.contacts)if(!M.blocked.includes(c.pk))ensureRoom([myPk,c.pk]);
-    const all=Object.values(M.rooms).sort((x,y)=>(y.t||0)-(x.t||0)),q=(mFind||'').toLowerCase();
+    const all=Object.values(M.rooms).sort((x,y)=>(!!y.pin-!!x.pin)||(y.t||0)-(x.t||0)),q=(mFind||'').toLowerCase();
     const rooms=all.filter(r=>!q||roomName(r).toLowerCase().includes(q)||r.members.some(p=>nameOf(p).toLowerCase().includes(q)));
     const tab=mTab||'all',shown=rooms.filter(r=>tab==='all'||(tab==='g'?r.members.length>2:r.members.length===2));
     const dd=dayN(),cs=M.daily||{},ch=CHAL[dd%CHAL.length];
     const ico=(k,i,t)=>`<button type="button" class="qa" data-a="${k}" aria-label="${t}">${i}</button>`;
     const row=r=>{const l=r.msgs.at(-1),o=r.members.filter(p=>p!==myPk),g=o.length>1,st=streak(r),hg=st&&!sentToday(r);
-      const sub=g?o.map(nameOf).join(', '):l?(l.from===myPk&&!l.sys?'Toi : ':'')+(l.ai?'MOUNS : ':'')+(l.file?(l.file.voice?'🎤 Message vocal':'📎 '+(l.file.name||'Fichier')):l.text):'Dis-lui bonjour 👋';
-      return `<div class="room${r.unread?' new':''}" data-r="${esc(r.id)}" data-hold="room:${esc(r.id)}">${!g&&okPhoto(photoOf(o[0]))?`<span class="av2${r.unread?' ring':''}"${avStyle(o[0])}></span>`:`<span class="av2${r.unread?' ring':''}" style="background:${g?'linear-gradient(135deg,#1f9d55,#0e7490)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span>`}<div class="rinfo"><b>${esc(roomName(r))}${st>1?` <i class="fire">🔥${st}${hg?'⏳':''}</i>`:''}</b><span>${esc(sub)}</span><small>${l?timeOf(l.at):''}${r.unread?` · <em>${r.unread} nouveau${r.unread>1?'x':''}</em>`:''}${r.missed?` · <i class="miss">📵 ${r.missed}</i>`:''}</small></div><div class="qas">${ico('w','💬','Écrire')}${o.length<=4?ico('a','📞','Appeler')+ico('v','📹','Appel vidéo'):''}${ico('f','📎','Envoyer un fichier')}</div></div>`};
+      const ty=typers(r),sub=ty.length?'✍️ '+ty.join(', ')+' écrit…':g?o.map(nameOf).join(', '):l?(l.from===myPk&&!l.sys?'Toi : ':'')+(l.ai?'MOUNS : ':'')+(l.file?(l.file.voice?'🎤 Message vocal':'📎 '+(l.file.name||'Fichier')):l.text):'Dis-lui bonjour 👋';
+      return `<div class="room${r.unread?' new':''}" data-r="${esc(r.id)}" data-hold="room:${esc(r.id)}">${!g&&okPhoto(photoOf(o[0]))?`<span class="av2${r.unread?' ring':''}"${avStyle(o[0])}></span>`:`<span class="av2${r.unread?' ring':''}" style="background:${g?'linear-gradient(135deg,#1f9d55,#0e7490)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span>`}<div class="rinfo"><b>${r.pin?'📌 ':''}${esc(roomName(r))}${r.mute?' 🔕':''}${st>1?` <i class="fire">🔥${st}${hg?'⏳':''}</i>`:''}</b><span>${esc(sub)}</span><small>${l?timeOf(l.at):''}${r.unread?` · <em>${r.unread} nouveau${r.unread>1?'x':''}</em>`:''}${r.missed?` · <i class="miss">📵 ${r.missed}</i>`:''}</small></div><div class="qas">${ico('w','💬','Écrire')}${o.length<=4?ico('a','📞','Appeler')+ico('v','📹','Appel vidéo'):''}${ico('f','📎','Envoyer un fichier')}${ico('d','🗑️','Supprimer')}</div></div>`};
     b.innerHTML=`<div class="dcard"><div class="dtop"><b>🦊 Défi du jour</b><span class="dstreak" title="Jours d'affilée sur MOUNS">🔥 ${cs.n||1} jour${(cs.n||1)>1?'s':''}</span></div><p>${esc(ch)}</p><div class="tools"><button class="tb run" id="dGo">Lancer le défi à un ami</button><button class="tb" id="dAi">Demander à MOUNS</button></div>${hourglass(all)}</div>
 <input id="mFind" class="mfind" placeholder="🔎 Chercher un ami ou un groupe" value="${esc(mFind||'')}" autocomplete="off">
 <div class="mtabs">${[['all','Tout'],['f','Amis'],['g','Groupes']].map(([k,t])=>`<button type="button" data-t="${k}" class="${tab===k?'on':''}">${t}</button>`).join('')}<button type="button" id="mGrp">＋ Groupe</button></div>
@@ -1293,13 +1314,13 @@ function msgDraw(){
     $('#mAiRow').onclick=()=>closeL();
     $('#dGo').onclick=()=>{mDraft='🦊 Défi du jour : '+ch;toast('Choisis un ami 👇 le défi est prêt à envoyer.')};
     $('#dAi').onclick=()=>{closeL();setTimeout(()=>{const i=$('#inp');if(i){i.value=ch;i.focus()}},300)};
-    b.querySelectorAll('.room[data-r]').forEach(x=>x.onclick=e=>{const a=(e.target.closest('[data-a]')||{}).dataset?.a||'w';mRoom=x.dataset.r;mScreen='room';msgDraw();
+    b.querySelectorAll('.room[data-r]').forEach(x=>x.onclick=e=>{const a=(e.target.closest('[data-a]')||{}).dataset?.a||'w';if(a==='d'){onHold(x);return}mRoom=x.dataset.r;mScreen='room';msgDraw();
       if(a==='a')startCall(false);else if(a==='v')startCall(true);else if(a==='f')$('#mFile').click();
       else if(mDraft){$('#mInp').value=mDraft;mDraft='';$('#mInp').focus()}});
   }
 }
 $('#bMsg').onclick=async()=>{goL('#msgView');mScreen='list';mRoom=null;$('#mBody').innerHTML='<p class="hint">Chargement…</p>';try{await msgStart()}catch(e){$('#mBody').innerHTML=`<p class="err">${esc(e.message)}</p>`;return}applyInvite();msgDraw()};
-$('#mBack').onclick=()=>{gvStop();if(mScreen==='info'){mScreen='room';msgDraw();return}if(mScreen==='room'||mScreen==='me'||mScreen==='new'){if(M.nsec){mScreen='list';mRoom=null;msgDraw();return}}closeL()};
+$('#mBack').onclick=()=>{gvStop();if(history.state&&history.state.m){history.back();return}if(mScreen==='info'){mScreen='room';msgDraw();return}if(mScreen==='room'||mScreen==='me'||mScreen==='new'){if(M.nsec){mScreen='list';mRoom=null;msgDraw();return}}closeL()};
 $('#mMe').onclick=()=>{mScreen='me';msgDraw()};
 $('#mInfo').onclick=()=>{mScreen='info';msgDraw()};
 $('#mAtt').onclick=()=>$('#mFile').click();
@@ -1311,9 +1332,11 @@ $('#mRecX').onclick=()=>{mRecX=true;if(mRecorder)mRecorder.stop()};
 $('#mNew').onclick=()=>{mScreen='new';msgDraw()};
 $('#mForm').onsubmit=async e=>{
   e.preventDefault();const t=$('#mInp').value.trim(),r=M.rooms[mRoom];if(!t||!r)return;$('#mInp').value='';
-  msgSend(r,t,false).catch(err=>toast(err.message||'Envoi impossible.'));
+  const q=mReply;mReply=null;replyBar();
+  msgSend(r,t,false,q?{tags:[['q',q]]}:{}).catch(err=>toast(err.message||'Envoi impossible.'));
   if(/@mouns\b/i.test(t))mounsReply(r).catch(err=>toast(err.message||'MOUNS ne peut pas répondre.'));
 };
+{let tyAt=0;$('#mInp').addEventListener('input',()=>{const r=M.rooms[mRoom];if(!r||!$('#mInp').value.trim()||Date.now()-tyAt<4000)return;tyAt=Date.now();msgSend(r,'',false,{tags:[['sys','typing']],exp:60,quiet:1}).catch(()=>{})})}
 $('#mInp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('#mForm').requestSubmit()}});
 // --- Papio : papiers, garanties, courriers, résiliations (tout reste dans le téléphone) ---
 let PAP=LS.get('papio',[]),papEdit=null;
@@ -1527,7 +1550,7 @@ async function pushSetup(){
     const reg=await navigator.serviceWorker.ready;
     let sub=await reg.pushManager.getSubscription();
     if(!sub){const k=(await (await fetchT(PUSH+'/key',{},8000)).json()).key,b=atob(k.replace(/-/g,'+').replace(/_/g,'/'));sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(b,c=>c.charCodeAt(0))})}
-    const r=await fetchT(PUSH+'/sub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pk:myPk,sub,prefs:{msg:S.nMsg!==false,call:S.nCall!==false}})},8000);
+    const r=await fetchT(PUSH+'/sub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pk:myPk,sub,prefs:{msg:S.nMsg!==false,call:S.nCall!==false,mute:Object.values(M.rooms||{}).filter(r=>r.mute).map(r=>r.id).slice(0,50)}})},8000);
     S.pushOn=r.ok?1:0;S.pushWhy=r.ok?'':'Le serveur de notifications ne répond pas.';saveS();pushInfo();
   }catch(e){S.pushOn=0;S.pushWhy='Inscription aux notifications impossible ('+(e.message||e)+').';saveS();pushInfo()}
 }
@@ -1747,7 +1770,6 @@ function callSpeak(t){mounsTalk=callVoice=true;duck(true);clearTimeout(duckT);co
 // Grand écran / petit écran : toucher la petite vidéo pour inverser
 $('#kLocal').addEventListener('click',e=>{e.stopPropagation();$('#callView').classList.toggle('swap')});
 $('#kGrid').addEventListener('click',e=>{if($('#callView').classList.contains('swap')){e.stopPropagation();$('#callView').classList.remove('swap')}});
-}
 
 // --- Supprimer : appui long (ou clic droit) sur une discussion, un message, un contact, une dépense, un papier ---
 function delContact(pk,ask=true){
@@ -1759,16 +1781,22 @@ function delContact(pk,ask=true){
 function holdMenu(title,items){
   const d=document.createElement('div');d.className='hmenu';
   d.innerHTML=`<div class="hbox"><p>${esc(title)}</p>${items.map((x,i)=>`<button type="button" data-h="${i}"${x[2]?' class="red"':''}>${x[0]}</button>`).join('')}<button type="button" data-h="x">Annuler</button></div>`;
-  d.onclick=e=>{const b=e.target.closest('[data-h]');if(e.target!==d&&!b)return;d.remove();if(b&&b.dataset.h!=='x')items[+b.dataset.h][1]()};
+  d.onpointerdown=()=>{d.armed=1};d.onclick=e=>{if(!d.armed)return;const b=e.target.closest('[data-h]');if(e.target!==d&&!b)return;d.remove();if(b&&b.dataset.h!=='x')items[+b.dataset.h][1]()};
   document.body.appendChild(d);try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
 }
 function onHold(el){
   const[t,id]=el.dataset.hold.split(/:(.*)/s),ok=q=>confirm(q);
   if(t==='chat'){const c=chats.find(x=>x.id===id);if(!c)return;holdMenu(c.title,[['✎ Renommer',()=>{const v=prompt('Nouveau nom de la conversation',c.title);if(v&&v.trim()){c.title=v.trim().slice(0,60);saveChats();showHist()}}],['🗑️ Supprimer la conversation',()=>{if(!ok('Supprimer « '+c.title+' » ?'))return;chats=chats.filter(x=>x!==c);if(!chats.includes(cur))cur=chats[0]||newChat();saveChats();showHist();render()},1]])}
   else if(t==='msg'){const i=+id,m=cur.msgs[i];if(!m)return;holdMenu('Message',[['📋 Copier',()=>navigator.clipboard.writeText(m.text||'').then(()=>toast('Copié.'),()=>{})],['🗑️ Supprimer ce message',()=>{cur.msgs.splice(i,1);saveChats();render()},1]])}
-  else if(t==='mm'){const r=M.rooms[mRoom],i=+id,m=r&&r.msgs[i];if(!m)return;holdMenu('Message',[...(m.text?[['📋 Copier',()=>navigator.clipboard.writeText(m.text).then(()=>toast('Copié.'),()=>{})]]:[]),['🗑️ Supprimer pour moi',()=>{r.msgs.splice(i,1);saveM();msgDraw()},1]])}
+  else if(t==='mm'){const r=M.rooms[mRoom],i=+id,m=r&&r.msgs[i];if(!m)return;const react=e=>msgSend(r,e,false,{tags:[['sys','react'],['e',m.id]]}).catch(()=>{});
+    holdMenu('Message',[['↩️ Répondre',()=>{mReply=m.id;replyBar();$('#mInp').focus()}],
+      ...(m.from===myPk&&!m.ai&&!m.file&&m.text?[['✏️ Modifier',()=>{const v=(prompt('Modifier ton message',m.text)||'').trim();if(v&&v!==m.text)msgSend(r,v,false,{tags:[['sys','edit'],['e',m.id]]}).catch(()=>{})}]]:[]),
+      ['↪️ Transférer',()=>{const rs=Object.values(M.rooms).filter(x=>x!==r&&x.members.length>1).sort((x,y)=>(y.t||0)-(x.t||0)).slice(0,12);if(!rs.length){toast('Aucune autre discussion.');return}
+        holdMenu('Transférer à…',rs.map(x=>[esc(roomName(x)),()=>{const f=m.file;(f?msgSend(x,f.url,false,{kind:15,tags:[['file-type',f.mime],['encryption-algorithm','aes-gcm'],['decryption-key',f.key],['decryption-nonce',f.nonce],['x',f.x],['size',String(f.size)],['filename',f.name||'fichier'],...(f.voice?[['voice',String(f.voice)]]:[])]}):msgSend(x,m.text,false)).then(()=>toast('Transféré à '+roomName(x)+' ✅'),()=>{})}]))}],
+      ...(m.text&&!m.file?[['🌍 Traduire',async()=>{toast('Traduction…');const t=await quickAI("Traduis ce message en français ; s'il est déjà en français, traduis-le en anglais. Réponds seulement avec la traduction.",m.text);if(t){m.tr='🌍 '+t;saveM();msgDraw()}else toast('Traduction impossible.')}]]:[]),
+      ...(m.file&&/^(audio|video)\//.test(m.file.mime)?[['📝 Transcrire',async()=>{toast('MOUNS écoute…');try{const u=await getFile(m.file),bl=await (await fetch(u)).blob(),t=await hearAI(new File([bl],m.file.name||'vocal.webm',{type:m.file.mime}));m.tr='📝 '+(t||'(aucune parole)');saveM();msgDraw()}catch(e){toast('Transcription impossible.')}}]]:[]),...['❤️','👍','😂','🔥'].map(e=>[e+' Réagir',()=>react((m.re||{})[myPk]===e?'':e)]),...(m.text?[['📋 Copier',()=>navigator.clipboard.writeText(m.text).then(()=>toast('Copié.'),()=>{})]]:[]),['🗑️ Supprimer pour moi',()=>{r.msgs.splice(i,1);saveM();msgDraw()},1],...(m.from===myPk&&!m.ai?[['🗑️ Supprimer pour tout le monde',()=>{if(!confirm('Supprimer ce message chez tout le monde ?'))return;msgSend(r,'',false,{tags:[['sys','del'],['e',m.id]]}).catch(()=>{});r.msgs.splice(i,1);saveM();msgDraw()},1]]:[])])}
   else if(t==='room'){const r=M.rooms[id];if(!r)return;const o=r.members.filter(p=>p!==myPk),c=o.length===1&&M.contacts.find(x=>x.pk===o[0]);
-    holdMenu(roomName(r),[['🧹 Effacer les messages',()=>{if(!ok('Effacer tous les messages de cette discussion ?'))return;r.msgs=[];r.unread=0;saveM();msgDraw();msgDot()}],['🗑️ Supprimer la discussion',()=>{if(!ok('Supprimer cette discussion de ton téléphone ?'))return;if(c)r.msgs=[];else delete M.rooms[id];saveM();msgDraw();msgDot()},1],...(c?[['👤 Supprimer le contact',()=>delContact(c.pk),1]]:[])])}
+    holdMenu(roomName(r),[[r.pin?'📌 Désépingler':'📌 Épingler',()=>{r.pin=!r.pin;saveM();msgDraw()}],[r.mute?'🔔 Réactiver les notifications':'🔕 Mettre en sourdine',()=>{r.mute=!r.mute;saveM();msgDraw();if(S.pushOn)pushSetup();toast(r.mute?'Discussion en sourdine.':'Notifications réactivées.')}],['🧹 Effacer les messages',()=>{if(!ok('Effacer tous les messages de cette discussion ?'))return;r.msgs=[];r.unread=0;saveM();msgDraw();msgDot()}],['🗑️ Supprimer la discussion',()=>{if(!ok('Supprimer cette discussion de ton téléphone ?'))return;if(c)r.msgs=[];else delete M.rooms[id];saveM();msgDraw();msgDot()},1],...(c?[['👤 Supprimer le contact',()=>delContact(c.pk),1]]:[])])}
   else if(t==='fix'){if(!FX[id])return;holdMenu(fixItem(id).n,[['✏️ Changer le montant',()=>fixAmount(id)],['🗑️ Supprimer',()=>{delete FX[id];saveFX();papDraw();toast('Dépense supprimée.')},1]])}
   else if(t==='pap'){const p=PAP.find(x=>x.id===id);if(!p)return;holdMenu(p.name,[['✏️ Modifier',()=>{papEdit={...p};papDraw()}],['🗑️ Supprimer',()=>{if(!ok('Supprimer « '+p.name+' » ?'))return;PAP=PAP.filter(x=>x.id!==id);savePap();papDraw()},1]])}
   else if(t==='bud'){const x=BUD.find(y=>y.id===id);if(!x)return;holdMenu(x.shop,[['✏️ Modifier',()=>{budEdit={...x};budDraw()}],['🗑️ Supprimer',()=>{if(!ok('Supprimer cette dépense ?'))return;BUD=BUD.filter(y=>y.id!==id);LS.set('budget',BUD);budDraw()},1]])}
@@ -1779,5 +1807,107 @@ function onHold(el){
   document.addEventListener('pointermove',e=>{if(Math.abs(e.clientX-sx)+Math.abs(e.clientY-sy)>12)clearTimeout(tm)},true);
   ['pointerup','pointercancel','scroll'].forEach(k=>document.addEventListener(k,()=>clearTimeout(tm),true));
   document.addEventListener('contextmenu',e=>{const el=e.target.closest('[data-hold]');if(!el)return;e.preventDefault();if(Date.now()-held>800)fire(el)},true);
-  document.addEventListener('click',e=>{if(Date.now()-held<800&&!e.target.closest('.hmenu')){e.preventDefault();e.stopPropagation()}},true);
+  document.addEventListener('click',e=>{const h=e.target.closest('.hmenu');if(Date.now()-held<2500&&!(h&&h.armed)){e.preventDefault();e.stopPropagation()}},true);
+}
+
+// Liens des réponses : s'ouvrent à part ; un lien inventé par l'IA (sans vraie adresse) prévient au lieu de ne rien faire
+document.addEventListener('click',e=>{const a=e.target.closest('.msg a, .mm a');if(!a)return;const h=a.getAttribute('href')||'';
+  if(!/^https?:\/\//i.test(h)){e.preventDefault();toast("Ce lien n'existe pas : MOUNS ne peut pas encore créer ni modifier de fichiers à télécharger.");return}
+  e.preventDefault();window.open(h,'_blank','noopener')},true);
+
+// --- Fichiers joints : photo (vue + amélioration), audio et musique (transcription), vidéo (images + son), textes ---
+const ENH=/(am[ée]lior|retouch|nettet|plus net|haute qualit|\bhd\b|4k|upscal|agrandi|d[ée]flou|plus belle|plus claire)/i;
+const media=(raw,kind)=>new Promise(ok=>{const v=document.createElement(kind);v.preload='metadata';v.muted=true;v.playsInline=true;v.src=URL.createObjectURL(raw);v.onloadedmetadata=()=>ok(v);v.onerror=()=>ok(null);setTimeout(()=>ok(null),8000)});
+async function vidFrames(v,n=5){
+  const c=document.createElement('canvas'),d=v.duration||1,k=Math.min(1,512/Math.max(v.videoWidth||512,v.videoHeight||512));c.width=Math.round((v.videoWidth||512)*k);c.height=Math.round((v.videoHeight||288)*k);const out=[];
+  for(let i=0;i<n;i++){await new Promise(ok=>{v.onseeked=ok;setTimeout(ok,3000);v.currentTime=Math.min(d-0.05,(i+0.5)*d/n)});c.getContext('2d').drawImage(v,0,0,c.width,c.height);out.push(c.toDataURL('image/jpeg',.7))}
+  return out;
+}
+async function seeAI(images,prompt){
+  try{const r=await fetchT(PUSH+'/vision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({images,prompt})},60000);const j=await r.json();if(r.ok&&j.text)return j.text}catch(e){}
+  try{const r=await fetchT(FREE,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai',messages:[{role:'user',content:[{type:'text',text:prompt},...images.map(u=>({type:'image_url',image_url:{url:u}}))]}]})},60000);if(r.ok){const t=((await r.json()).choices||[{}])[0].message?.content||'';if(t&&!POLBROKE.test(t))return t}}catch(e){}
+  return '';
+}
+async function hearAI(raw){
+  const fd=new FormData();fd.append('file',raw,raw.name||'media');
+  const r=await fetchT(PUSH+'/transcribe',{method:'POST',body:fd},180000);const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.err||'écoute impossible');return (j.text||'').trim();
+}
+const durTxt=s=>s&&isFinite(s)?(s>=60?Math.floor(s/60)+' min '+Math.round(s%60)+' s':Math.round(s)+' s'):'?';
+async function enhanceImg(src){
+  const bm=await createImageBitmap(src),k=Math.max(1,Math.min(2,3000/Math.max(bm.width,bm.height))),W=Math.round(bm.width*k),H=Math.round(bm.height*k);
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(bm,0,0,W,H);
+  const im=x.getImageData(0,0,W,H),p=im.data,n=W*H,lo=[],hi=[];
+  for(let ch=0;ch<3;ch++){const h=new Uint32Array(256);for(let i=ch;i<p.length;i+=16)h[p[i]]++;const t=n/4;let a=0,l=0,u=255;for(;l<255&&(a+=h[l])<t*.005;l++);a=0;for(;u>0&&(a+=h[u])<t*.005;u--);lo[ch]=l;hi[ch]=Math.max(u,l+40)}
+  const src2=new Uint8ClampedArray(p);
+  for(let i=0;i<p.length;i+=4){let r=(p[i]-lo[0])*255/(hi[0]-lo[0]),g=(p[i+1]-lo[1])*255/(hi[1]-lo[1]),b=(p[i+2]-lo[2])*255/(hi[2]-lo[2]);const y=.299*r+.587*g+.114*b;src2[i]=y+(r-y)*1.12;src2[i+1]=y+(g-y)*1.12;src2[i+2]=y+(b-y)*1.12}
+  const s=Math.max(1,Math.round(k)),A=.7;
+  for(let yy=s;yy<H-s;yy++)for(let xx=s;xx<W-s;xx++){const i=(yy*W+xx)*4;for(let ch=0;ch<3;ch++){const j=i+ch,bl=(src2[j-4*s]+src2[j+4*s]+src2[j-4*W*s]+src2[j+4*W*s])/4;p[j]=src2[j]+A*(src2[j]-bl)}}
+  x.putImageData(im,0,0);return c.toDataURL('image/jpeg',.93);
+}
+async function prepFiles(u,a,upd){
+  const fs=(u.files||[]).filter(f=>f.data&&!f.txt);let img=fs.find(f=>/^image\//.test(f.mime));
+  const prevU=[...cur.msgs].slice(0,-2).reverse().find(m=>m.role==='user'),want=ENH.test(u.text||'')||(/(en haut|plus haut|d[ée]j[àa]|la photo|cette photo|ma photo|celle)/i.test(u.text||'')&&ENH.test((prevU||{}).text||''));
+  if(!fs.length&&want){ // pas de photo jointe : MOUNS reprend la dernière photo de la conversation
+    for(let i=cur.msgs.length-2;i>=0&&!img;i--){const m=cur.msgs[i];if(m.role==='user')img=[...(m.files||[])].reverse().find(f=>/^image\//.test(f.mime)&&(f.raw||f.data));else if(m.img&&m.img.startsWith('data:'))img={raw:await (await fetch(m.img)).blob()}}
+    if(!img&&cur.msgs.some(m=>(m.files||[]).some(f=>/^image\//.test(f.mime)))){a.text="Ta photo d'avant n'est plus en mémoire (l'appli a été fermée depuis). Renvoie-la une fois avec « améliore » et je m'en occupe.";return true}
+  }
+  const wantEdit=EDIT.test(u.text||'')&&!/(analys|d[ée]cri|explique|que vois|qu'est-ce|c'est quoi)/i.test(u.text||'');
+  if(!img&&!fs.length&&wantEdit&&/(photo|image|fond|moi)/i.test(u.text||''))for(let i=cur.msgs.length-2;i>=0&&!img;i--){const m=cur.msgs[i];if(m.role==='user')img=[...(m.files||[])].reverse().find(f=>/^image\//.test(f.mime)&&(f.raw||f.data));else if(m.img&&m.img.startsWith('data:'))img={raw:await (await fetch(m.img)).blob()}}
+  if(!fs.length&&!img)return false;
+  if(img&&wantEdit&&!want){
+    a.wait='🎨 Je retouche ta photo avec l’IA… (jusqu’à 1 minute)';upd();
+    const bl=img.data&&img.data.length>10?await (await fetch('data:image/jpeg;base64,'+img.data)).blob():img.raw;
+    let out='';try{out=await aiEdit(bl,u.text)}catch(e){}
+    if(out){a.img=out;a.text='🎨 Voilà ta photo retouchée. Touche **Télécharger** pour la garder, ou dis-moi quoi changer.'}
+    else a.text="La retouche par l'IA n'a pas marché cette fois (service occupé). Réessaie dans un moment, ou essaie « améliore » pour la rendre plus nette.";
+    return true;
+  }
+  if(img&&want&&!/(analys|d[ée]cri|explique|que vois|qu'est-ce|c'est quoi)/i.test(u.text||'')){
+    a.wait='✨ J’améliore ta photo…';upd();
+    a.img=await enhanceImg(img.raw||await (await fetch('data:image/jpeg;base64,'+img.data)).blob());
+    a.text='✨ Ta photo améliorée : jusqu’à 2× plus grande, plus nette, lumière et couleurs corrigées. Touche **Télécharger** pour la garder.';return true;
+  }
+  for(const f of fs){
+    try{
+      if(/^audio\//.test(f.mime)){a.wait='🎧 J’écoute « '+f.name+' »…';upd();const v=await media(f.raw,'audio'),t=await hearAI(f.raw);
+        f.txt=`[Fichier audio « ${f.name} », durée ${durTxt(v&&v.duration)}] Ce que MOUNS a entendu (paroles transcrites) :\n${t||'(aucune parole : morceau instrumental ou bruit)'}`}
+      else if(/^video\//.test(f.mime)){a.wait='🎬 Je regarde « '+f.name+' »…';upd();const v=await media(f.raw,'video');let see='',hear='';
+        if(v&&v.videoWidth){const fr=await vidFrames(v);see=await seeAI(fr,"Voici 5 images prises dans l'ordre dans une vidéo. Décris en français, précisément, ce qui se passe du début à la fin : personnes, actions, lieu, texte visible, ambiance.")}
+        try{a.wait='🎬 J’écoute le son de la vidéo…';upd();hear=await hearAI(f.raw)}catch(e){}
+        f.txt=`[Vidéo « ${f.name} », durée ${durTxt(v&&v.duration)}]\nCe que MOUNS voit : ${see||'(images illisibles)'}\nCe que MOUNS entend : ${hear||'(pas de paroles)'}`}
+      else if(/^image\//.test(f.mime)&&!S.pol&&!S.key){a.wait='👀 Je regarde ta photo…';upd();const d=await seeAI(['data:'+f.mime+';base64,'+f.data],"Décris précisément cette image en français : personnes, objets, lieu, couleurs, ambiance, et recopie tout le texte visible mot pour mot.");
+        if(d)f.txt=`[Photo « ${f.name} »] Ce que MOUNS voit sur la photo :\n${d}`}
+      else if(f.mime==='text/plain'){f.txt=`[Fichier « ${f.name} »]\n`+new TextDecoder().decode(Uint8Array.from(atob(f.data),c=>c.charCodeAt(0))).slice(0,30000)}
+    }catch(e){f.txt=`[Fichier « ${f.name} » : analyse impossible (${e.message}).]`}
+  }
+  a.wait='Je réfléchis…';upd();return false;
+}
+
+let mReply=null;
+function replyBar(){let b=$('#mReplyBar');const r=M.rooms[mRoom],m=mReply&&r&&r.msgs.find(x=>x.id===mReply);
+  if(!m){if(b)b.remove();mReply=null;return}
+  if(!b){b=document.createElement('div');b.id='mReplyBar';$('#mForm').before(b)}
+  b.innerHTML=`<span>↩️ <b>${esc(nameOf(m.from))}</b> ${esc((m.text||'📎 Fichier').slice(0,60))}</span><button type="button" aria-label="Annuler la réponse">✕</button>`;b.lastChild.onclick=()=>{mReply=null;replyBar()};
+}
+
+let mGoto=null;
+const typers=r=>Object.entries(r.typing||{}).filter(([p,t])=>p!==myPk&&Date.now()-t<6500).map(([p])=>nameOf(p));
+const typingHtml=r=>{const t=typers(r);return t.length?`<p class="mtyping">✍️ ${esc(t.join(', '))} écrit…</p>`:''};
+function tickOf(r,m){const o=r.members.filter(p=>p!==myPk),rb=r.readBy||{},n=o.filter(p=>(rb[p]||0)>=m.at).length;return n&&n===o.length?' <b class="tk seen">✓✓</b>':n?' <b class="tk">✓✓</b>':' <b class="tk">✓</b>'}
+function sendRead(r){const l=[...r.msgs].reverse().find(m=>m.from!==myPk&&!m.sys);if(!l||(r.myRead||0)>=l.at||S.noRead)return;r.myRead=l.at;saveM();msgSend(r,String(l.at),false,{tags:[['sys','read']],exp:7*86400,quiet:1}).catch(()=>{})}
+// --- Retouche de photo par l'IA : « enlève le fond », « mets-moi en costume »… ---
+const EDIT=/(enl[eè]ve|retire|efface|supprime le fond|fond (blanc|noir|flou)|change|remplace|ajoute|mets[- ]moi|met[- ]moi|transforme|en style|style (manga|cartoon|pixar|anime|dessin)|colorise|habille|coiffure|d[ée]tour)/i;
+async function aiEdit(blob,instr){
+  const b64=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.readAsDataURL(blob)});
+  if(S.key){try{const[r]=await gfetch('generateContent',{contents:[{role:'user',parts:[{text:instr},{inline_data:{mime_type:'image/jpeg',data:b64}}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}},undefined,['gemini-3.1-flash-image','gemini-2.5-flash-image']);
+    const j=await r.json(),p=((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).find(p=>p.inlineData||p.inline_data);if(p){const d=p.inlineData||p.inline_data;return `data:${d.mimeType||d.mime_type||'image/png'};base64,${d.data}`}}catch(e){}}
+  await loadNT();const key=sk||NT.generateSecretKey(),bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0)),x=hexOf(await crypto.subtle.digest('SHA-256',bytes)),now=Math.floor(Date.now()/1000);
+  const auth='Nostr '+btoa(JSON.stringify(NT.finalizeEvent({kind:24242,created_at:now,content:'Upload',tags:[['t','upload'],['x',x],['expiration',String(now+3600)]]},key)));
+  const up=await fetch(BLOSSOM+'/upload',{method:'PUT',headers:{Authorization:auth,'Content-Type':'image/jpeg'},body:bytes});if(!up.ok)throw new Error('envoi de la photo impossible');
+  let url='';try{url=(await up.json()).url||''}catch(e){}url=/^https:\/\//.test(url)?url:`${BLOSSOM}/${x}.jpg`;
+  const pr=encodeURIComponent(instr.slice(0,800)),tries=[...(S.pol?['kontext','nanobanana','gptimage','seedream'].map(m=>[`https://gen.pollinations.ai/image/${pr}?model=${m}&image=${encodeURIComponent(url)}&nologo=true`,polH()]):[]),...['kontext','nanobanana','gptimage'].map(m=>[`https://image.pollinations.ai/prompt/${pr}?model=${m}&image=${encodeURIComponent(url)}&nologo=true&seed=${Math.floor(Math.random()*1e9)}`,{}])];
+  for(const[u,h]of tries){try{const r=await fetchT(u,{headers:h},120000);if(r.ok&&/^image\//.test(r.headers.get('content-type')||''))return await toDataURL(await r.blob())}catch(e){}}
+  return '';
+}
 }
