@@ -22,6 +22,7 @@ const SUG=[['Dessine-moi','un fennec mignon style dessin animé','image'],['Cré
 const SHIM='<script>(()=>{try{localStorage.getItem("x")}catch(e){const m={},s={getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]},clear:()=>{for(const k in m)delete m[k]},key:i=>Object.keys(m)[i]??null,get length(){return Object.keys(m).length}};for(const n of["localStorage","sessionStorage"])try{Object.defineProperty(window,n,{value:s,configurable:true})}catch(_){}}})()<\/script>';
 const inp=$('#inp'),sc=$('#scroller');
 
+let LIVE='';
 function sys(local){
   const d=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const facts=S.memOn!==false&&MEM.length?`\n\nTu te souviens de ces faits sur l'utilisateur (notés lors de conversations précédentes ; utilise-les seulement quand c'est utile) :\n${MEM.slice(-60).map(m=>'- '+m.t).join('\n')}`:'';
@@ -60,7 +61,7 @@ Quand on te demande une appli, un site, un outil ou un jeu :
 - Pour modifier une appli, tu renvoies le fichier complet mis à jour.${me}${memRule}
 
 Papio, sur l'accueil de MOUNS, suit les dates de fin des papiers (identité, permis, assurance, garanties, abonnements), crée des rappels dans l'agenda et aide à résilier : propose-le quand c'est utile.
-Nous sommes le ${d}.`;
+Nous sommes le ${d}.${LIVE}`;
 }
 
 function newChat(){const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:'Nouvelle conversation',msgs:[],t:Date.now()};chats.unshift(c);return c}
@@ -68,7 +69,7 @@ function saveChats(){
   const slim=chats.filter(c=>c.msgs.length).map(c=>({...c,msgs:c.msgs.map(m=>({...m,live:undefined,wait:undefined,files:(m.files||[]).map(f=>({name:f.name,mime:f.mime})),img:m.img&&m.img.startsWith('data:')?'':m.img}))}));
   for(const n of [40,20,8,2])if(LS.set('chats',slim.slice(0,n)))return;
 }
-function status(t){const s=$('#status');s.textContent=t||'';s.hidden=!t}
+function status(t){const s=$('#status');s.textContent=t||'';s.hidden=!t;const k=$('#kMsg');if(k){k.textContent=t||'';k.hidden=!t}}
 function toast(t){status(t);clearTimeout(tt);tt=setTimeout(()=>status(''),4000)}
 function scrollEnd(force){if(force||sc.scrollHeight-sc.scrollTop-sc.clientHeight<200)sc.scrollTop=sc.scrollHeight}
 function throttle(f,ms){let t=0,q=0;return()=>{const n=Date.now();if(n-t>=ms){t=n;f()}else if(!q)q=setTimeout(()=>{q=0;t=Date.now();f()},ms-(n-t))}}
@@ -167,6 +168,9 @@ async function shareMsg(m,btn){
 let wl=null;
 async function wake(on){try{if(on){if(!wl&&navigator.wakeLock&&!document.hidden){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}else if(wl){const w=wl;wl=null;await w.release()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&busy)wake(true)});
+function notifyMsg(room,m){try{if(S.pushOn||S.nMsg===false||Notification.permission!=='granted'||!navigator.serviceWorker)return;const who=m.ai?'MOUNS':nameOf(m.from);navigator.serviceWorker.ready.then(r=>r.showNotification(room.name||who,{body:(room.name?who+' : ':'')+(m.file?(m.file.voice?'🎤 Message vocal':'📎 Fichier'):m.text).slice(0,140),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-msg-'+room.id,renotify:true,data:{room:room.id}})).catch(()=>{})}catch(e){}}
+// Notifications activées d'office : on demande l'accord au premier toucher.
+addEventListener('pointerdown',()=>{try{if(S.notif!==false&&Notification.permission==='default')Notification.requestPermission().then(p=>{S.notif=p==='granted';saveS();if(S.notif&&myPk)pushSetup();$('#sNotif').checked=S.notif})}catch(e){}},{once:true});
 function notifyDone(a){try{if(Notification.permission==='granted'&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification('MOUNS a répondu',{body:cleanSpeech(a.text||a.err||'Ta réponse est prête.').slice(0,140),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-done'})).catch(()=>{})}catch(e){}}
 function enhance(pre){
   const code=pre.querySelector('code'),txt=(code||pre).textContent,lang=((code&&code.className.match(/language-([\w-]+)/))||[])[1]||'';
@@ -417,6 +421,7 @@ async function askFree(a,upd,signal){
 }
 // --- Recherche faite par MOUNS lui-même : outils gratuits, sans clé (OpenStreetMap, sites web, Wikipédia, Open-Meteo, actualités) ---
 const RSYS="\n\nRECHERCHE : tu as des outils (chercher_lieu, lire_page, wikipedia, meteo, actualites, photos). Pour toute info réelle ou récente (horaires, adresse, téléphone, prix, météo, actualité, vérification), utilise-les toi-même avant de répondre ; ne demande jamais à l'utilisateur de vérifier à ta place. Pour un lieu : chercher_lieu, puis lire_page sur son site s'il en a un. Donne toutes les infos trouvées (adresse, horaires, téléphone, site, prix), clairement. Si un détail reste introuvable, dis précisément ce que tu as vérifié et donne le moyen le plus direct de l'obtenir (le numéro trouvé, par exemple). Pour voir une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos : les photos trouvées sont montrées avec ta réponse, ne recopie pas leurs liens.";
+const NEEDWEB=t=>t.trim().split(/\s+/).length>=3&&!/^(salut|bonjour|bonsoir|coucou|merci|ok|d.accord|cool|super|mdr|lol)\b|^(écris|ecris|rédige|redige|invente|imagine|traduis|corrige|résume|resume|reformule|code|crée|cree|fais (moi )?(un|une) (poème|histoire|blague|chanson|appli|jeu|site))/i.test(t.trim());
 const ASKWEB=/(?<![\p{L}\d])(horaires?|ouvert|ouvre|ouverture|ferm[ée]e?s?|fermeture|adresse|t[ée]l[ée]phone|num[ée]ro|o[uù] (se trouve|est|sont|trouver|acheter|manger|dormir)|pr[eè]s d|autour d|[àa] c[ôo]t[ée] d|itin[ée]raire|trajet|m[ée]t[ée]o|quel temps|temps (qu.il fait|fait-il|va-t-il faire|pr[ée]vu)|pleuvoir|pleut|pluie|neige|temp[ée]ratures?|canicule|actualit[ée]s?|news|infos? du jour|aujourd.hui|ce soir|demain|hier|ce week-?end|cette semaine|ce mois|en ce moment|actuel(le)?s?|actuellement|en direct|en temps r[ée]el|derni[eè]re?s?|r[ée]cente?s?|nouveaut[ée]s?|sortie|prix|tarifs?|co[uû]tent?|promos?|promotions?|v[ée]rifie|cherche|trouve|recherche|renseigne|r[ée]sultats?|scores?|matchs?|classement|programme|[ée]v[èée]nements?|concerts?|spectacles?|festivals?|agenda|restaurants?|restos?|caf[ée]s?|bars?|h[ôo]tels?|fermes?|mus[ée]es?|magasins?|boutiques?|supermarch[ée]s?|pharmacies?|m[ée]decins?|dentistes?|h[ôo]pital|urgences?|garages?|coiffeurs?|boulangeries?|parcs?|zoo|piscines?|cin[ée]mas?|plages?|gare|a[ée]roport|bus|trains?|tgv|tram|vols?|trafic|bouchons?|gr[eè]ves?|qui est|c.est qui|[àa] quelle heure|quand (ouvre|ferme|commence|sort|a lieu|est|joue)|bourse|cours d|taux|bitcoin|euros?|dollars?|[ée]lections?|sondages?|pr[ée]sident|ministres?|loi|d[ée]cret|population|distance|wikip[ée]dia|photos?|images?|[àa] quoi (il |elle |ils |elles |[çc]a )?ressemblen?t?|visages? d[eu]s?|montre(-moi)?)(?![\p{L}\d])|https?:\/\//iu;
 // Filet de sécurité : si un cerveau répond qu'il ne peut pas chercher, MOUNS fait la recherche lui-même.
 const NOWEB=/(n.ai pas (d.)?acc[eè]s|pas acc[eè]s (à|a) (internet|la m[ée]t[ée]o|des donn[ée]es|aux? (infos|informations|donn[ée]es))|en temps r[ée]el|ne (peux|suis) pas (en mesure de )?(consulter|v[ée]rifier|naviguer|chercher|acc[ée]der|me connecter|voir)|ne dispose pas d|mes (connaissances|donn[ée]es) (s.arr[eê]tent|datent|ne sont pas)|date de (coupure|mise à jour)|v[ée]rifie[rz]? (toi-m[eê]me|sur|aupr[eè]s)|consulte[rz]? (le site|un site|une appli|google|m[ée]t[ée]o)|cherche[rz]? .{0,20}(sur google|dans ton appli))/i;
@@ -525,7 +530,7 @@ async function toolChat([url,h,model],msgs,signal,onStep,src){
   }
   return '';
 }
-const researchers=()=>[S.pol&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-6.2-sol'],S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],[FREE,{},'openai-fast']].filter(Boolean);
+const researchers=()=>[S.pol&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-6.2-sol'],S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],!S.groq&&[TURBO,{},'openai/gpt-oss-120b'],[FREE,{},'openai-fast']].filter(Boolean);
 const uniqSrc=l=>l.filter((x,i)=>l.findIndex(y=>y.u===x.u)===i).slice(0,6);
 // --- Génie : les meilleurs modèles via Pollinations (OpenAI-compatible) ---
 const POLC='https://gen.pollinations.ai/v1/chat/completions';
@@ -720,7 +725,7 @@ const GARB=t=>{const n=(t.match(/[\p{Script=Han}\p{Script=Hangul}\p{Script=Hirag
 // --- Envoi ---
 // « Génère / trouve / montre-moi une image ou une photo de… » : MOUNS passe tout seul en mode Image pour ce message.
 const IMGASK=/^\s*(peux-tu |tu peux |stp |svp )?(g[ée]n[èe]re|cr[ée]e|dessine|fais|fait|imagine|trouve|cherche|montre|donne|envoie)(-moi| moi)? (une?|des|la|les|l'|l’|deux|trois|quelques) ?(vraies? |belles? |petites? )?(images?|photos?|dessins?|illustrations?|portraits?|logos?|affiches?|fonds? d.[ée]cran|wallpapers?)(?![\p{L}\d])/iu;
-async function send(text,opts={}){
+async function send(text,opts={}){LIVE="";
   if(busy){if(Date.now()-sentAt>900)stop();return}
   text=(text??inp.value).trim();
   if(!text&&!pending.length)return;
@@ -764,10 +769,23 @@ async function respond(opts={}){
         const end=Date.now()+25000; // recherche limitée à 25 s, sinon réponse normale
         for(const pr of researchers()){
           if(Date.now()>end)break;const src=[];
-          try{const t=await race(toolChat(pr,base.slice(),ctrl.signal,s=>{a.wait=s;upd()},src),end-Date.now(),'');if(t){a.text=t;a.model=pr[2];const pics=src.filter(x=>x.pic),l=uniqSrc(src.filter(x=>!x.pic));if(l.length)a.src=l;if(pics.length)a.pics=pics.slice(0,6);return}}catch(e){if(e.name==='AbortError')throw e}
+          try{const t=await race(toolChat(pr,base.slice(),ctrl.signal,s=>{a.wait=s;upd()},src),end-Date.now(),'');if(t&&!NOWEB.test(t)){a.text=t;a.model=pr[2];const pics=src.filter(x=>x.pic),l=uniqSrc(src.filter(x=>!x.pic));if(l.length)a.src=l;if(pics.length)a.pics=pics.slice(0,6);return}}catch(e){if(e.name==='AbortError')throw e}
         }
+        // Secours : MOUNS va chercher lui-même météo / actualités et les donne au cerveau.
+        const q=u.text||'',src=[];let f='';
+        try{
+          if(/m[ée]t[ée]o|quel temps|temps (qu.il fait|fait-il|va-t-il faire)|pleu|pluie|neige|temp[ée]rature|canicule/i.test(q)){
+            const v=(q.match(/(?:^|\s)(?:[àa]|sur|pour|de|du)\s+([A-Za-zÀ-ÿ' -]{2,40}?)(?:\s+(?:en direct|maintenant|aujourd.hui|demain|ce soir|cette semaine)|[?!.,]|$)/i)||[])[1]||S.city||'Paris';
+            f+='\nMÉTÉO EN DIRECT : '+await runTool('meteo',{ville:v.trim()},src);
+          }
+          if(/actualit|news|infos? du jour|quoi de neuf|derni[eè]res? nouvelles/i.test(q))f+='\nACTUALITÉS RÉCENTES : '+await runTool('actualites',{sujet:q.replace(/donne|moi|les|des|actualit[ée]s?|news|infos?|du jour|en direct|stp|svp/gi,' ').trim()||'France'},src);
+          if(!f){const k=q.replace(/[?!.]/g,' ').replace(/\b(donne|moi|dis|stp|svp|c.est|quoi|qui|quel(le)?s?|est|sont|le|la|les|un|une|des|du|de|sur|comment|pourquoi|combien)\b/gi,' ').replace(/\s+/g,' ').trim()||q;
+            const [w,n]=await Promise.all([race(runTool('wikipedia',{recherche:k},src),8000,''),race(runTool('actualites',{sujet:k},src),8000,'')]);
+            if(w&&!/^Rien|indisponible/.test(w))f+='\nWIKIPÉDIA : '+w;if(n&&n.startsWith('['))f+='\nACTUALITÉS RÉCENTES : '+n;}
+        }catch(e){}
+        if(f){LIVE='\n\nDONNÉES EN DIRECT (vraies, récupérées à l\'instant — utilise-les, ne dis jamais que tu n\'as pas accès au temps réel) :'+f.slice(0,5000);const l=uniqSrc(src);if(l.length)a.src=l}
       };
-      if(S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&ASKWEB.test(u.text||'')){
+      if(S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&(ASKWEB.test(u.text||'')||NEEDWEB(u.text||''))){
         await research();
       }
       if(off)throw new Error("Pas d'internet : MOUNS a besoin d'une connexion pour répondre.");
@@ -799,7 +817,7 @@ async function respond(opts={}){
     if(e.free)setTimeout(()=>openSettings(e.message),400);
   }
   delete a.live;delete a.wait;busy=false;ctrl=null;wake(false);const rawT=a.text;memTake(a);
-  if(document.hidden&&S.notif)notifyDone(a);
+  if(document.hidden&&S.notif!==false)notifyDone(a);
   fill(el,a,cur.msgs.indexOf(a));syncBtns();saveChats();scrollEnd();
   const say=a.text||a.err;
   if(opts.voice&&vActive)setV('speak','Je te réponds…','');
@@ -866,7 +884,7 @@ function speaker(after){
       const it=q.shift();let blob=null;
       if(it.p)try{blob=await it.p}catch(e){}
       if(tok!==speakTok)break;
-      if(blob){const url=URL.createObjectURL(blob);curAudio=new Audio(url);await new Promise(res=>{curRes=res;curAudio.onended=curAudio.onerror=res;curAudio.play().catch(res)});URL.revokeObjectURL(url);curAudio=null;curRes=null}
+      if(blob){const url=URL.createObjectURL(blob);curAudio=new Audio(url);if(callVoice)try{ringCtx=ringCtx||new AudioContext();const g=ringCtx.createGain();g.gain.value=2.2;ringCtx.createMediaElementSource(curAudio).connect(g).connect(ringCtx.destination)}catch(e){}await new Promise(res=>{curRes=res;curAudio.onended=curAudio.onerror=res;curAudio.play().catch(res)});URL.revokeObjectURL(url);curAudio=null;curRes=null}
       else await new Promise(res=>browserSpeak(it.t,res));
     }
     run=false;
@@ -1007,20 +1025,33 @@ const RELAYS_DEFAULT=['wss://relay.damus.io','wss://nos.lol','wss://relay.primal
 const GROUP_SYS="Tu es MOUNS, l'assistant IA de la messagerie MOUNS AI, invité dans une discussion entre amis. Réponds au dernier message qui t'appelle (@MOUNS), à la personne qui t'a appelé, dans la langue utilisée, en 1 à 4 phrases, utile et naturel, sans tableau ni titre. Ne révèle rien sur les participants que la discussion ne contient pas. Tu n'aides pas à blesser quelqu'un, à fabriquer des armes ou de la drogue, à pirater ou à arnaquer.";
 const M=Object.assign({nsec:'',name:'',contacts:[],rooms:{},since:0,blocked:[]},LS.get('msg',{}));
 const saveM=()=>LS.set('msg',M);
+let mFind='',mTab='all',mDraft='';
 let NT=null,pool=null,sk=null,myPk='',mSub=null,mRoom=null,mScreen='list';
 const relays=()=>S.relays&&S.relays.length?S.relays:RELAYS_DEFAULT;
 function loadNT(){return NT?Promise.resolve(NT):new Promise((ok,ko)=>{const s=document.createElement('script');s.src='js/vendor/nostr.bundle.js';s.onload=()=>{NT=window.NostrTools;ok(NT)};s.onerror=()=>ko(new Error('Messagerie indisponible : vérifie ta connexion.'));document.head.appendChild(s)})}
 const npub=pk=>NT.nip19.npubEncode(pk);
 const nameOf=pk=>pk===myPk?(M.name||'Moi'):((M.contacts.find(c=>c.pk===pk)||{}).name||(M.names||{})[pk]||npub(pk).slice(0,12)+'…');
 function ensureRoom(members,subject){const id=[...new Set(members)].sort().join(',');if(!M.rooms[id])M.rooms[id]={id,members:id.split(','),name:subject||'',msgs:[],unread:0,t:0};else if(subject)M.rooms[id].name=subject;return M.rooms[id]}
+const streak=r=>{if(r.members.length!==2)return 0;const day=t=>Math.floor((t-new Date().getTimezoneOffset()*-60)/86400),d={};for(const m of r.msgs)if(!m.sys)(d[day(m.at)]=d[day(m.at)]||new Set).add(m.from);const two=k=>d[k]&&d[k].size>1;let k=day(Date.now()/1000);if(!two(k))k--;let n=0;while(two(k)){n++;k--}return n};
+const dayN=()=>Math.floor((Date.now()/1000-new Date().getTimezoneOffset()*60)/86400);
+const sentToday=r=>{const k=dayN();return r.msgs.some(m=>!m.sys&&m.from===myPk&&Math.floor((m.at-new Date().getTimezoneOffset()*60)/86400)===k)};
+function daily(){const d=dayN(),c=M.daily||{};if(c.d===d)return;c.n=c.d===d-1?(c.n||1)+1:1;c.d=d;M.daily=c;saveM();if(c.n>1)toast(`🔥 ${c.n} jours d'affilée sur MOUNS ! Reviens demain pour garder ta série.`)}
+const hourglass=all=>{const h=all.filter(r=>streak(r)>0&&!sentToday(r));return h.length?`<p class="hint">⏳ Ne perds pas ta flamme avec ${esc(h.slice(0,3).map(roomName).join(', '))} : écris-lui avant minuit.</p>`:''};
+const CHAL=["Envoie la photo la plus drôle de ta galerie à un ami 📸","Décris ta journée en 3 emojis 😄","Si tu gagnais 1 million demain, tu fais quoi en premier ? 💰","Ton son du moment ? Envoie un vocal qui le chante 🎤","Quel super-pouvoir tu choisirais ? 🦸","Envoie une photo de ce que tu vois là, maintenant 👀","Raconte ton pire fou rire 😂","Ton plat préféré, en une photo ou un mot 🍕","Si on partait en voyage demain, on va où ? ✈️","Pose une question à MOUNS et partage sa réponse 🦊","Quel film tu regarderais encore 10 fois ? 🎬","Envoie un vocal de 5 secondes : ton meilleur cri de victoire 🏆","Donne un surnom à ton ami et explique pourquoi 😏","Ton objectif de la semaine ? On se tient au courant 💪","Vrai ou faux : raconte un truc incroyable, l'autre devine 🤔","Quel jeu vidéo tu conseilles en ce moment ? 🎮","Montre ton fond d'écran 📱","Ta chanson pour te motiver, partage-la 🔊","Si tu étais un animal, tu serais lequel ? 🦊","Fais deviner un film avec seulement des emojis 🎥","Le meilleur conseil qu'on t'ait donné ? 🙏"];
 const roomName=r=>r.name||r.members.filter(p=>p!==myPk).map(nameOf).join(', ')||'Moi';
 async function msgStart(){
   await loadNT();if(!M.nsec)return false;
   sk=NT.nip19.decode(M.nsec).data;myPk=NT.getPublicKey(sk);msgSweep();
   if(!pool)pool=new NT.SimplePool({enablePing:true,enableReconnect:true});
-  if(!mSub)mSub=pool.subscribeMany(relays(),{kinds:[1059],'#p':[myPk],since:Math.max(0,(M.since||Math.floor(Date.now()/1000))-3*86400)},{onevent:onWrap,onauth:t=>Promise.resolve(NT.finalizeEvent(t,sk))});
+  pushSetup();
+  if(!mSub)msgSub();
   return true;
 }
+function msgSub(){
+  try{mSub&&mSub.close()}catch(e){}
+  mSub=pool.subscribeMany(relays(),{kinds:[1059],'#p':[myPk],since:Math.max(0,(M.since||Math.floor(Date.now()/1000))-3*86400)},{onevent:onWrap,onauth:t=>Promise.resolve(NT.finalizeEvent(t,sk))});
+}
+{let hid=0;const re=()=>{if(pool&&myPk&&!call)msgSub()};document.addEventListener('visibilitychange',()=>{if(document.hidden)hid=Date.now();else if(hid&&Date.now()-hid>15000)re()});addEventListener('online',re);setInterval(()=>{try{if(!document.hidden&&pool&&[...pool.listConnectionStatus().values()].filter(Boolean).length<1)re()}catch(e){}},30000)}
 function onWrap(ev){
   let r;try{r=NT.nip59.unwrapEvent(ev,sk)}catch(e){return}
   if((r.kind!==14&&r.kind!==15)||M.blocked.includes(r.pubkey))return;
@@ -1028,6 +1059,7 @@ function onWrap(ev){
   if(exp&&exp<=now)return;
   const members=[r.pubkey,...r.tags.filter(t=>t[0]==='p').map(t=>t[1])];if(!members.includes(myPk))return;
   const nm=(r.tags.find(t=>t[0]==='name')||[])[1];if(nm&&r.pubkey!==myPk)(M.names=M.names||{})[r.pubkey]=String(nm).slice(0,40);
+  if(tag('sys')==='call'){if(r.pubkey!==myPk&&r.created_at>=now-300)callSignal(r.pubkey,members,String(r.content),r.created_at>=now-60);return}
   const room=ensureRoom(members,(r.tags.find(t=>t[0]==='subject')||[])[1]);
   if(room.msgs.some(m=>m.id===r.id))return;
   if(tag('sys')==='ttl'&&r.created_at>=(room.ttlAt||0)){room.ttl=Math.max(0,+tag('ttl')||0);room.ttlAt=r.created_at}
@@ -1037,9 +1069,12 @@ function onWrap(ev){
   room.msgs.push(m);
   if(gv&&gv.room===room.id&&r.created_at>=now-60&&(m.ai||r.pubkey!==myPk)&&!m.sys){gv.q.push(m.ai?m.text:m.file?`${nameOf(r.pubkey)} a envoyé ${m.file.voice?'un message vocal':'un fichier'}.`:`${nameOf(r.pubkey)} : ${m.text}`);if(rec&&!gv.hear)try{rec.abort()}catch(e){}}
   else if(m.ai&&room.speak&&r.created_at>=now-60&&mRoom===room.id&&$('#msgView').classList.contains('open'))speak(m.text);
+  if(m.ai&&call&&call.joined&&call.room===room&&r.created_at>=now-60)callSpeak(m.text);
   room.msgs.sort((a,b)=>a.at-b.at);if(room.msgs.length>500)room.msgs.splice(0,room.msgs.length-500);
   room.t=Math.max(room.t,r.created_at);
-  if(r.pubkey!==myPk&&!(mRoom===room.id&&mScreen==='room'&&$('#msgView').classList.contains('open')))room.unread++;
+  const seen=mRoom===room.id&&mScreen==='room'&&$('#msgView').classList.contains('open');
+  if(r.pubkey!==myPk&&!seen)room.unread++;
+  if(r.pubkey!==myPk&&!m.sys&&r.created_at>=now-120&&(document.hidden||!seen))notifyMsg(room,m);
   M.since=Math.floor(Date.now()/1000);saveM();msgDraw();msgDot();
 }
 function wrapTo(ev,p,exp){
@@ -1055,13 +1090,15 @@ async function msgSend(room,text,ai,x={}){
   onWrap(wraps.find(w=>w[0]===myPk)[1]);
   const res=await Promise.allSettled(wraps.flatMap(w=>pool.publish(relays(),w[1])));
   if(!res.some(r=>r.status==='fulfilled'))toast("Message non envoyé : aucun relais n'a répondu. Réessaie.");
+  else if(!(x.tags||[]).some(t=>t[0]==='sys'))pushNotify(room,'msg');
 }
 // Le plus rapide d'abord : Groq, puis Pollinations (modèle rapide), puis le mode gratuit, puis Google.
 async function quickAI(sysTxt,user){
   const msgs=[{role:'system',content:sysTxt},{role:'user',content:user}];
-  const oa=async(url,h,b)=>{try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({...b,messages:msgs})});if(!r.ok)return'';const c=(((await r.json()).choices[0].message.content)||'').trim();return POLBROKE.test(c)?'':c}catch(e){return''}};
+  const oa=async(url,h,b)=>{try{const r=await fetchT(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({...b,messages:msgs})});if(!r.ok)return'';const c=(((await r.json()).choices[0].message.content)||'').trim();return POLBROKE.test(c)?'':c}catch(e){return''}};
   let t='';
   if(S.groq)t=await oa(GROQ,{Authorization:'Bearer '+S.groq},{model:'openai/gpt-oss-120b',reasoning_effort:'low'});
+  if(!t&&!S.groq)t=await oa(TURBO,{},{model:'openai/gpt-oss-120b',reasoning_effort:'low',max_tokens:1500});
   if(!t&&hasPol())t=await oa(polURL('/v1/chat/completions'),polH(),{model:'openai/gpt-5.4-nano',reasoning_effort:'low',max_tokens:1500});
   if(!t)t=await oa(FREE,{},{model:'openai-fast',seed:Math.floor(Math.random()*1e9)});
   if(!t&&S.key){try{const[r]=await gfetch('generateContent',{system_instruction:{parts:[{text:sysTxt}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{thinkingConfig:{thinkingLevel:'low'}}},undefined,models());const j=await r.json();t=((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(x=>x.text||'').join('').trim()}catch(e){}}
@@ -1072,17 +1109,20 @@ const mWait=new Set();
 // En groupe, MOUNS fait ses recherches lui-même (outils gratuits), du plus rapide au plus fiable.
 async function groupAI(user){
   const base=[{role:'system',content:GROUP_SYS+RSYS},{role:'user',content:user}];
-  for(const pr of [S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],hasPol()&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-5.4-nano'],[FREE,{},'openai-fast']].filter(Boolean)){
-    const src=[];try{const t=await toolChat(pr,base.slice(),null,null,src);if(t){const l=uniqSrc(src.map(x=>x.pic?{t:x.t,u:x.page}:x)).slice(0,3);return t+(l.length?'\n\nSources : '+l.map(x=>x.u).join(' · '):'')}}catch(e){}
+  const end=Date.now()+35000;
+  for(const pr of [S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],!S.groq&&[TURBO,{},'openai/gpt-oss-120b'],hasPol()&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-5.4-nano'],[FREE,{},'openai-fast']].filter(Boolean)){
+    if(Date.now()>end)break;
+    const src=[],ac=new AbortController();try{const t=await race(toolChat(pr,base.slice(),ac.signal,null,src),end-Date.now(),'');ac.abort();if(t&&!NOWEB.test(t)){const l=uniqSrc(src.map(x=>x.pic?{t:x.t,u:x.page}:x)).slice(0,3);return t+(l.length?'\n\nSources : '+l.map(x=>x.u).join(' · '):'')}}catch(e){}
   }
-  return quickAI(GROUP_SYS,user);
+  return quickAI(GROUP_SYS+(LIVE||''),user);
 }
 const asText=m=>m.file?(m.file.voice?'[message vocal]':`[fichier : ${m.file.name||m.file.mime}]`):m.text;
 async function mounsReply(room){
+  if(mWait.has(room.id))return;
   mWait.add(room.id);msgDraw();
   try{
     const hist=room.msgs.filter(m=>!m.sys).slice(-20).map(m=>`${m.ai?'MOUNS':nameOf(m.from)} : ${asText(m)}`).join('\n');
-    const t=await groupAI(hist);mWait.delete(room.id);if(t)await msgSend(room,t,true);
+    let t=await race(groupAI(hist),60000,'');t=String(t||'').replace(/^\s*@?mouns\b\s*[:,]?\s*/i,'').trim();mWait.delete(room.id);if(t)await msgSend(room,t,true);else toast('MOUNS met trop de temps. Réessaie.');
   }finally{mWait.delete(room.id);msgDraw()}
 }
 // --- Fichiers, photos, vidéos et messages vocaux : chiffrés dans le téléphone, puis stockés chiffrés ---
@@ -1176,11 +1216,11 @@ function applyInvite(){
 }
 const hue=pk=>parseInt(pk.slice(0,6),16)%360;
 function msgDot(){const u=Object.values(M.rooms).some(r=>r.unread);$('#msgDot').hidden=!u;$('#menuDot').hidden=!u}
-const timeOf=s=>new Date(s*1000).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const timeOf=s=>{const d=new Date(s*1000),n=new Date(),h=d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});if(d.toDateString()===n.toDateString())return h;const y=new Date(n-864e5);return(d.toDateString()===y.toDateString()?'hier':d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'}))+' '+h};
 function msgDraw(){
   if(!$('#msgView').classList.contains('open'))return;
   const b=$('#mBody');if(!M.nsec)mScreen='setup';
-  $('#mForm').hidden=mScreen!=='room';$('#mMe').hidden=$('#mNew').hidden=!M.nsec||mScreen==='room'||mScreen==='info';$('#mInfo').hidden=mScreen!=='room';$('#gvBar').hidden=!(gv&&mScreen==='room');
+  $('#mForm').hidden=mScreen!=='room';$('#mMe').hidden=$('#mNew').hidden=!M.nsec||mScreen==='room'||mScreen==='info';$('#mInfo').hidden=mScreen!=='room';{const r=mScreen==='room'&&M.rooms[mRoom];$('#mCallA').hidden=$('#mCallV').hidden=!(r&&r.members.length<=5)}$('#gvBar').hidden=!(gv&&mScreen==='room');
   $('#mTitle').textContent=mScreen==='room'?roomName(M.rooms[mRoom]):mScreen==='info'?'Infos de la discussion':mScreen==='me'?'Mon profil':mScreen==='new'?'Nouvelle discussion':'Messages';
   if(mScreen==='setup'){
     const inv=pendingInvite();
@@ -1194,13 +1234,14 @@ function msgDraw(){
     $('#mBackup').onclick=e=>copy(M.nsec,e.target);
     $('#mShare').onclick=e=>invite(e.target);
   }else if(mScreen==='new'){
-    b.innerHTML=`<div class="card"><b>Ajouter un contact</b><input id="cCode" placeholder="Code ami (npub1…)" autocomplete="off" spellcheck="false"><input id="cName" maxlength="40" placeholder="Son prénom"><button class="big ghost" id="cAdd">Ajouter</button></div><div class="card"><b>Choisir avec qui parler</b>${M.contacts.map(c=>`<label class="pick"><input type="checkbox" value="${esc(c.pk)}"> ${esc(c.name)}</label>`).join('')||'<p class="hint">Ajoute d\'abord un contact.</p>'}<input id="gName" maxlength="60" placeholder="Nom du groupe (si plusieurs amis)"><button class="big" id="cStart">Commencer</button></div>`;
-    $('#cAdd').onclick=()=>{let pk;try{const d=NT.nip19.decode($('#cCode').value.trim());if(d.type!=='npub')throw 0;pk=d.data}catch(e){toast('Code ami invalide : il commence par npub1.');return}const n=$('#cName').value.trim()||'Ami';if(pk===myPk){toast("C'est ton propre code.");return}M.contacts=M.contacts.filter(c=>c.pk!==pk).concat({pk,name:n});saveM();msgDraw();toast(n+' ajouté.')};
+    b.innerHTML=`<div class="card"><b>Ajouter un ami</b><p class="hint">Le plus simple : envoie-lui ton lien. Quand il l'ouvre, vous êtes connectés.</p><button class="big" id="cInv">📤 Envoyer mon lien d'invitation</button></div><div class="card"><b>Ou colle son lien / code</b><input id="cCode" placeholder="Lien ou code ami (npub1…)" autocomplete="off" spellcheck="false"><input id="cName" maxlength="40" placeholder="Son prénom"><button class="big ghost" id="cAdd">Ajouter</button></div><div class="card"><b>Choisir avec qui parler</b>${M.contacts.map(c=>`<label class="pick"><input type="checkbox" value="${esc(c.pk)}"> ${esc(c.name)}</label>`).join('')||'<p class="hint">Ajoute d\'abord un contact.</p>'}<input id="gName" maxlength="60" placeholder="Nom du groupe (si plusieurs amis)"><button class="big" id="cStart">Commencer</button></div>`;
+    $('#cAdd').onclick=()=>{let pk;try{const raw=$('#cCode').value.trim(),d=NT.nip19.decode((raw.match(/npub1[02-9ac-hj-np-z]+/)||[raw])[0]);if(d.type!=='npub')throw 0;pk=d.data}catch(e){toast('Code ami invalide : il commence par npub1.');return}const n=$('#cName').value.trim()||decodeURIComponent((raw.match(/[&?]n=([^&]*)/)||[])[1]||'')||'Ami';if(pk===myPk){toast("C'est ton propre code.");return}M.contacts=M.contacts.filter(c=>c.pk!==pk).concat({pk,name:n});saveM();msgDraw();toast(n+' ajouté.')};
+    $('#cInv').onclick=e=>invite(e.target);
     $('#cStart').onclick=()=>{const sel=[...b.querySelectorAll('.pick input:checked')].map(x=>x.value);if(!sel.length){toast('Choisis au moins un contact.');return}const r=ensureRoom([myPk,...sel],sel.length>1?($('#gName').value.trim()||'Groupe'):'');saveM();mRoom=r.id;mScreen='room';msgDraw()};
   }else if(mScreen==='room'){
-    const r=M.rooms[mRoom];r.unread=0;saveM();msgDot();
+    const r=M.rooms[mRoom];r.unread=0;r.missed=0;saveM();msgDot();
     const unknown=r.members.filter(p=>p!==myPk&&!M.contacts.some(c=>c.pk===p));
-    b.innerHTML='<p class="hint">Chiffré de bout en bout, photos et fichiers compris (stockés chiffrés sur nostr.download). Avec @MOUNS, les 20 derniers messages partent chez un fournisseur IA (Groq, Pollinations ou Google).</p>'+(r.ttl?`<p class="hint">⏱️ Messages éphémères : effacés après ${ttlName(r.ttl)}.</p>`:'')+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button></div></div>`:'')+(r.msgs.map((m,i)=>m.sys?`<p class="msys">${esc(m.text)}</p>`:`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}">${m.from!==myPk||m.ai?`<small>${m.ai?'MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}<div class="b">${m.file?fileHtml(m,i):esc(m.text).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u.length>42?u.slice(0,42)+'…':u}</a>`)}</div><small>${timeOf(m.at)}${m.exp?' · ⏱️':''}${m.ai?` <button type="button" class="mspk" data-say="${i}" aria-label="Écouter MOUNS">🔊</button>`:''}</small></div>`).join('')+(mWait.has(r.id)?'<div class="mm ai"><div class="b"><span class="dots"><i></i><i></i><i></i></span> MOUNS écrit…</div></div>':'')||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
+    b.innerHTML='<p class="hint">Chiffré de bout en bout, photos et fichiers compris (stockés chiffrés sur nostr.download). Avec @MOUNS, les 20 derniers messages partent chez un fournisseur IA (Groq, Pollinations ou Google).</p>'+(r.ttl?`<p class="hint">⏱️ Messages éphémères : effacés après ${ttlName(r.ttl)}.</p>`:'')+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button></div></div>`:'')+(r.msgs.map((m,i)=>m.sys?`<p class="msys${m.miss?' miss':''}">${esc(m.text)}${m.call?' · '+timeOf(m.at):''}</p>`:`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}">${m.from!==myPk||m.ai?`<small>${m.ai?'MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}<div class="b">${m.file?fileHtml(m,i):esc(m.text).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u.length>42?u.slice(0,42)+'…':u}</a>`)}</div><small>${timeOf(m.at)}${m.exp?' · ⏱️':''}${m.ai?` <button type="button" class="mspk" data-say="${i}" aria-label="Écouter MOUNS">🔊</button>`:''}</small></div>`).join('')+(mWait.has(r.id)?'<div class="mm ai"><div class="b"><span class="dots"><i></i><i></i><i></i></span> MOUNS écrit…</div></div>':'')||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
     const ua=$('#uAdd');if(ua)ua.onclick=()=>{for(const p of unknown){const n=(prompt('Prénom de ce contact ?',(M.names||{})[p]||'')||'').trim();if(n)M.contacts.push({pk:p,name:n})}saveM();msgDraw()};
     const ub=$('#uBlock');if(ub)ub.onclick=()=>{M.blocked.push(...unknown);delete M.rooms[mRoom];mRoom=null;mScreen='list';saveM();msgDraw()};
     b.querySelectorAll('[data-f]').forEach(el=>{const m=r.msgs[+el.dataset.f];if(m&&m.file)getFile(m.file).then(u=>{el.src=u}).catch(()=>el.replaceWith(Object.assign(document.createElement('span'),{className:'hint',textContent:'Fichier expiré ou introuvable.'})))});
@@ -1219,10 +1260,32 @@ function msgDraw(){
     $('#rSpeak').onchange=e=>{r.speak=e.target.checked;saveM()};
     $('#rDel').onclick=()=>{if(!confirm('Supprimer cette discussion de ton téléphone ?'))return;delete M.rooms[mRoom];mRoom=null;mScreen='list';saveM();msgDraw()};
   }else{
-    const rooms=Object.values(M.rooms).sort((x,y)=>y.t-x.t);
-    b.innerHTML=rooms.map(r=>{const l=r.msgs.at(-1),o=r.members.filter(p=>p!==myPk),g=o.length>1;return `<button class="room" data-r="${esc(r.id)}"><span class="av2" style="background:${g?'var(--green)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span><div><b>${esc(roomName(r))}</b><span>${l?esc((l.ai?'MOUNS : ':'')+(l.file?(l.file.voice?'🎤 Message vocal':'📎 '+(l.file.name||'Fichier')):l.text)):'Nouvelle discussion'}</span></div><i class="rt">${l?timeOf(l.at):''}${r.unread?`<em>${r.unread}</em>`:''}</i></button>`}).join('')||`<div class="card"><b>Commence à discuter</b><p class="hint">Envoie ton lien d'invitation à un ami : en l'ouvrant, il arrive directement dans ta discussion. Tout est chiffré.</p><button class="big" id="eInvite">Inviter un ami</button><button class="big ghost" id="eAdd">J'ai un code ami</button></div>`;
+    daily();
+    // chaque ami a sa ligne, même sans discussion ; les groupes affichent tous les prénoms
+    for(const c of M.contacts)if(!M.blocked.includes(c.pk))ensureRoom([myPk,c.pk]);
+    const all=Object.values(M.rooms).sort((x,y)=>(y.t||0)-(x.t||0)),q=(mFind||'').toLowerCase();
+    const rooms=all.filter(r=>!q||roomName(r).toLowerCase().includes(q)||r.members.some(p=>nameOf(p).toLowerCase().includes(q)));
+    const tab=mTab||'all',shown=rooms.filter(r=>tab==='all'||(tab==='g'?r.members.length>2:r.members.length===2));
+    const dd=dayN(),cs=M.daily||{},ch=CHAL[dd%CHAL.length];
+    const ico=(k,i,t)=>`<button type="button" class="qa" data-a="${k}" aria-label="${t}">${i}</button>`;
+    const row=r=>{const l=r.msgs.at(-1),o=r.members.filter(p=>p!==myPk),g=o.length>1,st=streak(r),hg=st&&!sentToday(r);
+      const sub=g?o.map(nameOf).join(', '):l?(l.from===myPk&&!l.sys?'Toi : ':'')+(l.ai?'MOUNS : ':'')+(l.file?(l.file.voice?'🎤 Message vocal':'📎 '+(l.file.name||'Fichier')):l.text):'Dis-lui bonjour 👋';
+      return `<div class="room${r.unread?' new':''}" data-r="${esc(r.id)}"><span class="av2${r.unread?' ring':''}" style="background:${g?'linear-gradient(135deg,#1f9d55,#0e7490)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span><div class="rinfo"><b>${esc(roomName(r))}${st>1?` <i class="fire">🔥${st}${hg?'⏳':''}</i>`:''}</b><span>${esc(sub)}</span><small>${l?timeOf(l.at):''}${r.unread?` · <em>${r.unread} nouveau${r.unread>1?'x':''}</em>`:''}${r.missed?` · <i class="miss">📵 ${r.missed}</i>`:''}</small></div><div class="qas">${ico('w','💬','Écrire')}${o.length<=4?ico('a','📞','Appeler')+ico('v','📹','Appel vidéo'):''}${ico('f','📎','Envoyer un fichier')}</div></div>`};
+    b.innerHTML=`<div class="dcard"><div class="dtop"><b>🦊 Défi du jour</b><span class="dstreak" title="Jours d'affilée sur MOUNS">🔥 ${cs.n||1} jour${(cs.n||1)>1?'s':''}</span></div><p>${esc(ch)}</p><div class="tools"><button class="tb run" id="dGo">Lancer le défi à un ami</button><button class="tb" id="dAi">Demander à MOUNS</button></div>${hourglass(all)}</div>
+<input id="mFind" class="mfind" placeholder="🔎 Chercher un ami ou un groupe" value="${esc(mFind||'')}" autocomplete="off">
+<div class="mtabs">${[['all','Tout'],['f','Amis'],['g','Groupes']].map(([k,t])=>`<button type="button" data-t="${k}" class="${tab===k?'on':''}">${t}</button>`).join('')}<button type="button" id="mGrp">＋ Groupe</button></div>
+<div class="room mouns" id="mAiRow"><span class="av2">🦊</span><div class="rinfo"><b>MOUNS AI</b><span>Ton IA : pose une question, crée une image, une vidéo…</span></div><div class="qas"><button type="button" class="qa">💬</button></div></div>`
+      +(shown.map(row).join('')||(all.length?'<p class="hint">Personne ici pour le moment.</p>':`<div class="card"><b>Commence à discuter</b><p class="hint">Envoie ton lien d'invitation à un ami : en l'ouvrant, il arrive directement dans ta discussion. Tout est chiffré.</p><button class="big" id="eInvite">Inviter un ami</button><button class="big ghost" id="eAdd">J'ai un code ami</button></div>`));
     const ei=$('#eInvite');if(ei){ei.onclick=e=>invite(e.target);$('#eAdd').onclick=()=>{mScreen='new';msgDraw()}}
-    b.querySelectorAll('[data-r]').forEach(x=>x.onclick=()=>{mRoom=x.dataset.r;mScreen='room';msgDraw()});
+    const f=$('#mFind');f.oninput=()=>{mFind=f.value;const p=f.selectionStart;msgDraw();const g=$('#mFind');g.focus();g.setSelectionRange(p,p)};
+    b.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{mTab=x.dataset.t;msgDraw()});
+    $('#mGrp').onclick=()=>{mScreen='new';msgDraw()};
+    $('#mAiRow').onclick=()=>closeL();
+    $('#dGo').onclick=()=>{mDraft='🦊 Défi du jour : '+ch;toast('Choisis un ami 👇 le défi est prêt à envoyer.')};
+    $('#dAi').onclick=()=>{closeL();setTimeout(()=>{const i=$('#inp');if(i){i.value=ch;i.focus()}},300)};
+    b.querySelectorAll('.room[data-r]').forEach(x=>x.onclick=e=>{const a=(e.target.closest('[data-a]')||{}).dataset?.a||'w';mRoom=x.dataset.r;mScreen='room';msgDraw();
+      if(a==='a')startCall(false);else if(a==='v')startCall(true);else if(a==='f')$('#mFile').click();
+      else if(mDraft){$('#mInp').value=mDraft;mDraft='';$('#mInp').focus()}});
   }
 }
 $('#bMsg').onclick=async()=>{goL('#msgView');mScreen='list';mRoom=null;$('#mBody').innerHTML='<p class="hint">Chargement…</p>';try{await msgStart()}catch(e){$('#mBody').innerHTML=`<p class="err">${esc(e.message)}</p>`;return}applyInvite();msgDraw()};
@@ -1250,18 +1313,51 @@ const normDate=x=>{x=String(x||'').trim();let m=x.match(/^(\d{4})[-\/.](\d{1,2})
 const daysLeft=d=>{if(!d)return null;const t=new Date();t.setHours(12,0,0,0);return Math.round((new Date(d+'T12:00:00')-t)/864e5)};
 const papDue=()=>PAP.filter(p=>{const n=daysLeft(p.date);return n!==null&&n<=60}).length;
 function papChip(p){const n=daysLeft(p.date);if(n===null)return '<i class="pc">Sans date</i>';const d=new Date(p.date+'T12:00:00').toLocaleDateString('fr-FR');return n<0?`<i class="pc bad">Expiré le ${d}</i>`:n<=60?`<i class="pc warn">${n?'Dans '+n+' j':"Aujourd'hui"} · ${d}</i>`:`<i class="pc ok">Valable · ${d}</i>`}
+// --- Dépenses fixes : tout ce qu'on paie chaque mois, le total, et MOUNS pour payer moins ---
+const FIX=[['🏠 Logement','#6d4aff',[['loyer','Loyer ou crédit maison','🏠'],['charges','Charges de copropriété','🏢'],['elec','Électricité','⚡'],['gaz','Gaz','🔥'],['eau','Eau','💧'],['habit','Assurance habitation','🛡️'],['fonc','Taxe foncière (par mois)','🧾']]],
+ ['📱 Téléphone et internet','#0ea5e9',[['mobile','Forfait mobile','📱'],['box','Box internet','🌐'],['mobile2','Forfait de la famille','👨‍👩‍👧']]],
+ ['🚗 Voiture et transport','#f59e0b',[['autocr','Crédit ou LOA voiture','🚗'],['autoas','Assurance voiture','🛡️'],['carbu','Carburant','⛽'],['peage','Péage et parking','🅿️'],['tc','Transports en commun','🚌'],['moto','Assurance moto / scooter','🛵']]],
+ ['🎬 Streaming et musique','#e11d48',[['netflix','Netflix','N'],['disney','Disney+','D+'],['prime','Prime Video / Amazon Prime','P'],['canal','Canal+','C+'],['dazn','DAZN','DZ'],['bein','beIN Sports','bS'],['spotify','Spotify','♫'],['deezer','Deezer','♪'],['apple','Apple Music / TV+','A'],['ytp','YouTube Premium','▶']]],
+ ['🎮 Jeux et logiciels','#22c55e',[['gamepass','Xbox Game Pass','🎮'],['psplus','PlayStation Plus','🎮'],['cloud','iCloud / Google One','☁️'],['office','Microsoft 365','💼'],['ia','Abonnement IA','🤖']]],
+ ['🏥 Santé et famille','#14b8a6',[['mutuelle','Mutuelle','🏥'],['creche','Crèche / garde','🧸'],['cantine','Cantine','🍽️'],['pension','Pension','🤝'],['animal','Animaux (assurance, croquettes)','🐾']]],
+ ['💳 Banque et crédits','#64748b',[['banque','Frais bancaires','🏦'],['credit','Crédit conso','💳'],['emprunt','Assurance emprunteur','📑'],['epargne','Épargne programmée','🐷']]],
+ ['🛒 Vie courante','#a855f7',[['courses','Courses','🛒'],['sport','Salle de sport','🏋️'],['coiffeur','Coiffeur / beauté','💇'],['sorties','Sorties et restos','🍕'],['presse','Presse / magazines','📰']]]];
+const FIXX=Object.fromEntries(FIX.flatMap(([c,col,l])=>l.map(([k,n,i])=>[k,{n,i,col,c}])));
+let FX=LS.get('fixes',{}),papTab='pap';const saveFX=()=>LS.set('fixes',FX);
+const eur2=v=>(+v||0).toLocaleString('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:2});
+const fixItem=k=>FIXX[k]||{n:(FX[k]||{}).n||'Autre dépense',i:'➕',col:'#94a3b8',c:'Autre'};
+function fixAmount(k){const it=fixItem(k),cur=FX[k]&&FX[k].v;const v=prompt(`Combien tu paies par mois pour « ${it.n} » ? (0 pour retirer)`,cur?String(cur).replace('.',','):'');if(v===null)return;const n=parseFloat(String(v).replace(',','.').replace(/[^\d.]/g,''));if(!n){delete FX[k]}else FX[k]={...(FX[k]||{}),v:Math.round(n*100)/100};saveFX();papDraw()}
+function fixDraw(b){
+  const act=Object.keys(FX).filter(k=>FX[k]&&FX[k].v>0).sort((a,c)=>FX[c].v-FX[a].v),tot=act.reduce((t,k)=>t+FX[k].v,0);
+  const tile=(it)=>`<span class="btile" style="background:${it.col}">${esc(it.i)}</span>`;
+  b.innerHTML=`<div class="btot"><span>Mes dépenses par mois</span><b>${eur2(tot)}</b><small>soit ${eur2(tot*12)} par an · ${act.length} dépense${act.length>1?'s':''}</small>${act.length?`<div class="bbar">${act.slice(0,8).map(k=>`<i style="width:${FX[k].v/tot*100}%;background:${fixItem(k).col}" title="${esc(fixItem(k).n)}"></i>`).join('')}</div><button class="big" id="bSave">🦊 MOUNS, trouve-moi des économies</button>`:''}</div>`
+   +(act.length?`<p class="label">Mes dépenses</p>`+act.map(k=>{const it=fixItem(k);return `<div class="brow">${tile(it)}<button class="bname" data-amt="${k}"><b>${esc(it.n)}</b><span>${eur2(FX[k].v)} / mois · ${Math.round(FX[k].v/tot*100)} %</span></button><button class="tb" data-less="${k}" aria-label="Payer moins">💡</button><button class="tb" data-cut="${k}" aria-label="Résilier">✂️</button></div>`}).join(''):'<p class="hint">Touche ce que tu paies chaque mois, entre le montant, et vois tout de suite combien part chaque mois. MOUNS cherche ensuite comment payer moins.</p>')
+   +FIX.map(([c,col,l])=>`<p class="label">${c}</p><div class="bgrid">${l.map(([k,n,i])=>`<button class="bchip${FX[k]&&FX[k].v?' on':''}" data-amt="${k}">${tile({col,i})}<span>${esc(n)}</span>${FX[k]&&FX[k].v?`<em>${eur2(FX[k].v)}</em>`:''}</button>`).join('')}</div>`).join('')
+   +`<button class="big ghost" id="bOther">➕ Autre dépense</button><p class="hint">Tes montants restent dans ce téléphone. Ils partent chez ton fournisseur IA seulement quand tu demandes à MOUNS de t'aider.</p>`;
+  b.querySelectorAll('[data-amt]').forEach(x=>x.onclick=()=>fixAmount(x.dataset.amt));
+  $('#bOther').onclick=()=>{const n=(prompt('Nom de la dépense ? (ex. : abonnement presse, cours de boxe…)')||'').trim().slice(0,60);if(!n)return;const k='x'+Date.now().toString(36);FX[k]={n,v:0};fixAmount(k)};
+  const ask=(k,what)=>{const it=fixItem(k),v=eur2(FX[k].v);modAsk(['','',what==='less'?`Je paie ${v} par mois pour « ${it.n} » en France. Trouve-moi comment payer moins : les offres actuelles moins chères ou équivalentes (prix exacts et sources), les promos et réductions possibles, ce que je peux négocier, et combien j'économiserais par an. Donne le contact du service client et prépare le message de demande de réduction prêt à envoyer.`:`Je veux résilier « ${it.n} » (je paie ${v} par mois) en France. Donne le moyen le plus simple et le plus rapide (bouton en ligne, appli, téléphone ou lettre), le préavis, les frais éventuels, le contact exact du service résiliation, et prépare la lettre ou le mail de résiliation prêt à envoyer.`,1])};
+  b.querySelectorAll('[data-less]').forEach(x=>x.onclick=()=>ask(x.dataset.less,'less'));
+  b.querySelectorAll('[data-cut]').forEach(x=>x.onclick=()=>ask(x.dataset.cut,'cut'));
+  const sv=$('#bSave');if(sv)sv.onclick=()=>modAsk(['','',`Voici toutes mes dépenses mensuelles en France (total ${eur2(tot)} par mois) :\n${act.map(k=>'- '+fixItem(k).n+' : '+eur2(FX[k].v)).join('\n')}\n\nAnalyse-les comme un expert en économies : pour chaque poste, dis si je paie trop cher par rapport aux offres actuelles et propose le meilleur plan (offre moins chère, promo, négociation, aide ou réduction à laquelle j'ai peut-être droit, résiliation). Classe par économie annuelle, donne le total que je peux économiser par an, et prépare les messages de résiliation ou de demande de réduction pour les 3 plus grosses économies.`,1]);
+}
 function papDraw(){
   const b=$('#pBody');
+  if(!papEdit){const t=`<div class="ptabs"><button data-pt="pap" class="${papTab==='pap'?'on':''}">📄 Mes papiers</button><button data-pt="fix" class="${papTab==='fix'?'on':''}">💶 Mes dépenses du mois</button></div>`;
+    if(papTab==='fix'){fixDraw(b);b.insertAdjacentHTML('afterbegin',t)}
+    setTimeout(()=>b.querySelectorAll('[data-pt]').forEach(x=>x.onclick=()=>{papTab=x.dataset.pt;papDraw();b.scrollTop=0}));
+    if(papTab==='fix')return;
+  }
   if(papEdit){
     const e=papEdit;
-    b.innerHTML=`<div class="card"><b>${e.id?'Modifier':'Nouveau papier'}</b>${e.hint?`<p class="hint">${esc(e.hint)}</p>`:''}<label for="pName">Nom</label><input id="pName" value="${esc(e.name||'')}" placeholder="Ex. : Passeport de Mounir"><label for="pKind">Type</label><select id="pKind">${Object.entries(KINDS).map(([k,v])=>`<option value="${k}"${k===(e.kind||'other')?' selected':''}>${v}</option>`).join('')}</select><label for="pDate">Date de fin ou d'échéance</label><input id="pDate" type="date" value="${esc(e.date||'')}"><label for="pNote">Note</label><input id="pNote" value="${esc(e.note||'')}" placeholder="Ex. : renouveler en mairie, préavis d'un mois…"><button class="big" id="pSave">Enregistrer</button>${e.id?'<button class="big red" id="pDel">Supprimer</button>':''}<button class="big ghost" id="pNo">Annuler</button></div>`;
-    $('#pSave').onclick=()=>{const n=$('#pName').value.trim();if(!n){toast('Donne un nom au papier.');return}const v={id:e.id||Date.now().toString(36),name:n.slice(0,80),kind:$('#pKind').value,date:$('#pDate').value,note:$('#pNote').value.trim().slice(0,200)},i=PAP.findIndex(x=>x.id===v.id);if(i>=0)PAP[i]=v;else PAP.push(v);savePap();papEdit=null;papDraw();if(!cur.msgs.length)render()};
+    b.innerHTML=`<div class="card"><b>${e.id?'Modifier':'Nouveau papier'}</b>${e.hint?`<p class="hint">${esc(e.hint)}</p>`:''}<label for="pName">Nom</label><input id="pName" value="${esc(e.name||'')}" placeholder="Ex. : Passeport de Mounir"><label for="pKind">Type</label><select id="pKind">${Object.entries(KINDS).map(([k,v])=>`<option value="${k}"${k===(e.kind||'other')?' selected':''}>${v}</option>`).join('')}</select><label for="pDate">Date de fin ou d'échéance</label><input id="pDate" type="date" value="${esc(e.date||'')}"><label for="pUrl">Lien de résiliation ou du service (facultatif)</label><input id="pUrl" type="url" value="${esc(e.url||'')}" placeholder="https://…"><label for="pNote">Note</label><input id="pNote" value="${esc(e.note||'')}" placeholder="Ex. : renouveler en mairie, préavis d'un mois…"><button class="big" id="pSave">Enregistrer</button>${e.id?'<button class="big red" id="pDel">Supprimer</button>':''}<button class="big ghost" id="pNo">Annuler</button></div>`;
+    $('#pSave').onclick=()=>{const n=$('#pName').value.trim();if(!n){toast('Donne un nom au papier.');return}const v={id:e.id||Date.now().toString(36),name:n.slice(0,80),kind:$('#pKind').value,date:$('#pDate').value,note:$('#pNote').value.trim().slice(0,200),url:/^https:\/\//.test($('#pUrl').value.trim())?$('#pUrl').value.trim().slice(0,300):''},i=PAP.findIndex(x=>x.id===v.id);if(i>=0)PAP[i]=v;else PAP.push(v);savePap();papEdit=null;papDraw();if(!cur.msgs.length)render()};
     const del=$('#pDel');if(del)del.onclick=()=>{if(!confirm('Supprimer « '+e.name+' » ?'))return;PAP=PAP.filter(x=>x.id!==e.id);savePap();papEdit=null;papDraw();if(!cur.msgs.length)render()};
     $('#pNo').onclick=()=>{papEdit=null;papDraw()};return;
   }
   const list=[...PAP].sort((a,c)=>(a.date||'9')<(c.date||'9')?-1:1);
-  b.innerHTML=`<div class="pact"><button id="pPhoto">📷<b>Papier ou ticket</b><span>en photo</span></button><button id="pHand">✍️<b>Ajouter</b><span>à la main</span></button><button id="pMail">✉️<b>Courrier</b><span>expliqué simplement</span></button><button id="pStop">✂️<b>Résilier</b><span>un abonnement</span></button></div><p class="label">Mes papiers${PAP.length?' · '+PAP.length:''}</p>`
-    +(list.map(p=>`<div class="pap"><div><b>${KINDS[p.kind]?KINDS[p.kind].split(' ')[0]:'📄'} ${esc(p.name)}</b>${papChip(p)}${p.note?`<span>${esc(p.note)}</span>`:''}</div>${p.date?`<button class="tb" data-ics="${esc(p.id)}">Rappel</button><button class="tb" data-renew="${esc(p.id)}">${p.kind==='warranty'?'Garantie':p.kind==='sub'?'Résilier':'Renouveler'}</button>`:''}<button class="tb" data-ed="${esc(p.id)}">Modifier</button></div>`).join('')||`<div class="card"><p class="hint">Ajoute ta carte d'identité, ton passeport, ton permis, ton assurance ou un ticket de caisse : Papio te prévient avant la date limite.</p></div>`)
+  b.innerHTML=`<div class="ptabs"><button data-pt="pap" class="on">📄 Mes papiers</button><button data-pt="fix">💶 Mes dépenses du mois</button></div><div class="pact"><button id="pPhoto">📷<b>Papier ou ticket</b><span>en photo</span></button><button id="pHand">✍️<b>Ajouter</b><span>à la main</span></button><button id="pMail">✉️<b>Courrier</b><span>expliqué simplement</span></button><button id="pStop">✂️<b>Résilier</b><span>un abonnement</span></button></div><p class="label">Mes papiers${PAP.length?' · '+PAP.length:''}</p>`
+    +(list.length?`<div class="ptools"><label>⏰ Rappel <select id="pLead">${[[1,'1 jour'],[3,'3 jours'],[7,'7 jours'],[14,'2 semaines'],[30,'1 mois'],[60,'2 mois']].map(([v,l])=>`<option value="${v}"${(S.papLead||7)==v?' selected':''}>${l}</option>`).join('')} avant</select></label><button class="tb" id="pCsv">Exporter CSV</button><button class="tb" id="pPdf">PDF</button><button class="tb" id="pBak">💾 Sauvegarder</button><button class="tb" id="pRes">📥 Restaurer</button></div><table class="ptab"><thead><tr><th>Type</th><th>Nom</th><th>Expire</th><th>Jours</th><th></th></tr></thead><tbody>${list.map(p=>{const n=daysLeft(p.date),c=n===null?'':n<=3?'bad':n<=30?'warn':'ok';return `<tr class="${c}"><td>${KINDS[p.kind]?KINDS[p.kind].split(' ')[0]:'📄'}</td><td><b>${esc(p.name)}</b>${p.note?`<span>${esc(p.note)}</span>`:''}</td><td>${p.date?new Date(p.date+'T12:00:00').toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'2-digit'}):'—'}</td><td class="pd">${n===null?'—':n<0?'Expiré':n}</td><td class="pb">${p.date?`<button class="tb" data-ics="${esc(p.id)}" aria-label="Rappel">⏰</button>`:''}<button class="tb" data-stop="${esc(p.id)}" aria-label="${p.kind==='sub'?'Résilier':'Renouveler'}">${p.kind==='sub'?'✂️':p.kind==='warranty'?'🧾':'🔄'}</button><button class="tb" data-ed="${esc(p.id)}" aria-label="Modifier">✏️</button></td></tr>`}).join('')}</tbody></table>`:`<div class="card"><p class="hint">Ajoute ta carte d'identité, ton passeport, ton permis, ton assurance, une garantie ou un abonnement : Papio te prévient avant la date limite.</p><button class="tb" id="pRes">📥 Restaurer une sauvegarde</button></div>`)
     +(list.some(p=>p.date)?'<button class="big ghost" id="pAll">Tous les rappels dans mon agenda</button>':'')
     +`<p class="hint">Tes papiers restent dans ce téléphone. Une photo part seulement chez ton fournisseur IA pour lire le nom et la date ; elle n'est pas gardée.</p>`;
   $('#pPhoto').onclick=()=>$('#pFile').click();
@@ -1270,17 +1366,28 @@ function papDraw(){
   $('#pStop').onclick=()=>{closeL();setMode('chat');inp.value='Aide-moi à résilier un abonnement : le moyen le plus simple (bouton « résilier », en ligne ou lettre recommandée), le préavis, les frais éventuels, puis la lettre prête à envoyer. Mon abonnement : ';autosize();setTimeout(()=>{inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)},350)};
   b.querySelectorAll('[data-ed]').forEach(x=>x.onclick=()=>{papEdit={...PAP.find(p=>p.id===x.dataset.ed)};papDraw()});
   b.querySelectorAll('[data-ics]').forEach(x=>x.onclick=()=>papIcs(PAP.filter(p=>p.id===x.dataset.ics)));
-  b.querySelectorAll('[data-renew]').forEach(x=>x.onclick=()=>{const p=PAP.find(y=>y.id===x.dataset.renew),d=new Date(p.date+'T12:00:00').toLocaleDateString('fr-FR');modAsk(['','',p.kind==='warranty'?`Ma garantie « ${p.name} » se termine le ${d}. Explique-moi comment la faire jouer en cas de panne et quels sont mes droits.`:p.kind==='sub'?`Mon abonnement « ${p.name} » arrive à échéance le ${d}. Aide-moi à décider si je le garde et, si besoin, à le résilier (moyen le plus simple, préavis, lettre prête).`:`Aide-moi à renouveler : ${p.name} (${KINDS[p.kind].replace(/^\S+ /,'')}), qui expire le ${d}. Donne les démarches, les pièces à fournir, le prix, les délais actuels et le site officiel.`,1])});
+  const bak=$('#pBak');if(bak)bak.onclick=()=>{dl(JSON.stringify({papio:1,date:new Date().toISOString(),items:PAP},null,1),'papio-sauvegarde-'+new Date().toISOString().slice(0,10)+'.json','application/json');toast('Sauvegarde téléchargée : garde-la (Drive, mail…) pour la restaurer sur un autre téléphone.')};
+  $('#pRes').onclick=()=>{const i=Object.assign(document.createElement('input'),{type:'file',accept:'.json,application/json'});i.onchange=async()=>{try{const j=JSON.parse(await i.files[0].text()),items=(j&&j.papio&&Array.isArray(j.items))?j.items:null;if(!items)throw 0;
+    const ok=items.filter(p=>p&&p.id&&p.name).map(p=>({id:String(p.id).slice(0,40),name:String(p.name).slice(0,80),kind:KINDS[p.kind]?p.kind:'other',date:normDate(p.date),note:String(p.note||'').slice(0,200),url:/^https:\/\//.test(p.url||'')?String(p.url).slice(0,300):''}));
+    let n=0;for(const p of ok){const k=PAP.findIndex(x=>x.id===p.id);if(k>=0)PAP[k]=p;else{PAP.push(p);n++}}savePap();papDraw();toast(`Restauré : ${ok.length} papier${ok.length>1?'s':''} (${n} nouveau${n>1?'x':''}).`)}catch(e){toast("Ce fichier n'est pas une sauvegarde Papio.")}};i.click()};
+  const lead=$('#pLead');if(lead)lead.onchange=()=>{S.papLead=+lead.value;saveS()};
+  const csv=$('#pCsv');if(csv)csv.onclick=()=>{const c=v=>'"'+String(v??'').replace(/"/g,'""')+'"';dl('\ufeff'+[['Type','Nom','Date de fin','Jours restants','Note','Lien'],...list.map(p=>[KINDS[p.kind]?KINDS[p.kind].replace(/^\S+ /,''):'Autre',p.name,p.date,daysLeft(p.date)??'',p.note,p.url])].map(r=>r.map(c).join(';')).join('\r\n'),'papio.csv','text/csv')};
+  const pdf=$('#pPdf');if(pdf)pdf.onclick=()=>{const w=open('','_blank');if(!w){toast('Autorise les fenêtres pour exporter en PDF.');return}w.document.write(`<title>Papio – mes papiers</title><style>body{font:14px sans-serif;padding:20px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:8px;text-align:left}.bad{color:#c00;font-weight:bold}</style><h2>Mes papiers – ${new Date().toLocaleDateString('fr-FR')}</h2><table><tr><th>Type</th><th>Nom</th><th>Date de fin</th><th>Jours restants</th><th>Note</th></tr>${list.map(p=>{const n=daysLeft(p.date);return `<tr class="${n!==null&&n<=3?'bad':''}"><td>${esc(KINDS[p.kind]||'Autre')}</td><td>${esc(p.name)}</td><td>${p.date?new Date(p.date+'T12:00:00').toLocaleDateString('fr-FR'):'—'}</td><td>${n===null?'—':n<0?'Expiré':n}</td><td>${esc(p.note||'')}</td></tr>`}).join('')}</table>`);w.document.close();setTimeout(()=>w.print(),300)};
+  b.querySelectorAll('[data-stop]').forEach(x=>x.onclick=()=>{const p=PAP.find(y=>y.id===x.dataset.stop);if(p.kind!=='sub'){x.dataset.renew=p.id;return x.onclickRenew()}
+    const d=p.date?new Date(p.date+'T12:00:00').toLocaleDateString('fr-FR'):'';const t=`Objet : Résiliation de mon abonnement ${p.name}\n\nMadame, Monsieur,\n\nPar la présente, je vous informe de ma décision de résilier mon abonnement « ${p.name} »${d?`, arrivant à échéance le ${d}`:''}. Je vous remercie de bien vouloir prendre en compte cette résiliation à la prochaine échéance, de cesser tout prélèvement et de m'adresser une confirmation écrite.\n\nCordialement,\n${M.name||''}`;
+    navigator.clipboard.writeText(t).then(()=>toast('Lettre de résiliation copiée : colle-la dans un mail.'+(p.url?' Page de résiliation ouverte.':''))).catch(()=>toast('Copie impossible.'));if(p.url)open(p.url,'_blank','noopener')});
+  b.querySelectorAll('[data-renew],[data-stop]').forEach(x=>x.onclickRenew=()=>{const id=x.dataset.renew||x.dataset.stop;const p=PAP.find(y=>y.id===id),d=new Date(p.date+'T12:00:00').toLocaleDateString('fr-FR');modAsk(['','',p.kind==='warranty'?`Ma garantie « ${p.name} » se termine le ${d}. Explique-moi comment la faire jouer en cas de panne et quels sont mes droits.`:p.kind==='sub'?`Mon abonnement « ${p.name} » arrive à échéance le ${d}. Aide-moi à décider si je le garde et, si besoin, à le résilier (moyen le plus simple, préavis, lettre prête).`:`Aide-moi à renouveler : ${p.name} (${KINDS[p.kind].replace(/^\S+ /,'')}), qui expire le ${d}. Donne les démarches, les pièces à fournir, le prix, les délais actuels et le site officiel.`,1])});
   const all=$('#pAll');if(all)all.onclick=()=>papIcs(PAP.filter(p=>p.date));
 }
+setInterval(()=>{if($('#papio').classList.contains('open')&&!papEdit)papDraw()},3600000);
 // Rappels : un fichier agenda (.ics) avec alertes 2 mois et 2 semaines avant, sans serveur.
 function papIcs(items){
   const q=t=>String(t||'').replace(/[\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n'),ymd=d=>d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0'),stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
   const ev=items.map(p=>{const d=new Date(p.date+'T12:00:00'),e=new Date(d);e.setDate(e.getDate()+1);
-    return['BEGIN:VEVENT','UID:'+p.id+'@mouns-ai','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+ymd(d),'DTEND;VALUE=DATE:'+ymd(e),'SUMMARY:'+q('Papio : fin de '+p.name),'DESCRIPTION:'+q((p.note?p.note+' — ':'')+'Rappel créé par MOUNS AI.'),...[['P60D','2 mois'],['P14D','2 semaines']].flatMap(([t,l])=>['BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-'+t,'DESCRIPTION:'+q(p.name+' expire dans '+l),'END:VALARM']),'END:VEVENT'].join('\r\n')});
+    return['BEGIN:VEVENT','UID:'+p.id+'@mouns-ai','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+ymd(d),'DTEND;VALUE=DATE:'+ymd(e),'SUMMARY:'+q('Papio : fin de '+p.name),'DESCRIPTION:'+q((p.note?p.note+' — ':'')+'Rappel créé par MOUNS AI.'),...[['P'+(S.papLead||7)+'D',(S.papLead||7)+' jour'+((S.papLead||7)>1?'s':'')],['PT0S',"aujourd'hui"]].flatMap(([t,l])=>['BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-'+t,'DESCRIPTION:'+q(p.name+' expire dans '+l),'END:VALARM']),'END:VEVENT'].join('\r\n')});
   const fold=l=>{let o='',n=0;for(const ch of l){const k=new TextEncoder().encode(ch).length;if(n+k>74){o+='\r\n ';n=1}o+=ch;n+=k}return o};
   dl(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MOUNS AI//Papio//FR',...ev,'END:VCALENDAR'].join('\r\n').split('\r\n').map(fold).join('\r\n')+'\r\n',items.length>1?'papio-rappels.ics':'papio-rappel.ics','text/calendar');
-  toast("Ouvre le fichier téléchargé pour l'ajouter à ton agenda : alerte 2 mois puis 2 semaines avant.");
+  toast("Ouvre le fichier téléchargé pour l'ajouter à ton agenda : alerte '+(S.papLead||7)+' jour'+((S.papLead||7)>1?'s':'')+' avant, puis le jour même.");
 }
 const PAP_SYS='Tu lis la photo d\'un papier (document officiel, contrat, facture ou ticket de caisse). Réponds uniquement avec un objet JSON : {"nom": nom court et clair (ex. « Passeport de Mounir », « Lave-linge Bosch, Darty »), "type": "id", "passport", "permit", "vehicle", "insurance", "warranty", "sub" ou "other", "date_fin": date de fin de validité ou d\'échéance au format AAAA-MM-JJ, ou null si absente, "note": une phrase utile (où renouveler, préavis, numéro de contrat)}. Ticket de caisse ou facture d\'un produit neuf : type "warranty" et date_fin = date d\'achat + 2 ans (garantie légale de conformité), sauf garantie plus longue écrite. Carte d\'identité française délivrée entre 2004 et 2013 à un majeur : elle reste valable 5 ans après la date imprimée ; mets la vraie date et explique-le dans note. Ne recopie jamais un numéro de pièce d\'identité.';
 const jsonOf=t=>{const m=String(t).match(/\{[\s\S]*\}/);return JSON.parse(m?m[0]:t)};
@@ -1309,6 +1416,7 @@ $('#pFile').onchange=async e=>{
 $('#pBack').onclick=closeL;
 $('#bShare').onclick=e=>shareApp(e.target);
 if(!('Notification' in window))$('#sNotif').parentElement.hidden=true;
+for(const[id,k]of[['sNMsg','nMsg'],['sNCall','nCall']]){const el=$('#'+id);el.checked=S[k]!==false;el.onchange=async()=>{S[k]=el.checked;saveS();if(el.checked&&window.Notification&&Notification.permission!=='granted')await Notification.requestPermission();pushSetup()}}
 $('#sNotif').addEventListener('change',async e=>{if(!e.target.checked)return;const p=await Notification.requestPermission();if(p!=='granted'){e.target.checked=false;S.notif=false;saveS();toast('Notifications refusées : autorise-les dans les réglages du téléphone.')}});
 $('#bPapio').onclick=()=>{papEdit=null;papDraw();switchL('#papio')};
 // --- Quotidien : budget, démarches, travail ---
@@ -1333,13 +1441,14 @@ function budDraw(){
   const cats=Object.entries(by).sort((a,c)=>c[1]-a[1]),mName=new Date(budM+'-15T12:00:00').toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
   b.innerHTML=`<div class="bmon"><button class="ib" id="uPrev" aria-label="Mois précédent">‹</button><b>${mName}</b><button class="ib" id="uNext" aria-label="Mois suivant">›</button></div><p class="btot">${eur(tot)}</p>`
     +cats.map(([k,v])=>`<div class="bcat"><span>${cat(k)}</span><b>${eur(v)}</b><i><s style="width:${Math.max(3,Math.round(v/tot*100))}%"></s></i></div>`).join('')
-    +`<div class="pact"><button id="uPhoto">📷<b>Ticket</b><span>en photo</span></button><button id="uHand">✍️<b>Ajouter</b><span>une dépense</span></button>${list.length?'<button id="uTips">💡<b>Conseils</b><span>pour économiser</span></button><button id="uCsv">⬇️<b>Exporter</b><span>tableau Excel (CSV)</span></button>':''}</div><p class="label">Dépenses${list.length?' · '+list.length:''}</p>`
+    +`<div class="pact"><button id="uPhoto">📷<b>Ticket</b><span>en photo</span></button><button id="uHand">✍️<b>Ajouter</b><span>une dépense</span></button><button id="uFix">🔁<b>Abonnements</b><span>et factures du mois</span></button>${list.length?'<button id="uTips">💡<b>Conseils</b><span>pour économiser</span></button><button id="uCsv">⬇️<b>Exporter</b><span>tableau Excel (CSV)</span></button>':''}</div><p class="label">Dépenses${list.length?' · '+list.length:''}</p>`
     +(list.map(x=>`<button class="bitem" data-ed="${esc(x.id)}"><span class="pi">${cat(x.cat).split(' ')[0]}</span><div><b>${esc(x.shop)}</b><small>${new Date(x.date+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'})} · ${catName(x.cat)}</small></div><b>${eur(x.total)}</b></button>`).join('')||'<div class="card"><p class="hint">Prends tes tickets de caisse en photo : MOUNS note le magasin, la date et le montant, et te montre où part ton argent.</p></div>')
     +'<p class="hint">Tes dépenses restent dans ce téléphone. Une photo part seulement chez ton fournisseur IA pour lire le ticket.</p>';
   const mv=k=>{const d=new Date(budM+'-15T12:00:00');d.setMonth(d.getMonth()+k);budM=ymOf(d);budDraw()};
   $('#uPrev').onclick=()=>mv(-1);$('#uNext').onclick=()=>mv(1);
   $('#uPhoto').onclick=()=>$('#uFile').click();
   $('#uHand').onclick=()=>{budEdit={};budDraw()};
+  $('#uFix').onclick=()=>{papEdit=null;papTab='fix';papDraw();switchL('#papio')};
   if(list.length){
     $('#uTips').onclick=()=>modAsk(['','',`Voici mes dépenses de ${mName} : ${eur(tot)} au total, dont ${cats.map(([k,v])=>catName(k).toLowerCase()+' '+eur(v)).join(', ')}. Donne-moi 3 conseils concrets pour économiser, sans me juger, et un objectif simple pour le mois prochain.`,1]);
     $('#uCsv').onclick=()=>dl('﻿Date;Magasin;Catégorie;Montant (€)\r\n'+[...BUD].sort((a,c)=>a.date<c.date?-1:1).map(x=>[x.date,x.shop.replace(/[;\r\n]/g,' '),catName(x.cat),String(x.total).replace('.',',')].join(';')).join('\r\n')+'\r\n','mouns-budget.csv','text/csv');
@@ -1391,4 +1500,222 @@ applyTheme();polCallback();syncBrain();setMode('chat');$('#bWeb').classList.togg
 try{speechSynthesis.getVoices()}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(S.brainOn==='local')loadLocal().catch(e=>{S.brainOn=brains().find(b=>b!=='local')||'cloud';saveS();syncBrain();toast(e.message)});
+// Toucher une notification de message : ouvre la conversation.
+async function openRoomFromNotif(id){try{await $('#bMsg').onclick();if(M.rooms[id]){mRoom=id;mScreen='room';M.rooms[id].unread=0;saveM();msgDraw();msgDot()}}catch(e){}}
+let autoAcc=null,autoDec=null;
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.declineRoom){if(call&&call.inc&&!call.joined&&call.room.id===e.data.declineRoom)endCall(true,'Appel refusé.');else autoDec={room:e.data.declineRoom,until:Date.now()+60000};return}if(e.data&&e.data.openRoom){if(e.data.accept)autoAcc={room:e.data.openRoom,until:Date.now()+60000};openRoomFromNotif(e.data.openRoom);if(e.data.accept&&call&&call.inc&&call.room.id===e.data.openRoom)acceptCall()}});
+{const q=new URLSearchParams(location.search),r=q.get('room');if(q.get('decline')&&r){autoDec={room:r,until:Date.now()+60000};history.replaceState(null,'',location.pathname)}else if(r){if(q.get('accept'))autoAcc={room:r,until:Date.now()+60000};setTimeout(()=>openRoomFromNotif(r),800)}}
+
+// --- Serveur MOUNS Push : réveille le téléphone (messages, appels) même appli fermée ---
+const PUSH='https://mouns-push.tupacshadow01.workers.dev';
+async function pushSetup(){
+  try{
+    if(!myPk||!('PushManager' in window)||Notification.permission!=='granted')return;
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub){const k=(await (await fetchT(PUSH+'/key',{},8000)).json()).key,b=atob(k.replace(/-/g,'+').replace(/_/g,'/'));sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(b,c=>c.charCodeAt(0))})}
+    const r=await fetchT(PUSH+'/sub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pk:myPk,sub,prefs:{msg:S.nMsg!==false,call:S.nCall!==false}})},8000);
+    S.pushOn=r.ok?1:0;saveS();
+  }catch(e){S.pushOn=0;saveS()}
+}
+function pushNotify(room,type,extra={}){
+  const to=room.members.filter(p=>p!==myPk);if(!to.length)return;
+  fetchT(PUSH+'/notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to,type,from:M.name||'',room:room.id,...extra})},8000).catch(()=>{});
+}
+
+// --- Appels vocaux et vidéo chiffrés (WebRTC, de bout en bout), à deux ou en groupe (jusqu'à 5) ---
+let call=null,callTick=null;const callDone=new Set();
+async function iceServers(){try{const r=await fetchT(PUSH+'/ice',{},5000);if(r.ok)return(await r.json()).iceServers}catch(e){}return[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'}]}
+const sig=(room,o)=>msgSend(room,JSON.stringify(o),false,{tags:[['sys','call']]});
+const gathered=pc=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();const t=setTimeout(ok,2500);let q=0;pc.addEventListener('icecandidate',e=>{if(!q&&e.candidate&&/ typ (srflx|relay)/.test(e.candidate.candidate)){q=setTimeout(()=>{clearTimeout(t);ok()},400)}});pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);ok()}})});
+async function getMedia(video,facing){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:video?{facingMode:facing||'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}:false})}
+// Débit vidéo adapté : HD à deux, plus léger en groupe pour que ça reste fluide.
+function tune(pc){for(const sd of pc.getSenders()){if(!sd.track||sd.track.kind!=='video')continue;const p=sd.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];p.encodings[0].maxBitrate=call&&call.room.members.length>2?700000:1500000;p.degradationPreference='balanced';sd.setParameters(p).catch(()=>{})}}
+async function peerPC(pk){
+  const pc=new RTCPeerConnection({iceServers:call.ice||(call.ice=await iceServers())});
+  call.st.getTracks().forEach(t=>pc.addTrack(t,call.st));
+  pc.ontrack=e=>{let v=document.getElementById('kv-'+pk);if(!v){v=document.createElement('video');v.id='kv-'+pk;v.autoplay=v.playsInline=true;v.dataset.n=nameOf(pk);$('#kGrid').append(v)}v.srcObject=e.streams[0];if(call.sink&&v.setSinkId)v.setSinkId(call.sink).catch(()=>{});callUI()};
+  pc.onconnectionstatechange=()=>{if(!call||call.peers[pk]!==pc)return;const s=pc.connectionState;
+    if(s==='connected'){clearTimeout(call.timer);call.t0=call.t0||Date.now();tune(pc);callUI()}
+    else if(s==='failed'||s==='closed')dropPeer(pk,s==='failed'?nameOf(pk)+' : connexion perdue.':'')};
+  call.peers[pk]=pc;return pc;
+}
+function dropPeer(pk,msg){
+  if(!call||!call.peers[pk])return;try{call.peers[pk].close()}catch(e){}delete call.peers[pk];
+  const v=document.getElementById('kv-'+pk);if(v)v.remove();if(msg)toast(msg);
+  if(!Object.keys(call.peers).length&&call.t0)endCall(true,'Appel terminé.');else callUI();
+}
+async function startCall(video){
+  const room=M.rooms[mRoom];if(!room||call)return;
+  if(room.members.length>5){toast("Les appels de groupe marchent jusqu'à 5 personnes.");return}
+  call={room,id:Math.random().toString(36).slice(2),video,peers:{},joined:1,facing:'user',state:'Connexion…'};callUI();
+  try{
+    call.st=await getMedia(video);$('#kLocal').srcObject=call.st;
+    await sig(room,{t:'ring',id:call.id,video});pushNotify(room,'call',{video});
+    if(call&&!call.got)call.state=room.members.length>2?'On appelle le groupe…':'Appel en cours…';callUI();
+    call.timer=setTimeout(()=>{if(call&&!call.t0){pushNotify(room,'missed',{video});endCall(true,'Pas de réponse.')}},45000);
+    {const c=call;c.rp=setInterval(()=>{if(call!==c||c.t0)return clearInterval(c.rp);pushNotify(room,'call',{video});if(!c.got&&(c.n=(c.n||0)+1)%2===0)sig(room,{t:'ring',id:c.id,video}).catch(()=>{})},5000)}
+    if(room.members.length===2)room.members.filter(p=>p!==myPk).forEach(p=>offerTo(p).catch(()=>{}));
+  }catch(e){endCall(false,e.name==='NotAllowedError'?'Autorise le micro'+(video?' et la caméra':'')+' pour appeler.':'Appel impossible.')}
+}
+async function offerTo(pk){
+  if(!call||call.peers[pk])return;const pc=await peerPC(pk);
+  await pc.setLocalDescription(await pc.createOffer());await gathered(pc);
+  if(call)await sig(call.room,{t:'offer',id:call.id,to:pk,sdp:pc.localDescription.sdp});
+}
+function callSignal(from,members,txt,fresh){
+  let o;try{o=JSON.parse(txt)}catch(e){return}
+  if(!o||!o.id||callDone.has(o.id)||(o.to&&o.to!==myPk))return;
+  const room=ensureRoom(members);
+  if(o.t==='ring'||o.t==='offer'&&!call){
+    if(!fresh)return;
+    if(call){if(call.id!==o.id&&room.members.length===2)sig(room,{t:'busy',id:o.id}).catch(()=>{});return}
+    call={room,id:o.id,video:!!o.video,inc:1,from,peers:{},facing:'user',early:o.t==='offer'?[[from,o.sdp]]:[],state:(o.video?'Appel vidéo':'Appel vocal')+' entrant…'};callUI();ring(true);sig(room,{t:'got',id:o.id,to:from}).catch(()=>{});
+    if(document.hidden&&!S.pushOn)try{navigator.serviceWorker.ready.then(r=>r.showNotification((o.video?'📹 Appel vidéo de ':'📞 Appel de ')+nameOf(from),{body:'Touche pour répondre',icon:'icon-192.png',tag:'mouns-call',requireInteraction:true,vibrate:[800,400,800,400,800],actions:[{action:'accept',title:'✅ Répondre'},{action:'decline',title:'❌ Refuser'}],data:{room:room.id,call:true}}))}catch(e){}
+    call.timer=setTimeout(()=>{if(call&&!call.joined)endCall(false,'Appel manqué.')},45000);
+    if(autoAcc&&autoAcc.room===room.id&&Date.now()<autoAcc.until){autoAcc=null;acceptCall()}
+    else if(autoDec&&autoDec.room===room.id&&Date.now()<autoDec.until){autoDec=null;endCall(true,'Appel refusé.')}
+    return;
+  }
+  if(!call||call.id!==o.id)return;
+  if(o.t==='got'){if(!call.got&&!call.t0){call.got=1;call.state='Ça sonne…';callUI()}return}
+  if(o.t==='offer'){if(!call.joined){call.early.push([from,o.sdp]);return}answerOffer(from,o.sdp)}
+  else if(o.t==='join'&&call.joined&&from!==myPk){offerTo(from).catch(()=>{});if(call.ai)sig(call.room,{t:'ai',id:call.id,on:1,to:from}).catch(()=>{})}
+  else if(o.t==='ai'&&call.joined){if(!!o.on!==!!call.ai){aiListen(!!o.on);toast(o.on?'🦊 '+nameOf(from)+' a activé MOUNS : dites « Mouns, … ».':'🦊 '+nameOf(from)+' a coupé MOUNS.')}}
+  else if(o.t==='answer'){const pc=call.peers[from];if(pc&&pc.signalingState==='have-local-offer')pc.setRemoteDescription({type:'answer',sdp:o.sdp}).catch(()=>dropPeer(from,''))}
+  else if(o.t==='leave'||o.t==='decline'||o.t==='busy'){
+    if(room.members.length===2&&(!call.t0||o.t==='leave'))endCall(false,call.inc&&!call.joined?'Appel manqué.':o.t==='busy'?'Occupé.':o.t==='decline'?'Appel refusé.':'Appel terminé.');
+    else if(call.peers[from])dropPeer(from,nameOf(from)+' a quitté l\'appel.');
+  }
+}
+async function answerOffer(from,sdp){
+  try{const pc=call.peers[from]||await peerPC(from);await pc.setRemoteDescription({type:'offer',sdp});
+    await pc.setLocalDescription(await pc.createAnswer());await gathered(pc);
+    if(call)await sig(call.room,{t:'answer',id:call.id,to:from,sdp:pc.localDescription.sdp})}catch(e){dropPeer(from,'')}
+}
+async function acceptCall(){
+  if(!call||!call.inc||call.joined)return;ring(false);call.state='Connexion…';callUI();
+  try{
+    call.st=await getMedia(call.video);$('#kLocal').srcObject=call.st;call.joined=1;
+    for(const[f,sdp]of call.early.splice(0))answerOffer(f,sdp);
+    await sig(call.room,{t:'join',id:call.id});
+    clearTimeout(call.timer);call.timer=setTimeout(()=>{if(call&&!call.t0)endCall(true,'Connexion impossible : réseau trop fermé.')},30000);
+  }catch(e){endCall(true,e.name==='NotAllowedError'?'Autorise le micro'+(call&&call.video?' et la caméra':'')+' pour répondre.':'Appel impossible.')}
+}
+const dur=ms=>{const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function callLog(c,msg){
+  const k=(c.video?'📹 Appel vidéo':'📞 Appel vocal'),r=c.room,now=Math.floor(Date.now()/1000);let t,miss=0;
+  if(c.t0)t=k+' · '+dur(Date.now()-c.t0);
+  else if(c.inc){if(c.joined)t=k+' · connexion impossible';else if(c.declined)t=k+' refusé';else{t='📵 '+k.slice(3)+' manqué de '+nameOf(c.from);miss=1}}
+  else t=k+(msg==='Pas de réponse.'?' · pas de réponse':msg==='Appel refusé.'?' · refusé':msg==='Occupé.'?' · occupé':' · annulé');
+  r.msgs.push({id:'call-'+c.id,from:c.inc?c.from:myPk,text:t,at:now,sys:1,call:1,miss});r.t=Math.max(r.t,now);
+  if(miss){r.missed=(r.missed||0)+1;const seen=mRoom===r.id&&mScreen==='room'&&!document.hidden;if(!seen)r.unread++;
+    if(S.nCall!==false&&(document.hidden||!seen)&&window.Notification&&Notification.permission==='granted')try{navigator.serviceWorker.ready.then(g=>g.showNotification('📵 Appel manqué',{body:(c.video?'Appel vidéo':'Appel vocal')+' de '+nameOf(c.from),icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-missed-'+r.id,renotify:true,data:{room:r.id}}))}catch(e){}}
+  saveM();msgDraw();msgDot();
+}
+function endCall(tell,msg){
+  if(!call)return;aiListen(false);duck(false);const c=call;if(tell&&c.inc&&!c.joined)c.declined=1;try{callLog(c,msg)}catch(e){}call=null;callDone.add(c.id);ring(false);clearTimeout(c.timer);clearInterval(callTick);
+  clearInterval(c.rp);
+  if(tell){const o={t:c.joined?'leave':'decline',id:c.id};sig(c.room,o).catch(()=>{});setTimeout(()=>sig(c.room,o).catch(()=>{}),2000)}
+  try{c.st&&c.st.getTracks().forEach(t=>t.stop());Object.values(c.peers).forEach(pc=>pc.close())}catch(e){}
+  $('#callView').hidden=true;$('#callView').classList.remove('mini','swap');$('#kGrid').innerHTML='';$('#kLocal').srcObject=null;
+  try{navigator.serviceWorker.ready.then(r=>r.getNotifications({tag:'mouns-call'})).then(n=>n.forEach(x=>x.close()))}catch(e){}
+  if(msg)toast(msg);
+}
+function callUI(){
+  if(!call)return;const v=$('#callView'),c=call,n=Object.keys(c.peers).length;v.hidden=false;v.classList.toggle('vid',c.video);
+  $('#kGrid').dataset.n=Math.min(n,4);
+  $('#kName').textContent=c.room.members.length>2?roomName(c.room):nameOf(c.inc?c.from:c.room.members.find(p=>p!==myPk));
+  const tick=()=>{if(!call)return;if(call.t0){const s=Math.floor((Date.now()-call.t0)/1000);$('#kState').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`+(call.room.members.length>2?` · ${Object.keys(call.peers).length+1} en appel`:'')}else $('#kState').textContent=call.state||''};
+  tick();clearInterval(callTick);if(c.t0)callTick=setInterval(tick,1000);
+  const ringing=c.inc&&!c.joined;$('#kAcc').hidden=!ringing;$('#kMic').hidden=$('#kSpk').hidden=$('#kChat').hidden=$('#kAi').hidden=ringing;$('#kCam').hidden=$('#kFlip').hidden=ringing||!c.video;
+  $('#kHang').textContent=ringing?'Refuser':'Raccrocher';
+}
+let ringT=null,ringCtx=null,ringA=null,ringU='';
+// Sonnerie MOUNS (mi-sol-si-mi ×2) fabriquée en fichier WAV, jouée en boucle comme une vraie sonnerie
+function ringFile(){if(ringU)return ringU;const sr=22050,L=sr*2.6|0,d=new DataView(new ArrayBuffer(44+L*2)),w=(o,t)=>[...t].forEach((c,i)=>d.setUint8(o+i,c.charCodeAt(0)));
+  w(0,'RIFF');d.setUint32(4,36+L*2,1);w(8,'WAVEfmt ');d.setUint32(16,16,1);d.setUint16(20,1,1);d.setUint16(22,1,1);d.setUint32(24,sr,1);d.setUint32(28,sr*2,1);d.setUint16(32,2,1);d.setUint16(34,16,1);w(36,'data');d.setUint32(40,L*2,1);
+  const notes=[[659,0],[784,.16],[988,.32],[1319,.48],[659,.9],[784,1.06],[988,1.22],[1319,1.38]];
+  for(let i=0;i<L;i++){const t=i/sr;let v=0;for(const[f,s0]of notes){const x=t-s0;if(x>=0&&x<.16){const tri=2*Math.abs(2*((x*f)%1)-1)-1;v+=tri*Math.min(1,x/.02)*Math.exp(-x*28)}}d.setInt16(44+i*2,Math.max(-1,Math.min(1,v*.8))*32767,1)}
+  return ringU=URL.createObjectURL(new Blob([d],{type:'audio/wav'}))}
+addEventListener('pointerdown',()=>{try{ringCtx=ringCtx||new AudioContext();if(ringCtx.state==='suspended')ringCtx.resume();if(!ringA){ringA=new Audio(ringFile());ringA.loop=true;ringA.volume=1;ringA.muted=true;ringA.play().then(()=>{if(!(call&&call.inc&&!call.joined)){ringA.pause();ringA.muted=false}}).catch(()=>{})}}catch(e){}},{capture:true});
+function ring(on){
+  clearInterval(ringT);ringT=null;try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}
+  if(ringA){ringA.pause();ringA.currentTime=0}
+  if(!on)return;
+  const vib=()=>{try{navigator.vibrate&&navigator.vibrate([400,200,400,200,800])}catch(e){}};vib();ringT=setInterval(vib,2600);
+  ringA=ringA||Object.assign(new Audio(ringFile()),{loop:true});ringA.muted=false;ringA.volume=1;
+  ringA.play().catch(()=>{ // repli : synthèse directe
+    const beep=()=>{try{ringCtx=ringCtx||new AudioContext();ringCtx.resume&&ringCtx.resume();const t0=ringCtx.currentTime;
+      [[659,0],[784,.16],[988,.32],[1319,.48],[659,.9],[784,1.06],[988,1.22],[1319,1.38]].forEach(([f,d])=>{const o=ringCtx.createOscillator(),g=ringCtx.createGain();o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(0,t0+d);g.gain.linearRampToValueAtTime(.35,t0+d+.02);g.gain.exponentialRampToValueAtTime(.001,t0+d+.15);o.connect(g).connect(ringCtx.destination);o.start(t0+d);o.stop(t0+d+.16)})}catch(e){}};
+    clearInterval(ringT);beep();ringT=setInterval(()=>{vib();beep()},2600)});
+}
+$('#mCallA').onclick=()=>startCall(false);$('#mCallV').onclick=()=>startCall(true);
+$('#kAcc').onclick=acceptCall;$('#kHang').onclick=()=>endCall(true);
+$('#kMic').onclick=e=>{if(!call||!call.st)return;const t=call.st.getAudioTracks()[0];t.enabled=!t.enabled;e.currentTarget.classList.toggle('off',!t.enabled)};
+$('#kCam').onclick=e=>{if(!call||!call.st)return;const t=call.st.getVideoTracks()[0];if(t){t.enabled=!t.enabled;e.currentTarget.classList.toggle('off',!t.enabled)}};
+// Changer de caméra (avant / arrière)
+$('#kFlip').onclick=async()=>{
+  if(!call||!call.st||call.flipping)return;call.flipping=1;const f=call.facing==='user'?'environment':'user',old=call.st.getVideoTracks()[0];
+  const swap=async t=>{for(const pc of Object.values(call.peers)){const sd=pc.getSenders().find(x=>x.track===old||x.track&&x.track.kind==='video'||!x.track);if(sd)await sd.replaceTrack(t)}if(old)call.st.removeTrack(old);call.st.addTrack(t);$('#kLocal').srcObject=call.st};
+  try{if(old)old.stop();
+    let nv;try{nv=(await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:f}}})).getVideoTracks()[0]}catch(e){nv=(await navigator.mediaDevices.getUserMedia({video:{facingMode:f}})).getVideoTracks()[0]}
+    await swap(nv);call.facing=f;$('#kLocal').classList.toggle('back',f==='environment');
+  }catch(e){toast('Impossible de changer de caméra.');try{await swap((await navigator.mediaDevices.getUserMedia({video:{facingMode:call.facing}})).getVideoTracks()[0])}catch(x){}}
+  if(call)call.flipping=0;
+};
+// Écrire pendant l'appel : l'appel passe en petit bandeau, la discussion reste dessous
+$('#kChat').onclick=()=>{if(!call)return;$('#callView').classList.add('mini');mRoom=call.room.id;mScreen='room';if(!$('#msgView').classList.contains('open'))$('#bMsg').onclick().then(()=>{mRoom=call&&call.room.id;mScreen='room';msgDraw()});else msgDraw()};
+$('#callView').addEventListener('click',e=>{if($('#callView').classList.contains('mini')&&!e.target.closest('button'))$('#callView').classList.remove('mini')});
+// MOUNS dans l'appel : on lui parle, il répond à voix haute chez tout le monde
+const WAKE2=/(^|[^a-zà-ÿ])m[eo]?(u|ou|oo)n(s|ce|z|es|se)?([^a-zà-ÿ]|$)/i;
+function aiListen(on){
+  if(!call)return;call.ai=on;$('#kAi').classList.toggle('on',!!on);
+  clearInterval(call.vadT);try{if(call.rec&&call.rec.state!=='inactive')call.rec.stop()}catch(e){}call.rec=null;
+  if(!on||!call.st||!window.MediaRecorder)return;
+  const tr=call.st.getAudioTracks()[0];if(!tr)return;
+  try{ringCtx=ringCtx||new AudioContext();ringCtx.resume&&ringCtx.resume()}catch(e){return}
+  const ms=new MediaStream([tr]),an=ringCtx.createAnalyser();an.fftSize=1024;ringCtx.createMediaStreamSource(ms).connect(an);
+  const buf=new Float32Array(an.fftSize);let last=0,t0=0;
+  call.vadT=setInterval(()=>{
+    if(!call||!call.ai)return;an.getFloatTimeDomainData(buf);let e=0;for(const v of buf)e+=v*v;const loud=Math.sqrt(e/buf.length)>0.02&&tr.enabled;const now=Date.now();
+    const busy=mounsTalk||speechSynthesis.speaking||mWait.has(call.room.id);
+    if(loud)last=now;
+    if(!call.rec&&loud&&!busy){
+      const chunks=[],rec=new MediaRecorder(ms,{mimeType:MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':''});
+      call.rec=rec;t0=now;rec.ondataavailable=x=>chunks.push(x.data);
+      rec.onstop=()=>{const d=Date.now()-t0;if(call&&call.rec===rec)call.rec=null;if(d>700&&chunks.length)heard(new Blob(chunks,{type:rec.mimeType||'audio/webm'}))};
+      rec.start();
+    }else if(call.rec&&(now-last>900||now-t0>12000||busy))try{call.rec.stop()}catch(x){}
+  },100);
+}
+async function heard(b){
+  if(!call||!call.ai)return;const room=call.room;
+  try{const fd=new FormData();fd.append('file',b,'voix.webm');
+    const r=await fetchT(PUSH+'/stt',{method:'POST',body:fd},15000);
+    if(r.status===501){if(call){aiListen(false);call.ai=false}toast("MOUNS ne peut pas encore écouter : la clé Groq n'est pas installée sur le serveur.");return}
+    const t=((await r.json()).text||'').trim();
+    if(t&&WAKE2.test(t)&&!mWait.has(room.id)){toast('🦊 MOUNS a entendu : '+t.slice(0,60));await msgSend(room,'@MOUNS 🎙️ '+t,false);mounsReply(room).catch(()=>{})}
+  }catch(e){}
+}
+$('#kAi').onclick=()=>{if(!call)return;const on=!call.ai;aiListen(on);sig(call.room,{t:'ai',id:call.id,on:on?1:0}).catch(()=>{});toast(on?'🦊 MOUNS écoute : dis « Mouns, … » pour lui parler.':'🦊 MOUNS n\'écoute plus.')};
+// 🔊 Haut-parleur / écouteur : passe d'une sortie son à l'autre quand le téléphone le permet
+$('#kSpk').onclick=async e=>{
+  if(!call)return;const btn=e.currentTarget,vs=[...document.querySelectorAll('#kGrid video')];
+  try{
+    if(!HTMLMediaElement.prototype.setSinkId)throw 0;
+    
+    const outs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audiooutput');
+    if(outs.length<2)throw 0;
+    const k=(outs.findIndex(d=>d.deviceId===(call.sink||'default'))+1)%outs.length;call.sink=outs[k].deviceId;
+    for(const v of vs)await v.setSinkId(call.sink);
+    btn.classList.toggle('on',k!==0);toast('🔊 '+(outs[k].label||(k?'Haut-parleur':'Son normal')));
+  }catch(x){btn.classList.toggle('on');toast(btn.classList.contains('on')?'🔊 Monte le volume : ton téléphone choisit la sortie du son (réglable dans la vraie appli).':'🔈 Son normal.')}
+};
+let callVoice=false,mounsTalk=false,duckT=null;
+function duck(on){for(const v of document.querySelectorAll('#kGrid video'))v.volume=on?.25:1}
+function callSpeak(t){mounsTalk=callVoice=true;duck(true);clearTimeout(duckT);const end=()=>{mounsTalk=callVoice=false;duck(false)};duckT=setTimeout(end,90000);speak(t,()=>{clearTimeout(duckT);end()})}
+// Grand écran / petit écran : toucher la petite vidéo pour inverser
+$('#kLocal').addEventListener('click',e=>{e.stopPropagation();$('#callView').classList.toggle('swap')});
+$('#kGrid').addEventListener('click',e=>{if($('#callView').classList.contains('swap')){e.stopPropagation();$('#callView').classList.remove('swap')}});
 }

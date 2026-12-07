@@ -72,16 +72,18 @@ export default {
       const x = await req.json();
       if (path === '/sub') {
         if (!/^[0-9a-f]{64}$/.test(x.pk) || !x.sub || !/^https:\/\//.test(x.sub.endpoint) || !x.sub.keys) return out({ err: 'invalide' }, 400);
-        await env.KV.put('sub:' + x.pk, JSON.stringify(x.sub), { expirationTtl: 60 * 86400 });
+        const prefs = x.prefs ? { msg: x.prefs.msg !== false, call: x.prefs.call !== false } : undefined;
+        await env.KV.put('sub:' + x.pk, JSON.stringify({ ...x.sub, prefs }), { expirationTtl: 60 * 86400 });
         return out({ ok: 1 });
       }
       if (path === '/notify') {
         const to = [].concat(x.to || []).filter(p => /^[0-9a-f]{64}$/.test(p)).slice(0, 30), call = x.type === 'call';
-        const data = { type: call ? 'call' : x.type === 'end' ? 'end' : 'msg', from: String(x.from || '').slice(0, 40), video: !!x.video, room: String(x.room || '').slice(0, 2000) };
+        const data = { type: call ? 'call' : ['end', 'missed'].includes(x.type) ? x.type : 'msg', from: String(x.from || '').slice(0, 40), video: !!x.video, room: String(x.room || '').slice(0, 2000) };
         await Promise.all(to.map(async p => {
           // anti-spam : 1 notification de message toutes les 5 s par personne (les appels passent toujours)
           if (data.type === 'msg') { if (await env.KV.get('rl:' + p)) return; await env.KV.put('rl:' + p, '1', { expirationTtl: 60 }); }
           const s = await env.KV.get('sub:' + p, 'json'); if (!s) return;
+          if (s.prefs && ((data.type === 'msg' && !s.prefs.msg) || (data.type === 'missed' && !s.prefs.call))) return;
           const r = await send(env, s, data, call ? 60 : 86400);
           if (r.status === 404 || r.status === 410) await env.KV.delete('sub:' + p);
         }));
