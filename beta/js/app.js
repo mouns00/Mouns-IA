@@ -771,7 +771,7 @@ async function respond(opts={}){
         const q=u.text||'',src=[];let f='';
         try{
           if(/m[ée]t[ée]o|quel temps|temps (qu.il fait|fait-il|va-t-il faire)|pleu|pluie|neige|temp[ée]rature|canicule/i.test(q)){
-            const v=(q.match(/\b(?:[àa]|sur|pour|de|du)\s+([A-Za-zÀ-ÿ' -]{2,40}?)(?:\s+(?:en direct|maintenant|aujourd.hui|demain|ce soir|cette semaine)|[?!.,]|$)/i)||[])[1]||S.city||'Paris';
+            const v=(q.match(/(?:^|\s)(?:[àa]|sur|pour|de|du)\s+([A-Za-zÀ-ÿ' -]{2,40}?)(?:\s+(?:en direct|maintenant|aujourd.hui|demain|ce soir|cette semaine)|[?!.,]|$)/i)||[])[1]||S.city||'Paris';
             f+='\nMÉTÉO EN DIRECT : '+await runTool('meteo',{ville:v.trim()},src);
           }
           if(/actualit|news|infos? du jour|quoi de neuf|derni[eè]res? nouvelles/i.test(q))f+='\nACTUALITÉS RÉCENTES : '+await runTool('actualites',{sujet:q.replace(/donne|moi|les|des|actualit[ée]s?|news|infos?|du jour|en direct|stp|svp/gi,' ').trim()||'France'},src);
