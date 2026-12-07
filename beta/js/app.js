@@ -1595,7 +1595,7 @@ function callSignal(from,members,txt,fresh,age=0){
   if(!call||call.id!==o.id)return;
   if(o.t==='got'){if(!call.got&&!call.t0){call.got=1;call.state='Ça sonne…';callUI()}return}
   if(o.t==='offer'){if(!call.joined){call.early.push([from,o.sdp]);return}answerOffer(from,o.sdp)}
-  else if(o.t==='join'&&call.joined&&from!==myPk){offerTo(from).catch(()=>{});if(call.ai)sig(call.room,{t:'ai',id:call.id,on:1,to:from}).catch(()=>{})}
+  else if(o.t==='join'&&call.joined&&from!==myPk){const pc=call.peers[from];if(pc&&pc.signalingState==='have-local-offer'&&pc.localDescription)sig(call.room,{t:'offer',id:call.id,to:from,sdp:pc.localDescription.sdp}).catch(()=>{});else offerTo(from).catch(()=>{});if(call.ai)sig(call.room,{t:'ai',id:call.id,on:1,to:from}).catch(()=>{})}
   else if(o.t==='ai'&&call.joined){if(!!o.on!==!!call.ai){aiListen(!!o.on);toast(o.on?'🦊 '+nameOf(from)+' a activé MOUNS : dites « Mouns, … ».':'🦊 '+nameOf(from)+' a coupé MOUNS.')}}
   else if(o.t==='answer'){const pc=call.peers[from];if(pc&&pc.signalingState==='have-local-offer')pc.setRemoteDescription({type:'answer',sdp:o.sdp}).catch(()=>dropPeer(from,''))}
   else if(o.t==='leave'||o.t==='decline'||o.t==='busy'){
@@ -1604,6 +1604,7 @@ function callSignal(from,members,txt,fresh,age=0){
   }
 }
 async function answerOffer(from,sdp){
+  {const p=call&&call.peers[from];if(p&&p.remoteDescription&&p.remoteDescription.sdp===sdp)return}
   try{const pc=call.peers[from]||await peerPC(from);await pc.setRemoteDescription({type:'offer',sdp});
     await pc.setLocalDescription(await pc.createAnswer());await gathered(pc);
     if(call)await sig(call.room,{t:'answer',id:call.id,to:from,sdp:pc.localDescription.sdp})}catch(e){dropPeer(from,'')}
@@ -1612,7 +1613,7 @@ async function acceptCall(){
   if(!call||!call.inc||call.joined)return;ring(false);call.state='Connexion…';callUI();try{navigator.serviceWorker.ready.then(r=>r.getNotifications({tag:'mouns-call'})).then(n=>n.forEach(x=>x.close()))}catch(e){}
   try{
     call.st=await getMedia(call.video);$('#kLocal').srcObject=call.st;call.joined=1;
-    for(const[f,sdp]of call.early.splice(0))answerOffer(f,sdp);
+    {const seen={};for(const[f,sdp]of call.early.splice(0).reverse())if(!seen[f]){seen[f]=1;answerOffer(f,sdp)}}
     await sig(call.room,{t:'join',id:call.id});
     clearTimeout(call.timer);call.timer=setTimeout(()=>{if(call&&!call.t0)endCall(true,'Connexion impossible : réseau trop fermé.')},30000);
   }catch(e){endCall(true,e.name==='NotAllowedError'?'Autorise le micro'+(call&&call.video?' et la caméra':'')+' pour répondre.':'Appel impossible.')}
