@@ -1537,7 +1537,8 @@ async function peerPC(pk){
   pc.ontrack=e=>{let v=document.getElementById('kv-'+pk);if(!v){v=document.createElement('video');v.id='kv-'+pk;v.autoplay=v.playsInline=true;v.dataset.n=nameOf(pk);$('#kGrid').append(v)}v.srcObject=e.streams[0];if(call.sink&&v.setSinkId)v.setSinkId(call.sink).catch(()=>{});callUI()};
   pc.onconnectionstatechange=()=>{if(!call||call.peers[pk]!==pc)return;const s=pc.connectionState;
     if(s==='connected'){ringback(false);clearTimeout(call.timer);call.t0=call.t0||Date.now();tune(pc);callUI()}
-    else if(s==='failed'||s==='closed')dropPeer(pk,s==='failed'?nameOf(pk)+' : connexion perdue.':'')};
+    else if(s==='failed'||s==='closed')dropPeer(pk,s==='failed'?nameOf(pk)+' : connexion perdue.':'');
+    else if(s==='disconnected')setTimeout(()=>{if(call&&call.peers[pk]===pc&&pc.connectionState==='disconnected')dropPeer(pk,nameOf(pk)+' : connexion perdue.')},10000)};
   call.peers[pk]=pc;return pc;
 }
 function dropPeer(pk,msg){
@@ -1546,7 +1547,8 @@ function dropPeer(pk,msg){
   if(!Object.keys(call.peers).length&&call.t0)endCall(true,'Appel terminé.');else callUI();
 }
 async function startCall(video){
-  const room=M.rooms[mRoom];if(!room||call)return;
+  const room=M.rooms[mRoom];if(!room){toast('Ouvre une discussion pour appeler.');return}
+  if(call){if(call.t0||call.inc){toast('Un appel est déjà en cours.');$('#callView').hidden=false;$('#callView').classList.remove('mini');return}endCall(true)}
   if(room.members.length>5){toast("Les appels de groupe marchent jusqu'à 5 personnes.");return}
   call={room,id:Math.random().toString(36).slice(2),video,peers:{},joined:1,facing:'user',state:'Connexion…'};callUI();ringback(true);
   try{
