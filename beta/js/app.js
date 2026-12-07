@@ -1057,6 +1057,7 @@ function onWrap(ev){
   room.msgs.push(m);
   if(gv&&gv.room===room.id&&r.created_at>=now-60&&(m.ai||r.pubkey!==myPk)&&!m.sys){gv.q.push(m.ai?m.text:m.file?`${nameOf(r.pubkey)} a envoyé ${m.file.voice?'un message vocal':'un fichier'}.`:`${nameOf(r.pubkey)} : ${m.text}`);if(rec&&!gv.hear)try{rec.abort()}catch(e){}}
   else if(m.ai&&room.speak&&r.created_at>=now-60&&mRoom===room.id&&$('#msgView').classList.contains('open'))speak(m.text);
+  if(m.ai&&call&&call.joined&&call.room===room&&r.created_at>=now-60)speak(m.text);
   room.msgs.sort((a,b)=>a.at-b.at);if(room.msgs.length>500)room.msgs.splice(0,room.msgs.length-500);
   room.t=Math.max(room.t,r.created_at);
   const seen=mRoom===room.id&&mScreen==='room'&&$('#msgView').classList.contains('open');
@@ -1221,8 +1222,9 @@ function msgDraw(){
     $('#mBackup').onclick=e=>copy(M.nsec,e.target);
     $('#mShare').onclick=e=>invite(e.target);
   }else if(mScreen==='new'){
-    b.innerHTML=`<div class="card"><b>Ajouter un contact</b><input id="cCode" placeholder="Code ami (npub1…)" autocomplete="off" spellcheck="false"><input id="cName" maxlength="40" placeholder="Son prénom"><button class="big ghost" id="cAdd">Ajouter</button></div><div class="card"><b>Choisir avec qui parler</b>${M.contacts.map(c=>`<label class="pick"><input type="checkbox" value="${esc(c.pk)}"> ${esc(c.name)}</label>`).join('')||'<p class="hint">Ajoute d\'abord un contact.</p>'}<input id="gName" maxlength="60" placeholder="Nom du groupe (si plusieurs amis)"><button class="big" id="cStart">Commencer</button></div>`;
-    $('#cAdd').onclick=()=>{let pk;try{const d=NT.nip19.decode($('#cCode').value.trim());if(d.type!=='npub')throw 0;pk=d.data}catch(e){toast('Code ami invalide : il commence par npub1.');return}const n=$('#cName').value.trim()||'Ami';if(pk===myPk){toast("C'est ton propre code.");return}M.contacts=M.contacts.filter(c=>c.pk!==pk).concat({pk,name:n});saveM();msgDraw();toast(n+' ajouté.')};
+    b.innerHTML=`<div class="card"><b>Ajouter un ami</b><p class="hint">Le plus simple : envoie-lui ton lien. Quand il l'ouvre, vous êtes connectés.</p><button class="big" id="cInv">📤 Envoyer mon lien d'invitation</button></div><div class="card"><b>Ou colle son lien / code</b><input id="cCode" placeholder="Lien ou code ami (npub1…)" autocomplete="off" spellcheck="false"><input id="cName" maxlength="40" placeholder="Son prénom"><button class="big ghost" id="cAdd">Ajouter</button></div><div class="card"><b>Choisir avec qui parler</b>${M.contacts.map(c=>`<label class="pick"><input type="checkbox" value="${esc(c.pk)}"> ${esc(c.name)}</label>`).join('')||'<p class="hint">Ajoute d\'abord un contact.</p>'}<input id="gName" maxlength="60" placeholder="Nom du groupe (si plusieurs amis)"><button class="big" id="cStart">Commencer</button></div>`;
+    $('#cAdd').onclick=()=>{let pk;try{const raw=$('#cCode').value.trim(),d=NT.nip19.decode((raw.match(/npub1[02-9ac-hj-np-z]+/)||[raw])[0]);if(d.type!=='npub')throw 0;pk=d.data}catch(e){toast('Code ami invalide : il commence par npub1.');return}const n=$('#cName').value.trim()||decodeURIComponent((raw.match(/[&?]n=([^&]*)/)||[])[1]||'')||'Ami';if(pk===myPk){toast("C'est ton propre code.");return}M.contacts=M.contacts.filter(c=>c.pk!==pk).concat({pk,name:n});saveM();msgDraw();toast(n+' ajouté.')};
+    $('#cInv').onclick=e=>invite(e.target);
     $('#cStart').onclick=()=>{const sel=[...b.querySelectorAll('.pick input:checked')].map(x=>x.value);if(!sel.length){toast('Choisis au moins un contact.');return}const r=ensureRoom([myPk,...sel],sel.length>1?($('#gName').value.trim()||'Groupe'):'');saveM();mRoom=r.id;mScreen='room';msgDraw()};
   }else if(mScreen==='room'){
     const r=M.rooms[mRoom];r.unread=0;saveM();msgDot();
@@ -1440,73 +1442,92 @@ function pushNotify(room,type,extra={}){
   fetchT(PUSH+'/notify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to,type,from:M.name||'',room:room.id,...extra})},8000).catch(()=>{});
 }
 
-// --- Appels vocaux et vidéo chiffrés (WebRTC, de bout en bout), à deux ---
+// --- Appels vocaux et vidéo chiffrés (WebRTC, de bout en bout), à deux ou en groupe (jusqu'à 5) ---
 let call=null,callTick=null;const callDone=new Set();
 async function iceServers(){try{const r=await fetchT(PUSH+'/ice',{},5000);if(r.ok)return(await r.json()).iceServers}catch(e){}return[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'}]}
 const sig=(room,o)=>msgSend(room,JSON.stringify(o),false,{tags:[['sys','call']]});
 const gathered=pc=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();const t=setTimeout(ok,3500);pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);ok()}})});
-async function newPC(video){
-  const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:video?{facingMode:'user'}:false});
-  const pc=new RTCPeerConnection({iceServers:await iceServers()});
-  st.getTracks().forEach(t=>pc.addTrack(t,st));
-  pc.ontrack=e=>{$('#cRemote').srcObject=e.streams[0]};
-  pc.onconnectionstatechange=()=>{if(!call||call.pc!==pc)return;const s=pc.connectionState;
+async function getMedia(video,facing){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:video?{facingMode:facing||'user'}:false})}
+async function peerPC(pk){
+  const pc=new RTCPeerConnection({iceServers:call.ice||(call.ice=await iceServers())});
+  call.st.getTracks().forEach(t=>pc.addTrack(t,call.st));
+  pc.ontrack=e=>{let v=document.getElementById('kv-'+pk);if(!v){v=document.createElement('video');v.id='kv-'+pk;v.autoplay=v.playsInline=true;v.dataset.n=nameOf(pk);$('#kGrid').append(v)}v.srcObject=e.streams[0];callUI()};
+  pc.onconnectionstatechange=()=>{if(!call||call.peers[pk]!==pc)return;const s=pc.connectionState;
     if(s==='connected'){clearTimeout(call.timer);call.t0=call.t0||Date.now();callUI()}
-    else if(s==='failed')endCall(true,'Connexion perdue.')};
-  $('#cLocal').srcObject=st;return{pc,st};
+    else if(s==='failed'||s==='closed')dropPeer(pk,s==='failed'?nameOf(pk)+' : connexion perdue.':'')};
+  call.peers[pk]=pc;return pc;
+}
+function dropPeer(pk,msg){
+  if(!call||!call.peers[pk])return;try{call.peers[pk].close()}catch(e){}delete call.peers[pk];
+  const v=document.getElementById('kv-'+pk);if(v)v.remove();if(msg)toast(msg);
+  if(!Object.keys(call.peers).length&&call.t0)endCall(true,'Appel terminé.');else callUI();
 }
 async function startCall(video){
   const room=M.rooms[mRoom];if(!room||call)return;
-  if(room.members.length!==2){toast("Les appels marchent à deux pour l'instant.");return}
-  call={room,peer:room.members.find(p=>p!==myPk),id:Math.random().toString(36).slice(2),video,state:'Connexion…'};callUI();
+  if(room.members.length>5){toast("Les appels de groupe marchent jusqu'à 5 personnes.");return}
+  call={room,id:Math.random().toString(36).slice(2),video,peers:{},joined:1,facing:'user',state:'Connexion…'};callUI();
   try{
-    Object.assign(call,await newPC(video));
-    await call.pc.setLocalDescription(await call.pc.createOffer());await gathered(call.pc);
-    if(!call)return;await sig(room,{t:'offer',id:call.id,video,sdp:call.pc.localDescription.sdp});
-    pushNotify(room,'call',{video});call.state='Ça sonne…';callUI();
-    call.timer=setTimeout(()=>endCall(true,'Pas de réponse.'),45000);
+    call.st=await getMedia(video);$('#kLocal').srcObject=call.st;
+    await sig(room,{t:'ring',id:call.id,video});pushNotify(room,'call',{video});
+    call.state=room.members.length>2?'On appelle le groupe…':'Ça sonne…';callUI();
+    call.timer=setTimeout(()=>{if(call&&!Object.keys(call.peers).length)endCall(true,'Pas de réponse.')},45000);
   }catch(e){endCall(false,e.name==='NotAllowedError'?'Autorise le micro'+(video?' et la caméra':'')+' pour appeler.':'Appel impossible.')}
+}
+async function offerTo(pk){
+  if(!call||call.peers[pk])return;const pc=await peerPC(pk);
+  await pc.setLocalDescription(await pc.createOffer());await gathered(pc);
+  if(call)await sig(call.room,{t:'offer',id:call.id,to:pk,sdp:pc.localDescription.sdp});
 }
 function callSignal(from,members,txt){
   let o;try{o=JSON.parse(txt)}catch(e){return}
-  if(!o||!o.id||callDone.has(o.id))return;
+  if(!o||!o.id||callDone.has(o.id)||(o.to&&o.to!==myPk))return;
   const room=ensureRoom(members);
-  if(o.t==='offer'){
-    if(call){if(call.id!==o.id)sig(room,{t:'busy',id:o.id}).catch(()=>{});return}
-    call={room,peer:from,id:o.id,video:!!o.video,inc:1,offer:o.sdp,state:(o.video?'Appel vidéo':'Appel vocal')+' entrant…'};callUI();ring(true);
+  if(o.t==='ring'||o.t==='offer'&&!call){
+    if(call){if(call.id!==o.id&&room.members.length===2)sig(room,{t:'busy',id:o.id}).catch(()=>{});return}
+    call={room,id:o.id,video:!!o.video,inc:1,from,peers:{},facing:'user',early:o.t==='offer'?[[from,o.sdp]]:[],state:(o.video?'Appel vidéo':'Appel vocal')+' entrant…'};callUI();ring(true);
     if(document.hidden&&!S.pushOn)try{navigator.serviceWorker.ready.then(r=>r.showNotification((o.video?'📹 Appel vidéo de ':'📞 Appel de ')+nameOf(from),{body:'Touche pour répondre',icon:'icon-192.png',tag:'mouns-call',requireInteraction:true,data:{room:room.id}}))}catch(e){}
-    call.timer=setTimeout(()=>endCall(false,'Appel manqué.'),45000);
+    call.timer=setTimeout(()=>{if(call&&!call.joined)endCall(false,'Appel manqué.')},45000);
     return;
   }
   if(!call||call.id!==o.id)return;
-  if(o.t==='answer'&&call.pc&&call.pc.signalingState==='have-local-offer'){call.state='Connexion…';callUI();call.pc.setRemoteDescription({type:'answer',sdp:o.sdp}).catch(()=>endCall(true,'Appel impossible.'))}
-  else if(o.t==='end'||o.t==='busy'||o.t==='decline')endCall(false,o.t==='busy'?'Occupé.':o.t==='decline'?'Appel refusé.':'Appel terminé.');
+  if(o.t==='offer'){if(!call.joined){call.early.push([from,o.sdp]);return}answerOffer(from,o.sdp)}
+  else if(o.t==='join'&&call.joined&&from!==myPk)offerTo(from).catch(()=>{});
+  else if(o.t==='answer'){const pc=call.peers[from];if(pc&&pc.signalingState==='have-local-offer')pc.setRemoteDescription({type:'answer',sdp:o.sdp}).catch(()=>dropPeer(from,''))}
+  else if(o.t==='leave'||o.t==='decline'||o.t==='busy'){
+    if(call.peers[from])dropPeer(from,nameOf(from)+' a quitté l\'appel.');
+    else if(room.members.length===2)endCall(false,o.t==='busy'?'Occupé.':o.t==='decline'?'Appel refusé.':'Appel terminé.');
+  }
+}
+async function answerOffer(from,sdp){
+  try{const pc=call.peers[from]||await peerPC(from);await pc.setRemoteDescription({type:'offer',sdp});
+    await pc.setLocalDescription(await pc.createAnswer());await gathered(pc);
+    if(call)await sig(call.room,{t:'answer',id:call.id,to:from,sdp:pc.localDescription.sdp})}catch(e){dropPeer(from,'')}
 }
 async function acceptCall(){
-  if(!call||!call.inc||call.pc)return;ring(false);call.state='Connexion…';callUI();
+  if(!call||!call.inc||call.joined)return;ring(false);call.state='Connexion…';callUI();
   try{
-    Object.assign(call,await newPC(call.video));
-    await call.pc.setRemoteDescription({type:'offer',sdp:call.offer});
-    await call.pc.setLocalDescription(await call.pc.createAnswer());await gathered(call.pc);
-    if(!call)return;await sig(call.room,{t:'answer',id:call.id,sdp:call.pc.localDescription.sdp});
-    clearTimeout(call.timer);call.timer=setTimeout(()=>{if(call&&call.pc&&call.pc.connectionState!=='connected')endCall(true,"Connexion impossible : réseau trop fermé.")},25000);
+    call.st=await getMedia(call.video);$('#kLocal').srcObject=call.st;call.joined=1;
+    for(const[f,sdp]of call.early.splice(0))answerOffer(f,sdp);
+    await sig(call.room,{t:'join',id:call.id});
+    clearTimeout(call.timer);call.timer=setTimeout(()=>{if(call&&!call.t0)endCall(true,'Connexion impossible : réseau trop fermé.')},30000);
   }catch(e){endCall(true,e.name==='NotAllowedError'?'Autorise le micro'+(call&&call.video?' et la caméra':'')+' pour répondre.':'Appel impossible.')}
 }
 function endCall(tell,msg){
   if(!call)return;const c=call;call=null;callDone.add(c.id);ring(false);clearTimeout(c.timer);clearInterval(callTick);
-  if(tell)sig(c.room,{t:c.inc&&!c.pc?'decline':'end',id:c.id}).catch(()=>{});
-  try{c.st&&c.st.getTracks().forEach(t=>t.stop());c.pc&&c.pc.close()}catch(e){}
-  $('#callView').hidden=true;$('#cRemote').srcObject=null;$('#cLocal').srcObject=null;
+  if(tell)sig(c.room,{t:c.joined?'leave':'decline',id:c.id}).catch(()=>{});
+  try{c.st&&c.st.getTracks().forEach(t=>t.stop());Object.values(c.peers).forEach(pc=>pc.close())}catch(e){}
+  $('#callView').hidden=true;$('#callView').classList.remove('mini');$('#kGrid').innerHTML='';$('#kLocal').srcObject=null;
   try{navigator.serviceWorker.ready.then(r=>r.getNotifications({tag:'mouns-call'})).then(n=>n.forEach(x=>x.close()))}catch(e){}
   if(msg)toast(msg);
 }
 function callUI(){
-  if(!call)return;const v=$('#callView'),c=call,live=!!c.t0;v.hidden=false;v.classList.toggle('vid',c.video);
-  $('#cName').textContent=nameOf(c.peer);
-  const tick=()=>{if(!call)return;if(call.t0){const s=Math.floor((Date.now()-call.t0)/1000);$('#cState').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`}else $('#cState').textContent=call.state||''};
-  tick();clearInterval(callTick);if(live)callTick=setInterval(tick,1000);
-  const ringing=c.inc&&!c.pc;$('#cAcc').hidden=!ringing;$('#cMic').hidden=$('#cCam').hidden=ringing;if(!c.video)$('#cCam').hidden=true;
-  $('#cHang').textContent=ringing?'Refuser':'Raccrocher';
+  if(!call)return;const v=$('#callView'),c=call,n=Object.keys(c.peers).length;v.hidden=false;v.classList.toggle('vid',c.video);
+  $('#kGrid').dataset.n=Math.min(n,4);
+  $('#kName').textContent=c.room.members.length>2?roomName(c.room):nameOf(c.inc?c.from:c.room.members.find(p=>p!==myPk));
+  const tick=()=>{if(!call)return;if(call.t0){const s=Math.floor((Date.now()-call.t0)/1000);$('#kState').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`+(call.room.members.length>2?` · ${Object.keys(call.peers).length+1} en appel`:'')}else $('#kState').textContent=call.state||''};
+  tick();clearInterval(callTick);if(c.t0)callTick=setInterval(tick,1000);
+  const ringing=c.inc&&!c.joined;$('#kAcc').hidden=!ringing;$('#kMic').hidden=$('#kChat').hidden=$('#kAi').hidden=ringing;$('#kCam').hidden=$('#kFlip').hidden=ringing||!c.video;
+  $('#kHang').textContent=ringing?'Refuser':'Raccrocher';
 }
 let ringT=null,ringCtx=null;
 function ring(on){
@@ -1516,7 +1537,25 @@ function ring(on){
   beep();ringT=setInterval(beep,2000);
 }
 $('#mCallA').onclick=()=>startCall(false);$('#mCallV').onclick=()=>startCall(true);
-$('#cAcc').onclick=acceptCall;$('#cHang').onclick=()=>endCall(true);
-$('#cMic').onclick=e=>{if(!call||!call.st)return;const t=call.st.getAudioTracks()[0];t.enabled=!t.enabled;e.currentTarget.classList.toggle('off',!t.enabled)};
-$('#cCam').onclick=e=>{if(!call||!call.st)return;const t=call.st.getVideoTracks()[0];if(t){t.enabled=!t.enabled;e.currentTarget.classList.toggle('off',!t.enabled)}};
+$('#kAcc').onclick=acceptCall;$('#kHang').onclick=()=>endCall(true);
+$('#kMic').onclick=e=>{if(!call||!call.st)return;const t=call.st.getAudioTracks()[0];t.enabled=!t.enabled;e.currentTarget.classList.toggle('off',!t.enabled)};
+$('#kCam').onclick=e=>{if(!call||!call.st)return;const t=call.st.getVideoTracks()[0];if(t){t.enabled=!t.enabled;e.currentTarget.classList.toggle('off',!t.enabled)}};
+// Changer de caméra (avant / arrière)
+$('#kFlip').onclick=async()=>{
+  if(!call||!call.st)return;const f=call.facing==='user'?'environment':'user';
+  try{const nv=(await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:f}}})).getVideoTracks()[0],old=call.st.getVideoTracks()[0];
+    for(const pc of Object.values(call.peers)){const sd=pc.getSenders().find(x=>x.track&&x.track.kind==='video');if(sd)await sd.replaceTrack(nv)}
+    if(old){call.st.removeTrack(old);old.stop()}call.st.addTrack(nv);call.facing=f;$('#kLocal').srcObject=call.st;$('#kLocal').classList.toggle('back',f==='environment');
+  }catch(e){toast('Impossible de changer de caméra.')}
+};
+// Écrire pendant l'appel : l'appel passe en petit bandeau, la discussion reste dessous
+$('#kChat').onclick=()=>{if(!call)return;$('#callView').classList.add('mini');mRoom=call.room.id;mScreen='room';if(!$('#msgView').classList.contains('open'))$('#bMsg').onclick().then(()=>{mRoom=call&&call.room.id;mScreen='room';msgDraw()});else msgDraw()};
+$('#callView').addEventListener('click',e=>{if($('#callView').classList.contains('mini')&&!e.target.closest('button'))$('#callView').classList.remove('mini')});
+// MOUNS dans l'appel : on lui parle, il répond à voix haute chez tout le monde
+$('#kAi').onclick=()=>{
+  if(!call)return;if(!SR){toast("Écris « @MOUNS … » dans la discussion pour lui parler.");return}
+  const r=new SR();r.lang=S.lang||'fr-FR';r.interimResults=false;$('#kAi').classList.add('off');toast('🦊 Parle à MOUNS…');
+  r.onresult=e=>{const t=e.results[0][0].transcript.trim();if(t&&call){msgSend(call.room,'@MOUNS '+t,false).then(()=>mounsReply(call.room)).catch(()=>{})}};
+  r.onend=()=>$('#kAi').classList.remove('off');try{r.start()}catch(e){$('#kAi').classList.remove('off')}
+};
 }

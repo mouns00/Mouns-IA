@@ -321,13 +321,20 @@ footer{border-top:0;background:transparent}
 
 #callView{position:fixed;inset:0;z-index:60;background:#050806;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center}
 #callView[hidden]{display:none}
-#cRemote{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}
-#cLocal{position:absolute;right:14px;top:14px;width:28vw;max-width:160px;border-radius:14px;object-fit:cover;display:none}
-#callView.vid #cRemote{opacity:1}#callView.vid #cLocal{display:block}
-.cInfo{position:relative;text-align:center;display:flex;flex-direction:column;gap:6px;text-shadow:0 1px 6px #000}
+#kGrid{position:absolute;inset:0;display:grid;gap:2px;opacity:0}
+#kGrid[data-n="2"]{grid-template-rows:1fr 1fr}#kGrid[data-n="3"],#kGrid[data-n="4"]{grid-template:1fr 1fr/1fr 1fr}
+#kGrid video{width:100%;height:100%;object-fit:cover;background:#000}
+#kLocal{position:absolute;right:14px;top:14px;width:28vw;max-width:160px;border-radius:14px;object-fit:cover;display:none;transform:scaleX(-1);z-index:2}
+#kLocal.back{transform:none}
+#callView.vid #kGrid{opacity:1}#callView.vid #kLocal{display:block}
+.cInfo{position:relative;text-align:center;display:flex;flex-direction:column;gap:6px;text-shadow:0 1px 6px #000;z-index:2}
 .cInfo b{font-size:28px}.cInfo span{color:#cfd8d2}
 #callView.vid .cInfo{position:absolute;top:24px;left:18px;text-align:left}
-.cBtns{position:absolute;bottom:40px;display:flex;gap:16px}
-.cBtns button{border:0;border-radius:40px;padding:16px 22px;font-size:17px;font-weight:700;background:#ffffff26;color:#fff}
+.cBtns{position:absolute;bottom:34px;display:flex;flex-wrap:wrap;justify-content:center;gap:12px;padding:0 10px;z-index:2}
+.cBtns button{border:0;border-radius:40px;padding:15px 18px;font-size:17px;font-weight:700;background:#ffffff26;color:#fff}
 .cBtns button.off{background:#fff;color:#000}.cBtns .no{background:#d21034}.cBtns .yes{background:#00a050}
 .cBtns button[hidden]{display:none}
+#callView.mini{inset:auto 8px auto 8px;top:8px;height:64px;border-radius:16px;flex-direction:row;justify-content:space-between;padding:0 12px;box-shadow:0 4px 20px #0008}
+#callView.mini #kGrid,#callView.mini #kLocal,#callView.mini .cBtns button:not(#kHang):not(#kMic){display:none}
+#callView.mini .cInfo{position:static;flex-direction:row;align-items:center;gap:10px;text-align:left}#callView.mini .cInfo b{font-size:16px}
+#callView.mini .cBtns{position:static;flex-wrap:nowrap;gap:8px;padding:0}#callView.mini .cBtns button{padding:8px 12px;font-size:14px}
