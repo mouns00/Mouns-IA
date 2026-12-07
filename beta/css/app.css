@@ -383,3 +383,20 @@ footer{border-top:0;background:transparent}
 .ptab .pd{font-weight:800;text-align:center}
 .ptab .pb{white-space:nowrap;text-align:right}.ptab .pb .tb{min-width:40px;min-height:40px;padding:0 6px;margin-left:2px}
 .ptab tr.bad .pd,.ptab tr.bad b{color:#e5484d}.ptab tr.warn .pd{color:#ff8c1a}.ptab tr.ok .pd{color:var(--green)}
+/* Dépenses du mois */
+.ptabs{display:flex;gap:6px;margin:0 0 12px;background:var(--line);border-radius:99px;padding:4px}
+.ptabs button{flex:1;border-radius:99px;padding:9px 6px;font-size:14px;font-weight:600}
+.ptabs button.on{background:var(--green);color:#fff}
+.btot{padding:18px;border-radius:22px;color:#fff;background:linear-gradient(135deg,#007a3d,#0e7490 60%,#d21034);text-align:center;margin-bottom:8px}
+.btot span{opacity:.85;font-size:14px}.btot b{display:block;font-size:34px;margin:4px 0}.btot small{opacity:.85}
+.btot .big{margin-top:12px;background:#fff;color:#111}
+.bbar{display:flex;height:10px;border-radius:99px;overflow:hidden;margin-top:12px;background:rgba(255,255,255,.25)}
+.bbar i{display:block;height:100%}
+.btile{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:900;font-size:16px;flex:none;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.brow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);min-height:52px}
+.brow .bname{flex:1;text-align:left;min-width:0}.brow .bname span{display:block;font-size:13px;color:var(--mute)}
+.brow .tb{min-width:42px;min-height:42px}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.bchip{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:14px;text-align:left;font-size:13px;min-height:56px;transition:transform .12s}
+.bchip:active{transform:scale(.96)}.bchip span{flex:1;line-height:1.2}.bchip em{font-style:normal;font-weight:700;font-size:12px;color:var(--green)}
+.bchip.on{border-color:var(--green);background:rgba(0,122,61,.1)}
