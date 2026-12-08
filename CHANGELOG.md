@@ -7,6 +7,7 @@
 - Plus rapide : plus de recherche web inutile pour une blague, un poème, une chanson, un calcul ou une traduction.
 - Actualités : MOUNS les lit sur Google Actualités via son serveur (/news), en moins d'une seconde (avant : GDELT, souvent 7 s ou plus).
 - Messagerie : le bouton retour ne tourne plus en rond entre discussion, infos et nouveau contact.
+- Appels : si le réseau change (wifi ↔ 4G) ou coupe un instant, l'appel se reconnecte tout seul (« Reconnexion… ») au lieu de raccrocher ; il ne coupe qu'après 25 s sans retour. Prêt pour le relais d'appel Cloudflare : MOUNS attend l'adresse relais avant d'appeler, pour que l'appel passe sur les réseaux qui bloquent.
 - Appels : MOUNS entend le début de la phrase (« Mouns, … ») et reconnaît plus de façons de prononcer son nom.
 - Serveur : notifications de messages qui n'utilisent plus le quota d'écriture gratuit (1000 par jour) ; une personne en erreur ne bloque plus les autres.
 

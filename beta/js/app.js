@@ -1613,7 +1613,8 @@ function pushNotify(room,type,extra={}){
 let call=null,callTick=null;const callDone=new Set();
 async function iceServers(){try{const r=await fetchT(PUSH+'/ice',{},5000);if(r.ok)return(await r.json()).iceServers}catch(e){}return[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'}]}
 const sig=(room,o)=>msgSend(room,JSON.stringify(o),false,{tags:[['sys','call']]});
-const gathered=pc=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();const t=setTimeout(ok,2500);let q=0;pc.addEventListener('icecandidate',e=>{if(!q&&e.candidate&&/ typ (srflx|relay)/.test(e.candidate.candidate)){q=setTimeout(()=>{clearTimeout(t);ok()},400)}});pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);ok()}})});
+// Attend les adresses de connexion. Avec le relais d'appel (TURN), on attend aussi l'adresse relais : c'est elle qui fait passer l'appel sur les réseaux bloqués.
+const gathered=pc=>new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();const turn=JSON.stringify((pc.getConfiguration()||{}).iceServers||[]).includes('turn'),t=setTimeout(ok,turn?3000:2500);let q=0;pc.addEventListener('icecandidate',e=>{if(!q&&e.candidate&&(turn?/ typ relay/:/ typ (srflx|relay)/).test(e.candidate.candidate)){q=setTimeout(()=>{clearTimeout(t);ok()},turn?250:400)}});pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);ok()}})});
 async function getMedia(video,facing){return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:video?{facingMode:facing||'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30,max:30}}:false})}
 // Débit vidéo adapté : HD à deux, plus léger en groupe pour que ça reste fluide.
 function tune(pc){for(const sd of pc.getSenders()){if(!sd.track||sd.track.kind!=='video')continue;const p=sd.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];p.encodings[0].maxBitrate=call&&call.room.members.length>2?700000:1500000;p.degradationPreference='balanced';sd.setParameters(p).catch(()=>{})}}
@@ -1622,10 +1623,19 @@ async function peerPC(pk){
   call.st.getTracks().forEach(t=>pc.addTrack(t,call.st));
   pc.ontrack=e=>{let v=document.getElementById('kv-'+pk);if(!v){v=document.createElement('video');v.id='kv-'+pk;v.autoplay=v.playsInline=true;v.dataset.n=nameOf(pk);$('#kGrid').append(v)}v.srcObject=e.streams[0];if(call.sink&&v.setSinkId)v.setSinkId(call.sink).catch(()=>{});callUI()};
   pc.onconnectionstatechange=()=>{if(!call||call.peers[pk]!==pc)return;const s=pc.connectionState;
-    if(s==='connected'){ringback(false);if(call.room.members.length===2)clearInterval(call.rp);clearTimeout(call.timer);call.t0=call.t0||Date.now();tune(pc);callUI()}
-    else if(s==='failed'||s==='closed')dropPeer(pk,s==='failed'?nameOf(pk)+' : connexion perdue.':'');
-    else if(s==='disconnected')setTimeout(()=>{if(call&&call.peers[pk]===pc&&pc.connectionState==='disconnected')dropPeer(pk,nameOf(pk)+' : connexion perdue.')},10000)};
+    if(s==='connected'){pc.rs=0;ringback(false);if(call.room.members.length===2)clearInterval(call.rp);clearTimeout(call.timer);call.t0=call.t0||Date.now();tune(pc);callUI()}
+    else if(s==='closed')dropPeer(pk,'');
+    // Réseau qui change (wifi ↔ 4G) ou coupure : on relance la connexion (ICE restart) au lieu de raccrocher.
+    else if(s==='failed'||s==='disconnected'){if(s==='failed')iceRestart(pk,pc);else setTimeout(()=>{if(call&&call.peers[pk]===pc&&pc.connectionState==='disconnected')iceRestart(pk,pc)},2500);
+      call.state='Reconnexion…';callUI();setTimeout(()=>{if(call&&call.peers[pk]===pc&&!['connected','connecting','new'].includes(pc.connectionState))dropPeer(pk,nameOf(pk)+' : connexion perdue.')},25000)}};
   call.peers[pk]=pc;return pc;
+}
+async function iceRestart(pk,pc){
+  // Une seule personne relance (la plus petite clé), pour éviter que les deux offres se croisent.
+  if(!call||call.peers[pk]!==pc||myPk>pk||pc.signalingState!=='stable'||(pc.rs||0)>=4)return;pc.rs=(pc.rs||0)+1;
+  try{try{const ice=await iceServers();pc.setConfiguration({...pc.getConfiguration(),iceServers:ice})}catch(e){}
+    await pc.setLocalDescription(await pc.createOffer({iceRestart:true}));await gathered(pc);
+    if(call&&call.peers[pk]===pc)await sig(call.room,{t:'offer',id:call.id,to:pk,sdp:pc.localDescription.sdp})}catch(e){}
 }
 function dropPeer(pk,msg){
   if(!call||!call.peers[pk])return;try{call.peers[pk].close()}catch(e){}delete call.peers[pk];
