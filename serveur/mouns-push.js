@@ -5,7 +5,7 @@
 // Réglages Cloudflare : une base KV liée sous le nom KV ; facultatif : TURN_ID et TURN_TOKEN (secrets).
 
 const OK_ORIGINS = ['https://mouns00.github.io'];
-const RL = new Map(); // anti-spam des notifications, en mémoire (aucune écriture KV : le quota gratuit est de 1000 par jour)
+const RL = new Map(), ICE = {}; // ICE : identifiants du relais d'appel gardés 1 h (ils valent 24 h) // anti-spam des notifications, en mémoire (aucune écriture KV : le quota gratuit est de 1000 par jour)
 const CHAT_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
@@ -85,11 +85,23 @@ export default {
       }
       if (path === '/key') return out({ key: (await vapid(env)).pub });
       if (path === '/ice') {
+        // Adresses pour les appels : STUN gratuit + relais d'appel (TURN) si configuré : Metered Open Relay (METERED_APP + METERED_KEY, gratuit 20 Go/mois) et/ou Cloudflare (TURN_ID + TURN_TOKEN).
         const stun = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
-        if (!env.TURN_ID || !env.TURN_TOKEN) return out({ iceServers: stun });
-        const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_ID}/credentials/generate-ice-servers`, { method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 86400 }) });
-        const j = r.ok ? await r.json() : {};
-        return out({ iceServers: [...stun, ...(j.iceServers ? [].concat(j.iceServers) : [])] });
+        if (ICE.v && Date.now() - ICE.at < 3600e3) return out({ iceServers: ICE.v });
+        const extra = [];
+        if (env.METERED_APP && env.METERED_KEY) {
+          const r = await fetch(`https://${env.METERED_APP}.metered.live/api/v1/turn/credentials?apiKey=${env.METERED_KEY}`).catch(() => null);
+          const j = r && r.ok ? await r.json().catch(() => []) : [];
+          if (Array.isArray(j)) extra.push(...j.filter(x => x && x.urls && String(x.urls).includes('turn')));
+        }
+        if (env.TURN_ID && env.TURN_TOKEN) {
+          const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_ID}/credentials/generate-ice-servers`, { method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 86400 }) }).catch(() => null);
+          const j = r && r.ok ? await r.json() : {};
+          if (j.iceServers) extra.push(...[].concat(j.iceServers));
+        }
+        const v = [...stun, ...extra];
+        if (extra.length) { ICE.v = v; ICE.at = Date.now(); }
+        return out({ iceServers: v });
       }
       if (path === '/stt') {
         // Transcrit une phrase dite pendant un appel (pour « Mouns, … »). L'audio n'est pas gardé.
