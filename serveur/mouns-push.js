@@ -96,7 +96,7 @@ async function rappels(env, now) {
 
 // Alarmes et minuteurs demandés à MOUNS : rangés par minute (1 lecture KV par minute, 1 écriture par alarme).
 async function alarmes(env, now) {
-  const v = await env.KV.get('al:' + Math.round(now / 60e3), 'json'); if (!v) return;
+  const v = await env.KV.get('al:' + Math.floor(now / 60e3), 'json'); if (!v) return; // jamais en avance
   const st = await Promise.all(v.map(a => send(env, a.s, { type: 'rappel', id: a.id, t: now }, 600).then(r => r.status).catch(e => 'err ' + (e.message || e))));
   await env.KV.put('dbg:al', JSON.stringify({ t: now, n: v.length, st: st.slice(0, 20) }), { expirationTtl: 7 * 86400 }); // journal : dernier envoi d'alarmes
 }
@@ -105,7 +105,7 @@ export default {
   async scheduled(ev, env, ctx) {
     if (ev.cron === '0 */6 * * *') return ctx.waitUntil(veille(env));
     const t = ev.scheduledTime; // chaque minute : alarmes ; toutes les 10 min : rappels
-    ctx.waitUntil(Promise.all([alarmes(env, t), Math.round(t / 60e3) % 10 === 0 ? rappels(env, t) : null]));
+    ctx.waitUntil(Promise.all([alarmes(env, t), Math.floor(t / 60e3) % 10 === 0 ? rappels(env, t) : null]));
   },
   async fetch(req, env) {
     const origin = req.headers.get('Origin') || '';
