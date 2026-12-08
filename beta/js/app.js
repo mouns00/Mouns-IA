@@ -1383,7 +1383,7 @@ $('#mForm').onsubmit=async e=>{
 $('#mInp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('#mForm').requestSubmit()}});
 // --- Papio : papiers, garanties, courriers, résiliations (tout reste dans le téléphone) ---
 let PAP=LS.get('papio',[]),papEdit=null;
-const savePap=()=>LS.set('papio',PAP);
+const savePap=()=>{LS.set('papio',PAP);rapLater()};
 const KINDS={id:"🪪 Carte d'identité",passport:'🛂 Passeport',permit:'🚗 Permis de conduire',vehicle:'🔧 Véhicule (carte grise, contrôle technique)',insurance:'🛡️ Assurance',warranty:'🧾 Garantie',sub:'🔁 Abonnement',other:'📄 Autre'};
 const normDate=x=>{x=String(x||'').trim();let m=x.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/),y,mo,d;if(m)[,y,mo,d]=m;else if((m=x.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/)))[,d,mo,y]=m;else return'';const t=new Date(+y,mo-1,+d,12);return t.getFullYear()==+y&&t.getMonth()==mo-1&&t.getDate()==+d?`${y}-${String(mo).padStart(2,'0')}-${String(d).padStart(2,'0')}`:''};
 const daysLeft=d=>{if(!d)return null;const t=new Date();t.setHours(12,0,0,0);return Math.round((new Date(d+'T12:00:00')-t)/864e5)};
@@ -1570,7 +1570,7 @@ function modAsk([,,p,now,m]){
 $('#modBack').onclick=closeL;
 // --- Plan de vie : profil + besoins cochés → plan sur mesure avec de vrais liens (tout reste dans le téléphone) ---
 let VIE=LS.get('vie',{p:{},need:[],done:{}}),vieEdit=false;
-const saveVie=()=>LS.set('vie',VIE);
+const saveVie=()=>{LS.set('vie',VIE);rapLater()};
 const slug=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const depOf=cp=>{cp=String(cp||'').trim();if(!/^\d{5}$/.test(cp))return'';if(cp.startsWith('20'))return+cp<20200?'2A':'2B';return cp.startsWith('97')?cp.slice(0,3):cp.slice(0,2)};
 const gmap=q=>'https://www.google.com/maps/search/'+encodeURIComponent(q),gsearch=q=>'https://www.google.com/search?q='+encodeURIComponent(q);
@@ -1667,7 +1667,7 @@ function vieDraw(){
       if(!v('#vVil')){toast('Indique ta ville pour trouver ce qui est près de toi.');$('#vVil').focus();return}
       if(!need.length){toast('Coche au moins un besoin.');return}
       VIE.p={prenom:v('#vPre').slice(0,40),age:v('#vAge').replace(/\D/g,'').slice(0,3),enf:v('#vEnf').replace(/\D/g,'').slice(0,2)||'0',ville:v('#vVil').slice(0,60),cp:v('#vCp').replace(/\D/g,'').slice(0,5),couple:v('#vCou'),pro:v('#vPro'),metier:v('#vMet').slice(0,60),rev:v('#vRev').replace(/\D/g,'').slice(0,6),loge:v('#vLog'),permis:$('#vPer').checked,auto:$('#vAut').checked,more:v('#vMore').slice(0,500)};
-      VIE.need=need;saveVie();vieEdit=false;vieDraw();b.scrollTop=0};
+      VIE.need=need;saveVie();rapAsk();vieEdit=false;vieDraw();b.scrollTop=0};
     const no=$('#vNo');if(no)no.onclick=()=>{vieEdit=false;vieDraw()};return;
   }
   const p=VIE.p,plan=vieSteps(p),all=plan.flatMap(g=>g[1]),done=all.filter(s=>VIE.done[s[0]]).length,pct=Math.round(done/all.length*100);
@@ -1696,7 +1696,7 @@ Termine par les 3 actions à faire dès aujourd'hui, en une phrase chacune avec 
 
 // --- Santé : rendez-vous, orientation vers le bon soignant, soignants autour de soi (tout reste dans le téléphone) ---
 let SAN=LS.get('sante',{rdv:[]}),santeTab='rdv',sanEdit=null;
-const saveSan=()=>LS.set('sante',SAN);
+const saveSan=()=>{LS.set('sante',SAN);rapLater()};
 const SPEC={gen:['Médecin généraliste','medecin-generaliste'],psy:['Psychologue','psychologue'],psychiatre:['Psychiatre','psychiatre'],dent:['Dentiste'],derma:['Dermatologue','dermatologue'],ophtalmo:['Ophtalmologue','ophtalmologue'],opticien:['Opticien'],gyneco:['Gynécologue'],sf:['Sage-femme','sage-femme'],pediatre:['Pédiatre','pediatre'],kine:['Kinésithérapeute','masseur-kinesitherapeute'],osteo:['Ostéopathe','osteopathe'],rhumato:['Rhumatologue'],cardio:['Cardiologue','cardiologue'],orl:['ORL'],gastro:['Gastro-entérologue'],neuro:['Neurologue'],pneumo:['Pneumologue'],endoc:['Endocrinologue'],uro:['Urologue'],allergo:['Allergologue'],dieteticien:['Diététicien'],ortho:['Orthophoniste'],podo:['Pédicure-podologue','pedicure-podologue'],infirmier:['Infirmier'],labo:["Laboratoire d'analyses"],addicto:['Centre d’addictologie (CSAPA)'],cegidd:['Centre de dépistage gratuit (CeGIDD)']};
 const PB=[
  ['moral','😔 Moral, stress, anxiété, sommeil',['gen','psy','psychiatre'],"Commence par ton médecin traitant : il peut t'orienter vers un psychologue remboursé (Mon soutien psy) ou un psychiatre. Parler aide vraiment, ce n'est pas une faiblesse.","Idées de suicide, envie d'en finir : appelle le 3114 (gratuit, 24 h/24) ou le 15."],
@@ -1727,7 +1727,7 @@ function santeDraw(){
   if(santeTab==='rdv'&&sanEdit){
     const e=sanEdit;
     b.innerHTML=`<div class="card"><b>${e.id?'Modifier le rendez-vous':'Nouveau rendez-vous'}</b><label for="sWho">Avec qui</label><input id="sWho" value="${esc(e.who||'')}" placeholder="Ex. : Dr Martin, dentiste"><div class="row2"><div><label for="sD">Date</label><input id="sD" type="date" value="${esc(e.date||dayOf(new Date()))}"></div><div><label for="sH">Heure</label><input id="sH" type="time" value="${esc(e.time||'09:00')}"></div></div><label for="sWhere">Adresse</label><input id="sWhere" value="${esc(e.where||'')}" placeholder="Ex. : 12 rue de la République"><label for="sNote">À apporter, questions à poser</label><textarea id="sNote" placeholder="Ex. : carte Vitale, ordonnance, demander les résultats…">${esc(e.note||'')}</textarea><button class="big" id="sSave">Enregistrer</button>${e.id?'<button class="big red" id="sDel">🗑️ Supprimer</button>':''}<button class="big ghost" id="sNo">Annuler</button></div>`;
-    $('#sSave').onclick=()=>{const d=$('#sD').value;if(!$('#sWho').value.trim()||!d){toast('Indique avec qui et la date.');return}const v={id:e.id||Date.now().toString(36),who:$('#sWho').value.trim().slice(0,80),date:d,time:$('#sH').value||'09:00',where:$('#sWhere').value.trim().slice(0,120),note:$('#sNote').value.trim().slice(0,500)},i=SAN.rdv.findIndex(x=>x.id===v.id);if(i>=0)SAN.rdv[i]=v;else SAN.rdv.push(v);saveSan();sanEdit=null;santeDraw();if(!e.id)sanIcs(v)};
+    $('#sSave').onclick=()=>{const d=$('#sD').value;if(!$('#sWho').value.trim()||!d){toast('Indique avec qui et la date.');return}const v={id:e.id||Date.now().toString(36),who:$('#sWho').value.trim().slice(0,80),date:d,time:$('#sH').value||'09:00',where:$('#sWhere').value.trim().slice(0,120),note:$('#sNote').value.trim().slice(0,500)},i=SAN.rdv.findIndex(x=>x.id===v.id);if(i>=0)SAN.rdv[i]=v;else SAN.rdv.push(v);saveSan();sanEdit=null;santeDraw();rapAsk()};
     const del=$('#sDel');if(del)del.onclick=()=>{if(!confirm('Supprimer ce rendez-vous ?'))return;SAN.rdv=SAN.rdv.filter(x=>x.id!==e.id);saveSan();sanEdit=null;santeDraw()};
     $('#sNo').onclick=()=>{sanEdit=null;santeDraw()};return;
   }
@@ -1765,6 +1765,44 @@ function sanIcs(r){
   dl(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MOUNS AI//Sante//FR','BEGIN:VEVENT','UID:'+r.id+'@mouns-sante','DTSTAMP:'+z(new Date()),'DTSTART:'+z(st),'DTEND:'+z(en),'SUMMARY:'+q('RDV '+r.who),'LOCATION:'+q(r.where),'DESCRIPTION:'+q(r.note||'Rappel créé par MOUNS AI.'),'BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-P1D','DESCRIPTION:'+q('Demain : '+r.who),'END:VALARM','BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-PT2H','DESCRIPTION:'+q('Dans 2 h : '+r.who),'END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n')+'\r\n','rdv-sante.ics','text/calendar');
   toast("Ouvre le fichier pour ajouter le rendez-vous à ton agenda, avec rappels la veille et 2 h avant.");
 }
+// --- Rappels : RDV santé, papiers Papio, France Travail, plan de vie → notifications même appli fermée ---
+// Le serveur ne reçoit que des heures et des numéros ; le texte reste dans ce téléphone (lu par le service worker).
+function rapList(){
+  const now=Date.now(),end=now+62*864e5,L=[],day=(d,h,m=0)=>{const x=new Date(d+'T12:00:00');x.setHours(h,m,0,0);return x},cid=s=>String(s).replace(/[^\w-]/g,'').slice(0,34);
+  const add=(id,t,title,body,u)=>{t=+t;if(t>now+6e4&&t<end)L.push({id:cid(id),at:t,title,body,u})};
+  for(const r of SAN.rdv){const[hh,mm]=(r.time||'09:00').split(':').map(Number),st=day(r.date,hh||0,mm||0),v=new Date(st);v.setDate(v.getDate()-1);v.setHours(19,0,0,0);
+    const b=[r.where,r.note&&'À penser : '+r.note].filter(Boolean).join(' · ')||'Prends ta carte Vitale.';
+    add('s1'+r.id,v,`🩺 Demain à ${r.time} : ${r.who}`,b,'sante');add('s2'+r.id,+st-2*36e5,`🩺 Dans 2 h : ${r.who}`,b,'sante')}
+  const lead=[...new Set([30,15,7,1,0,+S.papLead||7])];
+  for(const p of PAP){if(!p.date)continue;const e=day(p.date,10),kind=p.kind;
+    for(const d of lead){const t=new Date(e);t.setDate(t.getDate()-d);
+      add('p'+d+'_'+p.id,t,`📁 ${p.name} ${d===0?"expire aujourd'hui":'expire '+(d===1?'demain':d===30?'dans 1 mois':'dans '+d+' jours')}`,
+        kind==='sub'?'Résilie ou renouvelle à temps pour ne pas repayer sans le vouloir.':kind==='id'||kind==='passport'?"Fais la pré-demande en ligne et prends rendez-vous en mairie maintenant : les délais peuvent dépasser un mois.":kind==='warranty'?'Dernier moment pour faire jouer la garantie si quelque chose ne marche pas.':'Lance le renouvellement maintenant pour ne pas être bloqué.','papio')}}
+  if(VIE.need.length){
+    if(VIE.need.includes('ft')||VIE.p.pro==='sans')for(let i=0;i<3;i++){const t=new Date();t.setMonth(t.getMonth()+i,28);t.setHours(10,0,0,0);add('ft'+t.getMonth(),t,'📅 Actualise-toi à France Travail','À faire chaque mois à partir du 28, sinon tes droits peuvent être suspendus.','vie')}
+    const left=vieSteps(VIE.p).flatMap(g=>g[1]).filter(x=>!VIE.done[x[0]]);
+    if(left.length)for(let i=1;i<=8;i++){const t=new Date();t.setDate(t.getDate()+((8-t.getDay())%7||7)+7*(i-1));t.setHours(10,0,0,0);add('v'+i,t,'🧭 Ton plan de vie : une étape cette semaine ?',`Prochaine étape : ${left[0][1]}. Il en reste ${left.length}.`,'vie')}
+  }
+  return L.sort((a,b)=>a.at-b.at).slice(0,80);
+}
+let rapT;function rapLater(){clearTimeout(rapT);rapT=setTimeout(rapSync,2000)}
+function rapAsk(){try{if(S.nRap!==false&&window.Notification&&Notification.permission==='default')Notification.requestPermission().then(rapLater)}catch(e){}}
+async function rapSync(){
+  try{
+    if(!('PushManager' in window)||!window.caches||Notification.permission!=='granted')return;
+    const L=S.nRap===false?[]:rapList(),m={};for(const x of L)m[x.id]={title:x.title,body:x.body,u:x.u};
+    await (await caches.open('mouns-rappels')).put(new URL('rappels.json',location.href).href,new Response(JSON.stringify(m),{headers:{'Content-Type':'application/json'}}));
+    const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+    if(!sub){if(!L.length)return;const k=(await (await fetchT(PUSH+'/key',{},8000)).json()).key,b=atob(k.replace(/-/g,'+').replace(/_/g,'/'));sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(b,c=>c.charCodeAt(0))})}
+    const list=L.map(x=>({id:x.id,at:x.at})),h=sub.endpoint+JSON.stringify(list);if(LS.get('rapHash','')===h)return;
+    const r=await fetchT(PUSH+'/rappels',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sub,list})},8000);if(r.ok)LS.set('rapHash',h);
+  }catch(e){}
+}
+function rapOpen(k){if(k==='sante'){sanEdit=null;santeTab='rdv';santeDraw();openL('#mod')}else if(k==='papio'){papEdit=null;papDraw();openL('#papio')}else if(k==='vie'){vieEdit=false;vieDraw();openL('#mod')}}
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.openMod)rapOpen(e.data.openMod)});
+{const o=new URLSearchParams(location.search).get('open');if(o){history.replaceState(null,'',location.pathname);setTimeout(()=>rapOpen(o),500)}}
+{const el=$('#sNRap');el.checked=S.nRap!==false;el.onchange=()=>{S.nRap=el.checked;saveS();if(el.checked)rapAsk();rapLater()}}
+setTimeout(rapSync,4000);
 $('#bVie').onclick=()=>{vieEdit=false;vieDraw();goL('#mod')};
 $('#bSante').onclick=()=>{sanEdit=null;santeDraw();goL('#mod')};
 {const td=dayOf(new Date()),tm=new Date();tm.setDate(tm.getDate()+1);const soon=SAN.rdv.filter(r=>r.date===td||r.date===dayOf(tm)).sort((a,c)=>(a.date+a.time)<(c.date+c.time)?-1:1);

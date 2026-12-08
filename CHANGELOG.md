@@ -1,5 +1,10 @@
 # Journal des versions de MOUNS
 
+## 2.19 bêta (8 décembre 2026 : rappels en notification)
+- ⏰ Rappels qui arrivent même appli fermée : rendez-vous médicaux (la veille à 19 h et 2 h avant, avec l'adresse et quoi apporter), papiers Papio qui expirent (1 mois, 15 jours, 7 jours, la veille, le jour J et le délai choisi dans Papio, avec le bon conseil : pré-demande et mairie pour la carte d'identité et le passeport, résiliation pour un abonnement, garantie), actualisation France Travail le 28 de chaque mois, et une étape du plan de vie chaque lundi.
+- Vie privée : le serveur ne reçoit que l'heure et un numéro de rappel ; le nom du médecin, le papier et le texte restent dans le téléphone.
+- Réglages : case « ⏰ Rappels » pour tout couper. Toucher un rappel ouvre directement Santé, Papio ou le Plan de vie.
+
 ## 2.18 (8 décembre 2026, validée par Mouns : Plan de vie et Santé)
 - 🧭 Plan de vie : on donne son âge, sa ville, ses enfants, son travail, ses revenus et son logement, on coche ses besoins (CAF, RSA, France Travail, emploi, CV, formation, alternance, aides jeunes, entreprise, handicap, location, HLM, garant, urgence, déménagement, permis, voiture, banque, papiers, impôts, Ameli, médecin, mutuelle, psy, garde d'enfant, école, bébé, séparation, études, CROUS, aide juridique, forfait, sport et culture). MOUNS crée un plan sur mesure avec les liens officiels, les annonces de logement adaptées (ex. 1 enfant = 2 chambres, dans sa ville), les offres d'emploi de son département, des cases à cocher et une barre de progression. Il ajoute tout seul ce qui est conseillé (ex. aides jeunes avant 26 ans). Bouton « Plan détaillé » : MOUNS cherche sur internet et range tout par urgence.
 - 🩺 Santé : mes rendez-vous (rappel dans l'agenda la veille et 2 h avant, rappel à l'ouverture de MOUNS), « J'ai un souci » qui oriente vers le bon soignant selon le problème (sans diagnostic, avec les signes d'urgence), et « Trouver » : 28 types de soignants autour de soi (Doctolib et carte). Numéros d'urgence toujours visibles.

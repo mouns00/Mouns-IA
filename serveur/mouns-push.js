@@ -7,7 +7,7 @@
 const OK_ORIGINS = ['https://mouns00.github.io'];
 const RL = new Map(), ICE = {}; // ICE : identifiants du relais d'appel gardés 1 h (ils valent 24 h) // anti-spam des notifications, en mémoire (aucune écriture KV : le quota gratuit est de 1000 par jour)
 // Limite par personne (adresse IP) et par minute, pour que personne ne vide le quota Groq gratuit des autres. En mémoire : aucune écriture KV.
-const LIMITES = { '/chat': 30, '/vision': 10, '/transcribe': 6, '/stt': 40 }, COMPTE = new Map();
+const LIMITES = { '/rappels': 20, '/chat': 30, '/vision': 10, '/transcribe': 6, '/stt': 40 }, COMPTE = new Map();
 function tropDeDemandes(ip, path) {
   const max = LIMITES[path]; if (!max) return false;
   const k = path + ip, m = Math.floor(Date.now() / 60e3), c = COMPTE.get(k);
@@ -78,8 +78,24 @@ async function veille(env) {
   return v;
 }
 
+// Rappels (rendez-vous, papiers qui expirent, démarches) : toutes les 10 min, on réveille les téléphones dont un rappel tombe.
+// Le serveur ne connaît que l'heure et un numéro : le texte reste dans le téléphone. Lecture KV seulement quand un rappel est dû.
+async function rappels(env, now) {
+  const from = now - 10 * 60e3; let cursor;
+  do {
+    const r = await env.KV.list({ prefix: 'rap:', cursor }); cursor = r.list_complete ? null : r.cursor;
+    await Promise.all(r.keys.filter(k => k.metadata && String(k.metadata.t || '').split(',').some(m => { const t = parseInt(m, 36) * 60e3; return t > from && t <= now; })).map(async k => {
+      const v = await env.KV.get(k.name, 'json'); if (!v) return;
+      for (const [id, at] of v.l) if (at > from && at <= now) {
+        const res = await send(env, v.sub, { type: 'rappel', id, t: now }, 6 * 3600).catch(() => null);
+        if (res && (res.status === 404 || res.status === 410)) { await env.KV.delete(k.name); return; }
+      }
+    }));
+  } while (cursor);
+}
+
 export default {
-  async scheduled(ev, env, ctx) { ctx.waitUntil(veille(env)); },
+  async scheduled(ev, env, ctx) { ctx.waitUntil(ev.cron === '0 */6 * * *' ? veille(env) : rappels(env, ev.scheduledTime)); },
   async fetch(req, env) {
     const origin = req.headers.get('Origin') || '';
     const cors = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET,POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json' };
@@ -182,6 +198,14 @@ export default {
           last = model + ' : ' + ((j.error || {}).message || String(r.status));
         }
         return out({ err: last, tried: cand }, 502);
+      }
+      if (path === '/rappels') {
+        if (!x.sub || !/^https:\/\//.test(x.sub.endpoint || '') || !x.sub.keys) return out({ err: 'invalide' }, 400);
+        const key = 'rap:' + b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x.sub.endpoint))).slice(0, 32), now = Date.now();
+        const l = [].concat(x.list || []).filter(r => r && /^[\w-]{1,40}$/.test(r.id) && r.at > now && r.at < now + 70 * 864e5).slice(0, 80).map(r => [r.id, Math.round(r.at / 60e3) * 60e3]);
+        if (!l.length) { await env.KV.delete(key); return out({ ok: 1 }); }
+        await env.KV.put(key, JSON.stringify({ sub: { endpoint: x.sub.endpoint, keys: x.sub.keys }, l }), { expirationTtl: 75 * 86400, metadata: { t: l.map(r => (r[1] / 60e3).toString(36)).join(',') } });
+        return out({ ok: 1 });
       }
       if (path === '/sub') {
         if (!/^[0-9a-f]{64}$/.test(x.pk) || !x.sub || !/^https:\/\//.test(x.sub.endpoint) || !x.sub.keys) return out({ err: 'invalide' }, 400);
