@@ -6,6 +6,15 @@
 
 const OK_ORIGINS = ['https://mouns00.github.io'];
 const RL = new Map(), ICE = {}; // ICE : identifiants du relais d'appel gardés 1 h (ils valent 24 h) // anti-spam des notifications, en mémoire (aucune écriture KV : le quota gratuit est de 1000 par jour)
+// Limite par personne (adresse IP) et par minute, pour que personne ne vide le quota Groq gratuit des autres. En mémoire : aucune écriture KV.
+const LIMITES = { '/chat': 30, '/vision': 10, '/transcribe': 6, '/stt': 40 }, COMPTE = new Map();
+function tropDeDemandes(ip, path) {
+  const max = LIMITES[path]; if (!max) return false;
+  const k = path + ip, m = Math.floor(Date.now() / 60e3), c = COMPTE.get(k);
+  if (COMPTE.size > 20000) COMPTE.clear();
+  if (!c || c.m !== m) { COMPTE.set(k, { m, n: 1 }); return false; }
+  return ++c.n > max;
+}
 const CHAT_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
@@ -77,6 +86,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
     if (!OK_ORIGINS.includes(origin)) return new Response('Accès réservé à MOUNS', { status: 403 });
     const path = new URL(req.url).pathname, out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: cors });
+    if (tropDeDemandes(req.headers.get('CF-Connecting-IP') || '', path)) return new Response(JSON.stringify({ err: 'MOUNS est très demandé, réessaie dans une minute.' }), { status: 429, headers: { ...cors, 'Retry-After': '60' } });
     try {
       if (path === '/veille') {
         let v = await env.KV.get('veille', 'json');
