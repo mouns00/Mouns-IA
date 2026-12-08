@@ -1,6 +1,6 @@
 # Journal des versions de MOUNS
 
-## 2.22 (bêta, 8 décembre 2026)
+## 2.22 (8 décembre 2026, validée par Mouns : photo directe et vraie vision des photos)
 - Photos en mode Gratuit : MOUNS voit vraiment la photo (vision du serveur MOUNS) au lieu de seulement lire son texte ; la lecture de texte reste en secours.
 
 ## 2.21 (bêta, 8 décembre 2026)

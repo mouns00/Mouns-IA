@@ -36,10 +36,12 @@
     <button class="ib send" id="bSend" aria-label="Envoyer" hidden></button>
   </div>
   <input type="file" id="fileIn" accept="image/*,audio/*,video/*,application/pdf,text/*,.md,.csv,.json" multiple hidden>
+  <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
 </div></footer>
 
 <div class="sheet" id="plusSheet" role="dialog" aria-modal="true" aria-label="Ajouter"><div class="panel plus">
-  <button data-p="file"><span>📷</span>Photo ou fichier</button>
+  <button data-p="cam"><span>📸</span>Prendre une photo</button>
+  <button data-p="file"><span>📎</span>Photo ou fichier</button>
   <button data-m="image"><span>🖼️</span>Créer une image</button>
   <button data-m="app"><span>🎮</span>Créer une appli ou un jeu</button>
   <button data-m="video"><span>🎬</span>Créer une vidéo</button>
@@ -121,7 +123,7 @@
   <p class="hint">Un fichier avec tes conversations, ta mémoire et tes réglages, sans tes clés API. Garde-le en sécurité.</p>
   <button class="big red" id="bWipe">Effacer toutes les conversations</button>
   <p class="hint">Tes clés et tes conversations restent dans ce téléphone. Chaque message part seulement vers le service qui y répond : le serveur MOUNS (relais vers Pollinations), ou Google et Groq si tu les choisis. Ta clé personnelle ne quitte jamais le téléphone, sauf vers son propre service.</p>
-  <p class="hint">MOUNS AI v2.20 · © 2026 Mounir Ouali</p>
+  <p class="hint">MOUNS AI v2.22 · © 2026 Mounir Ouali</p>
 </div></div>
 
 <div id="callView" hidden><div id="kGrid"></div><video id="kLocal" autoplay playsinline muted></video><div class="cInfo"><img id="kAv" alt="" hidden><b id="kName"></b><span id="kState"></span><em id="kMsg" hidden></em></div><div class="cBtns"><button id="kMic" aria-label="Micro">🎤</button><button id="kSpk" aria-label="Haut-parleur">🔊</button><button id="kCam" aria-label="Caméra">📷</button><button id="kFlip" aria-label="Changer de caméra">🔄</button><button id="kChat" aria-label="Écrire">💬</button><button id="kAi" aria-label="Activer MOUNS dans l'appel"><img src="icon-192.png" alt=""></button><button id="kHang" class="no">Raccrocher</button><button id="kAcc" class="yes">Accepter</button></div></div>

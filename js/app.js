@@ -409,9 +409,12 @@ async function askFree(a,upd,signal){
   if(lastP.some(p=>p.inline_data)){
     // Lecture gratuite dans le téléphone (OCR) : le texte de la photo est envoyé au mode gratuit.
     if(lastP.some(p=>p.inline_data&&!p.inline_data.mime_type.startsWith('image/')))throw new Error('Pour un PDF, envoie plutôt une photo ou une capture de la page.');
-    a.wait='Je lis ton image…';upd();
-    if(!window.Tesseract)await new Promise((ok,ko)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';x.onload=ok;x.onerror=()=>ko(new Error('Lecteur de texte indisponible, réessaie.'));document.head.appendChild(x)});
+    a.wait='Je regarde ta photo…';upd();
+    // D'abord la vraie vision (serveur MOUNS), sinon lecture du texte (OCR).
+    for(const p of lastP)if(p.inline_data){const d=await seeAI([`data:${p.inline_data.mime_type};base64,${p.inline_data.data}`],"Décris précisément cette photo en français : ce que c'est, les objets, personnes, lieux, marques, et recopie tout texte lisible.");if(d){p.text='[Ce que MOUNS voit sur la photo]\n'+d;delete p.inline_data}}
+    if(lastP.some(p=>p.inline_data)&&!window.Tesseract)await new Promise((ok,ko)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';x.onload=ok;x.onerror=()=>ko(new Error('Lecteur de texte indisponible, réessaie.'));document.head.appendChild(x)});
     for(const p of lastP)if(p.inline_data){
+      a.wait='Je lis ton image…';upd();
       const t=(await Tesseract.recognize(`data:${p.inline_data.mime_type};base64,${p.inline_data.data}`,'fra+eng')).data.text.trim();
       p.text=t?'[Texte lu sur la photo]\n'+t:'[Photo sans texte lisible : je ne peux lire que le texte des images.]';delete p.inline_data;
     }
@@ -1038,6 +1041,7 @@ $('#plusSheet').addEventListener('click',e=>{
   if(b.id==='bDeep'){S.deep=!S.deep;saveS();b.classList.toggle('on',S.deep);drawChips();toast(S.deep?'Réflexion profonde : plus lent, plus malin.':'Réflexion rapide.');return}
   closeL();
   if(b.dataset.p==='file')$('#fileIn').click();
+  else if(b.dataset.p==='cam')$('#camIn').click();
   else if(b.dataset.m){setMode(b.dataset.m);setTimeout(()=>inp.focus(),350)}
 });
 $('#chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.x==='mode')setMode('chat');else{S.deep=false;saveS();$('#bDeep').classList.remove('on');drawChips()}};
@@ -1045,9 +1049,9 @@ $('#bNew2').onclick=()=>{if(cur.msgs.length)cur=newChat();render();inp.focus()};
 const goL=id=>($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)(id);
 $('#bBudget').onclick=()=>{budEdit=null;budM=ymOf(new Date());budDraw();goL('#mod')};
 $('#navTools').addEventListener('click',e=>{const b=e.target.closest('[data-mod]');if(b)modOpen(b.dataset.mod)});
-$('#fileIn').onchange=async e=>{
+$('#fileIn').onchange=$('#camIn').onchange=async e=>{
   for(const f of e.target.files){if(f.size>25e6){toast(f.name+' : trop lourd (25 Mo max).');continue}try{pending.push({name:f.name,...await readFile(f)})}catch(err){toast('Lecture impossible : '+f.name)}}
-  e.target.value='';renderFiles();
+  const cam=e.target.id==='camIn';e.target.value='';renderFiles();if(cam){if(!inp.value.trim()){inp.value='Regarde cette photo : ';autosize()}inp.focus()}
 };
 $('#files').onclick=e=>{const b=e.target.closest('button');if(b){pending.splice(+b.dataset.i,1);renderFiles()}};
 inp.addEventListener('input',autosize);
