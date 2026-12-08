@@ -85,7 +85,7 @@ export default {
       }
       if (path === '/key') return out({ key: (await vapid(env)).pub });
       if (path === '/ice') {
-        // Adresses pour les appels : STUN gratuit + relais d'appel (TURN) si configuré : Metered Open Relay (METERED_APP + METERED_KEY, gratuit 20 Go/mois) et/ou Cloudflare (TURN_ID + TURN_TOKEN).
+        // Adresses pour les appels : STUN gratuit + relais d'appel (TURN) si configuré : Metered Open Relay (METERED_USER + METERED_PASS, ou METERED_APP + METERED_KEY) et/ou Cloudflare (TURN_ID + TURN_TOKEN).
         const stun = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
         if (ICE.v && Date.now() - ICE.at < 3600e3) return out({ iceServers: ICE.v });
         const extra = [];
@@ -93,6 +93,11 @@ export default {
           const r = await fetch(`https://${env.METERED_APP}.metered.live/api/v1/turn/credentials?apiKey=${env.METERED_KEY}`).catch(() => null);
           const j = r && r.ok ? await r.json().catch(() => []) : [];
           if (Array.isArray(j)) extra.push(...j.filter(x => x && x.urls && String(x.urls).includes('turn')));
+        }
+        if (env.METERED_USER && env.METERED_PASS) {
+          // Identifiant fixe du tableau de bord Metered (nom d'utilisateur + mot de passe).
+          const h = 'global.relay.metered.ca', c = { username: env.METERED_USER, credential: env.METERED_PASS };
+          extra.push({ urls: `turn:${h}:80`, ...c }, { urls: `turn:${h}:80?transport=tcp`, ...c }, { urls: `turn:${h}:443`, ...c }, { urls: `turns:${h}:443?transport=tcp`, ...c });
         }
         if (env.TURN_ID && env.TURN_TOKEN) {
           const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_ID}/credentials/generate-ice-servers`, { method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 86400 }) }).catch(() => null);
