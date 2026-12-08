@@ -1625,15 +1625,19 @@ async function peerPC(pk){
   pc.onconnectionstatechange=()=>{if(!call||call.peers[pk]!==pc)return;const s=pc.connectionState;
     if(s==='connected'){pc.rs=0;ringback(false);if(call.room.members.length===2)clearInterval(call.rp);clearTimeout(call.timer);call.t0=call.t0||Date.now();tune(pc);callUI()}
     else if(s==='closed')dropPeer(pk,'');
+    // 4G / 5G : si la connexion directe n'aboutit pas en 7 s, on relance en passant par le relais d'appel.
+    else if(s==='connecting'){if(!pc.ct)pc.ct=setTimeout(()=>{pc.ct=0;if(call&&call.peers[pk]===pc&&pc.connectionState==='connecting')iceRestart(pk,pc,true)},7000)}
     // Réseau qui change (wifi ↔ 4G) ou coupure : on relance la connexion (ICE restart) au lieu de raccrocher.
     else if(s==='failed'||s==='disconnected'){if(s==='failed')iceRestart(pk,pc);else setTimeout(()=>{if(call&&call.peers[pk]===pc&&pc.connectionState==='disconnected')iceRestart(pk,pc)},2500);
       call.state='Reconnexion…';callUI();setTimeout(()=>{if(call&&call.peers[pk]===pc&&!['connected','connecting','new'].includes(pc.connectionState))dropPeer(pk,nameOf(pk)+' : connexion perdue.')},25000)}};
   call.peers[pk]=pc;return pc;
 }
-async function iceRestart(pk,pc){
+const toRelay=pc=>{try{const c=pc.getConfiguration();if(c.iceTransportPolicy!=='relay'&&JSON.stringify(c.iceServers||[]).includes('turn'))pc.setConfiguration({...c,iceTransportPolicy:'relay'})}catch(e){}};
+async function iceRestart(pk,pc,relay){
   // Une seule personne relance (la plus petite clé), pour éviter que les deux offres se croisent.
   if(!call||call.peers[pk]!==pc||myPk>pk||pc.signalingState!=='stable'||(pc.rs||0)>=4)return;pc.rs=(pc.rs||0)+1;
   try{try{const ice=await iceServers();pc.setConfiguration({...pc.getConfiguration(),iceServers:ice})}catch(e){}
+    if(relay||pc.rs>1)toRelay(pc);
     await pc.setLocalDescription(await pc.createOffer({iceRestart:true}));await gathered(pc);
     if(call&&call.peers[pk]===pc)await sig(call.room,{t:'offer',id:call.id,to:pk,sdp:pc.localDescription.sdp})}catch(e){}
 }
@@ -1690,7 +1694,7 @@ function callSignal(from,members,txt,fresh,age=0){
 }
 async function answerOffer(from,sdp){
   {const p=call&&call.peers[from];if(p&&p.remoteDescription&&p.remoteDescription.sdp===sdp)return}
-  try{const pc=call.peers[from]||await peerPC(from);await pc.setRemoteDescription({type:'offer',sdp});
+  try{const pc=call.peers[from]||await peerPC(from);if(pc.remoteDescription&&pc.connectionState!=='connected')toRelay(pc);await pc.setRemoteDescription({type:'offer',sdp});
     await pc.setLocalDescription(await pc.createAnswer());await gathered(pc);
     if(call)await sig(call.room,{t:'answer',id:call.id,to:from,sdp:pc.localDescription.sdp})}catch(e){dropPeer(from,'')}
 }
