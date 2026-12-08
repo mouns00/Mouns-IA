@@ -521,19 +521,21 @@ async function runTool(n,x,src){
 // Conversation avec outils (format OpenAI) : le modèle cherche lui-même, puis répond.
 const race=(p,ms,v)=>Promise.race([p,new Promise(ok=>setTimeout(()=>ok(v),Math.max(0,ms)))]);
 async function toolChat([url,h,model],msgs,signal,onStep,src){
+  // Sur le serveur MOUNS, si un modèle est saturé (quota Groq de la minute), on continue avec le suivant sans perdre la recherche faite.
+  const alt=url===PUSH+'/chat'?['openai/gpt-oss-20b','qwen/qwen3.8-27b']:[];
   for(let i=0;i<5;i++){
     const r=await fetchT(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({model,messages:msgs,tools:TOOLS,tool_choice:i<4?'auto':'none',max_tokens:3000,...(url===FREE?{seed:Math.floor(Math.random()*1e9)}:{})}),signal});
     if(r.status===400&&!msgs.retry&&/tool_use_failed/.test(await r.clone().text().catch(()=>''))){msgs.retry=1;i--;continue}
+    if((r.status===429||r.status>=500)&&alt.length){model=alt.shift();i--;continue}
     if(!r.ok){const e=new Error(`Recherche impossible (${r.status}).`);e.status=r.status;throw e}
     const m=(await r.json()).choices[0].message||{};
     if(POLBROKE.test(m.content||''))throw brokeErr();
     if(m.tool_calls&&m.tool_calls.length){
       msgs.push({role:'assistant',content:m.content||'',tool_calls:m.tool_calls});
-      for(const c of m.tool_calls.slice(0,4)){
-        let x={};try{x=JSON.parse(c.function.arguments||'{}')}catch(e){}
-        if(onStep)onStep(STEP[c.function.name]||'🔎 Je cherche…');
-        msgs.push({role:'tool',tool_call_id:c.id,content:String(await race(runTool(c.function.name,x,src).catch(()=>'Outil indisponible.'),8000,'Outil trop lent, ignoré.')).slice(0,6000)});
-      }
+      const cs=m.tool_calls.slice(0,4);if(onStep)onStep(STEP[cs[0].function.name]||'🔎 Je cherche…');
+      // Les outils tournent en même temps (avant : l'un après l'autre).
+      const out=await Promise.all(cs.map(c=>{let x={};try{x=JSON.parse(c.function.arguments||'{}')}catch(e){}return race(runTool(c.function.name,x,src).catch(()=>'Outil indisponible.'),7000,'Outil trop lent, ignoré.')}));
+      cs.forEach((c,k)=>msgs.push({role:'tool',tool_call_id:c.id,content:String(out[k]).slice(0,6000)}));
       continue;
     }
     return String(m.content||'').trim();
