@@ -1038,6 +1038,7 @@ $('#plusSheet').addEventListener('click',e=>{
   if(b.id==='bDeep'){S.deep=!S.deep;saveS();b.classList.toggle('on',S.deep);drawChips();toast(S.deep?'Réflexion profonde : plus lent, plus malin.':'Réflexion rapide.');return}
   closeL();
   if(b.dataset.p==='file')$('#fileIn').click();
+  else if(b.dataset.p==='cam')$('#camIn').click();
   else if(b.dataset.m){setMode(b.dataset.m);setTimeout(()=>inp.focus(),350)}
 });
 $('#chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.x==='mode')setMode('chat');else{S.deep=false;saveS();$('#bDeep').classList.remove('on');drawChips()}};
@@ -1045,9 +1046,9 @@ $('#bNew2').onclick=()=>{if(cur.msgs.length)cur=newChat();render();inp.focus()};
 const goL=id=>($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)(id);
 $('#bBudget').onclick=()=>{budEdit=null;budM=ymOf(new Date());budDraw();goL('#mod')};
 $('#navTools').addEventListener('click',e=>{const b=e.target.closest('[data-mod]');if(b)modOpen(b.dataset.mod)});
-$('#fileIn').onchange=async e=>{
+$('#fileIn').onchange=$('#camIn').onchange=async e=>{
   for(const f of e.target.files){if(f.size>25e6){toast(f.name+' : trop lourd (25 Mo max).');continue}try{pending.push({name:f.name,...await readFile(f)})}catch(err){toast('Lecture impossible : '+f.name)}}
-  e.target.value='';renderFiles();
+  const cam=e.target.id==='camIn';e.target.value='';renderFiles();if(cam){if(!inp.value.trim()){inp.value='Regarde cette photo : ';autosize()}inp.focus()}
 };
 $('#files').onclick=e=>{const b=e.target.closest('button');if(b){pending.splice(+b.dataset.i,1);renderFiles()}};
 inp.addEventListener('input',autosize);

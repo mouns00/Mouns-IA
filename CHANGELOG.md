@@ -1,5 +1,8 @@
 # Journal des versions de MOUNS
 
+## 2.21 (bêta, 8 décembre 2026)
+- « Prendre une photo » dans le menu + : ouvre directement l'appareil photo ; la photo est jointe et MOUNS peut l'analyser ou l'améliorer.
+
 ## 2.20 (8 décembre 2026, validée par Mouns : alarmes, minuteurs et test des notifications)
 - ⏰ Alarmes et minuteurs : on écrit à MOUNS « mets un chrono de 1 minute », « réveille-moi à 7h », « rappelle-moi demain à 9h d'appeler la CAF », « alarme le 24 décembre à 18h30 »… et c'est programmé tout de suite, sans attendre l'IA. Menu ⏰ Alarmes : minuteurs en un geste (1, 5, 10, 30 min), alarme à une date, compte à rebours, corbeille.
 - Sonnerie : dans l'appli, ça sonne et vibre en plein écran (Arrêter / Encore 5 minutes) ; appli fermée, une notification qui sonne et vibre arrive à la minute près (serveur toutes les minutes).
