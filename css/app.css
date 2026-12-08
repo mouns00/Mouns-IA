@@ -436,3 +436,9 @@ footer{border-top:0;background:transparent}
 #modBody .vchk{margin:2px 0 0}
 .sos{border-color:var(--red)}.sos p{font-size:14px;line-height:1.8}.sos a{color:var(--red);font-weight:600}
 .bitem small{display:block}.bitem .tb{min-width:40px;padding:0 6px}
+#almRing{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:24px}
+#almRing[hidden]{display:none}
+#almRing>div{background:var(--panel);border-radius:22px;padding:24px;text-align:center;width:100%;max-width:360px}
+#almRing img{width:76px;height:76px;border-radius:50%;animation:almP 1s infinite}
+#almRing b{display:block;font-size:22px;margin:12px 0 4px}#almRing span{color:var(--mute)}
+@keyframes almP{50%{transform:scale(1.12) rotate(-6deg)}}

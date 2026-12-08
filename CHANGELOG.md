@@ -1,12 +1,12 @@
 # Journal des versions de MOUNS
 
-## 2.20 bêta (8 décembre 2026 : alarmes, minuteurs et test des notifications)
+## 2.20 (8 décembre 2026, validée par Mouns : alarmes, minuteurs et test des notifications)
 - ⏰ Alarmes et minuteurs : on écrit à MOUNS « mets un chrono de 1 minute », « réveille-moi à 7h », « rappelle-moi demain à 9h d'appeler la CAF », « alarme le 24 décembre à 18h30 »… et c'est programmé tout de suite, sans attendre l'IA. Menu ⏰ Alarmes : minuteurs en un geste (1, 5, 10, 30 min), alarme à une date, compte à rebours, corbeille.
 - Sonnerie : dans l'appli, ça sonne et vibre en plein écran (Arrêter / Encore 5 minutes) ; appli fermée, une notification qui sonne et vibre arrive à la minute près (serveur toutes les minutes).
 - Les heures suivent le fuseau horaire du téléphone, dans n'importe quel pays.
 - Réglages : bouton « 🔔 Tester les notifications » : il vérifie l'autorisation, envoie une notification tout de suite et une alarme test dans 1 minute, et dit précisément ce qui bloque.
 
-## 2.19 bêta (8 décembre 2026 : rappels en notification)
+## 2.19 (8 décembre 2026, validée par Mouns : rappels en notification)
 - ⏰ Rappels qui arrivent même appli fermée : rendez-vous médicaux (la veille à 19 h et 2 h avant, avec l'adresse et quoi apporter), papiers Papio qui expirent (1 mois, 15 jours, 7 jours, la veille, le jour J et le délai choisi dans Papio, avec le bon conseil : pré-demande et mairie pour la carte d'identité et le passeport, résiliation pour un abonnement, garantie), actualisation France Travail le 28 de chaque mois, et une étape du plan de vie chaque lundi.
 - Vie privée : le serveur ne reçoit que l'heure et un numéro de rappel ; le nom du médecin, le papier et le texte restent dans le téléphone.
 - Réglages : case « ⏰ Rappels » pour tout couper. Toucher un rappel ouvre directement Santé, Papio ou le Plan de vie.

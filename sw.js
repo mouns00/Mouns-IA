@@ -1,7 +1,7 @@
 // Service worker de MOUNS : garde l'appli disponible hors ligne.
 // La bêta (/beta/) a son propre cache, pour ne jamais effacer celui de la production.
 const P = self.registration.scope.includes('/beta/') ? 'mouns-beta-' : 'mouns-v';
-const C = P + '73';
+const C = P + '75';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/vendor/nostr.bundle.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
 self.addEventListener('install', e => {
@@ -33,6 +33,8 @@ self.addEventListener('fetch', e => {
 // Serveur MOUNS Push : message ou appel reçu, même appli fermée.
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) {}
+  // Rappel (rendez-vous, papier, démarche) : le texte est gardé dans le téléphone, le serveur n'envoie qu'un numéro
+  if (d.type === 'rappel') return e.waitUntil(caches.open('mouns-rappels').then(c => c.match(new URL('rappels.json', self.registration.scope))).then(r => r ? r.json() : {}).catch(() => ({})).then(m => { const x = m[d.id] || {}; if (x.done || (!x.title && /^al/.test(d.id))) return; return self.registration.showNotification(x.title || '⏰ Rappel MOUNS', { body: x.body || 'Ouvre MOUNS pour voir ton rappel.', icon: 'icon-192.png', badge: 'icon-192.png', tag: 'mouns-rap-' + d.id, renotify: true, requireInteraction: !!x.al, vibrate: x.al ? [800, 300, 800, 300, 800, 300, 800] : [200, 100, 200], data: { open: x.u || '' }, actions: x.al ? [{ action: 'stop', title: '⏹ Arrêter' }] : [] }); }));
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => {
     // iPhone : chaque notification reçue DOIT s'afficher, sinon iOS coupe les notifications de MOUNS
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -54,6 +56,9 @@ self.addEventListener('push', e => {
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
+  const open = e.notification.data && e.notification.data.open;
+  if (e.action === 'stop') return;
+  if (open) return e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => { if (l.length) { l[0].postMessage({ openMod: open }); return l[0].focus(); } return clients.openWindow(self.registration.scope + '?open=' + open); }));
   const room = e.notification.data && e.notification.data.room, acc = e.notification.data && e.notification.data.call ? '&accept=1' : '';
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => {
     if (e.action === 'decline') {
