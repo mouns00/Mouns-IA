@@ -96,8 +96,9 @@ async function rappels(env, now) {
 
 // Alarmes et minuteurs demandés à MOUNS : rangés par minute (1 lecture KV par minute, 1 écriture par alarme).
 async function alarmes(env, now) {
-  const v = await env.KV.get('al:' + Math.round(now / 60e3), 'json');
-  if (v) await Promise.all(v.map(a => send(env, a.s, { type: 'rappel', id: a.id, t: now }, 600).catch(() => null)));
+  const v = await env.KV.get('al:' + Math.round(now / 60e3), 'json'); if (!v) return;
+  const st = await Promise.all(v.map(a => send(env, a.s, { type: 'rappel', id: a.id, t: now }, 600).then(r => r.status).catch(e => 'err ' + (e.message || e))));
+  await env.KV.put('dbg:al', JSON.stringify({ t: now, n: v.length, st: st.slice(0, 20) }), { expirationTtl: 7 * 86400 }); // journal : dernier envoi d'alarmes
 }
 
 export default {
@@ -119,6 +120,7 @@ export default {
         if (!v || Date.now() - v.at > 8 * 3600e3) v = (await veille(env)) || v;
         return out(v || { at: 0, txt: '' });
       }
+      if (path === '/dbg') return out((await env.KV.get('dbg:al', 'json')) || {});
       if (path === '/key') return out({ key: (await vapid(env)).pub });
       if (path === '/ice') {
         // Adresses pour les appels : STUN gratuit + relais d'appel (TURN) si configuré : Metered Open Relay (METERED_USER + METERED_PASS, ou METERED_APP + METERED_KEY) et/ou Cloudflare (TURN_ID + TURN_TOKEN).

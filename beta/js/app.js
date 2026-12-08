@@ -1841,7 +1841,7 @@ function alarmParse(t){
   if(lab.length<3)lab=kind+(dur?' '+almLeft(dur):'');
   return{at,label:lab.charAt(0).toUpperCase()+lab.slice(1,80)};
 }
-function alarmAdd(a){const x={id:'al'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),at:a.at,label:a.label};ALM.push(x);saveAlm();rapAsk();try{ringCtx=ringCtx||new (window.AudioContext||window.webkitAudioContext)();ringCtx.resume()}catch(e){}return x}
+function alarmAdd(a){const x={id:'al'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),at:a.at,label:a.label};ALM.push(x);LS.set('alarmes',ALM);almPlan();clearTimeout(rapT);rapSync();rapAsk();try{ringCtx=ringCtx||new (window.AudioContext||window.webkitAudioContext)();ringCtx.resume()}catch(e){}return x}
 function almPlan(){
   for(const k in almT)clearTimeout(almT[k]);almT={};const now=Date.now(),n=ALM.length;
   ALM=ALM.filter(x=>!(x.done&&now-x.at>15*6e4));if(ALM.length!==n)LS.set('alarmes',ALM);
@@ -1874,7 +1874,7 @@ function almDraw(){
 }
 $('#bAlm').onclick=()=>{almDraw();goL('#mod')};
 addEventListener('pointerdown',()=>{if(ALM.some(x=>!x.done)&&(!ringCtx||ringCtx.state!=='running'))try{ringCtx=ringCtx||new (window.AudioContext||window.webkitAudioContext)();ringCtx.resume()}catch(e){}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)almPlan()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)almPlan();else if(rapT){clearTimeout(rapT);rapT=0;rapSync()}});
 almPlan();
 $('#bNTest').onclick=async()=>{
   const say=t=>{toast(t);$('#nTestMsg').textContent=t};
