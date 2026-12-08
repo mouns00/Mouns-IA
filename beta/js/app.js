@@ -63,6 +63,7 @@ Quand on te demande une appli, un site, un outil ou un jeu :
 - Code entier et fonctionnel, jamais de « ... » ni de partie à compléter. Une phrase avant le code, une ou deux idées d'amélioration après.
 - Pour modifier une appli, tu renvoies le fichier complet mis à jour.${me}${memRule}
 
+Les alarmes et minuteurs se programment tout seuls quand on écrit par exemple « mets un chrono de 1 minute » ou « réveille-moi demain à 7h » (menu ⏰ Alarmes) : ne dis jamais que tu ne peux pas, renvoie vers ça.
 Dans le menu de MOUNS, « 🧭 Plan de vie » crée un plan sur mesure (aides CAF, RSA, France Travail, logement, permis, banque, santé, famille…) avec les liens officiels, et « 🩺 Santé » note les rendez-vous médicaux, oriente vers le bon soignant (sans diagnostic) et trouve des soignants autour de soi : propose-les quand c'est utile.
 Papio, sur l'accueil de MOUNS, suit les dates de fin des papiers (identité, permis, assurance, garanties, abonnements), crée des rappels dans l'agenda et aide à résilier : propose-le quand c'est utile.
 Nous sommes le ${d}.${VEILLE&&VEILLE.txt?`\n\nVEILLE AUTO (actualités résumées par ta veille le ${new Date(VEILLE.at).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} ; utilise-les quand c'est utile, et pour un sujet précis ou très récent préfère une recherche web) :\n${VEILLE.txt}`:''}${LIVE}`;
@@ -750,6 +751,10 @@ async function send(text,opts={}){LIVE="";
   const u={role:'user',text:text||'Regarde ce fichier.',mode:m0,files:pending};pending=[];renderFiles();autosize();
   if(!cur.msgs.length)cur.title=(text||u.files[0].name).slice(0,50);
   sentAt=Date.now();cur.msgs.push(u);cur.t=Date.now();chats=[cur,...chats.filter(c=>c!==cur)];
+  const al=m0==='chat'&&!u.files.length&&alarmParse(text);
+  if(al){const x=alarmAdd(al),d=x.at-Date.now(),td=new Date(x.at).toDateString()===new Date().toDateString();
+    cur.msgs.push({role:'model',text:`⏰ C'est programmé : **${x.label}**, ${td?"aujourd'hui":'le '+new Date(x.at).toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'})} à **${new Date(x.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:d<36e5?'2-digit':undefined})}** (dans ${almLeft(d)}).\n\nÇa sonnera dans l'appli, avec une notification même appli fermée. Tes alarmes sont dans le menu ⏰ Alarmes.`});
+    saveChats();render();return}
   await respond(opts);
 }
 async function respond(opts={}){
@@ -1787,18 +1792,102 @@ function rapList(){
 }
 let rapT;function rapLater(){clearTimeout(rapT);rapT=setTimeout(rapSync,2000)}
 function rapAsk(){try{if(S.nRap!==false&&window.Notification&&Notification.permission==='default')Notification.requestPermission().then(rapLater)}catch(e){}}
+const RAPURL=()=>new URL('rappels.json',location.href).href;
+async function rapPut(m){await (await caches.open('mouns-rappels')).put(RAPURL(),new Response(JSON.stringify(m),{headers:{'Content-Type':'application/json'}}))}
+async function getSub(make){const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(!sub&&make){const k=(await (await fetchT(PUSH+'/key',{},8000)).json()).key,b=atob(k.replace(/-/g,'+').replace(/_/g,'/'));sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(b,c=>c.charCodeAt(0))})}return sub}
+const post=(p,o)=>fetchT(PUSH+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)},10000);
 async function rapSync(){
   try{
     if(!('PushManager' in window)||!window.caches||Notification.permission!=='granted')return;
-    const L=S.nRap===false?[]:rapList(),m={};for(const x of L)m[x.id]={title:x.title,body:x.body,u:x.u};
-    await (await caches.open('mouns-rappels')).put(new URL('rappels.json',location.href).href,new Response(JSON.stringify(m),{headers:{'Content-Type':'application/json'}}));
-    const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
-    if(!sub){if(!L.length)return;const k=(await (await fetchT(PUSH+'/key',{},8000)).json()).key,b=atob(k.replace(/-/g,'+').replace(/_/g,'/'));sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(b,c=>c.charCodeAt(0))})}
+    const L=S.nRap===false?[]:rapList(),m={test:{title:'✅ Les notifications de MOUNS marchent',body:'Rappels, alarmes, messages et appels arriveront même appli fermée.'}};
+    for(const x of L)m[x.id]={title:x.title,body:x.body,u:x.u};
+    for(const x of ALM)m[x.id]={title:'⏰ '+x.label,body:'C’est l’heure ! Touche pour ouvrir MOUNS.',u:'alarme',al:1,done:x.done?1:0};
+    await rapPut(m);
+    const sub=await getSub(L.length||ALM.length);if(!sub)return;
+    for(const x of ALM)if(!x.sv&&!x.done&&x.at>Date.now()+5e3){const r=await post('/alarme',{sub,id:x.id,at:x.at}).catch(()=>null);if(r&&r.ok){x.sv=1;LS.set('alarmes',ALM)}}
     const list=L.map(x=>({id:x.id,at:x.at})),h=sub.endpoint+JSON.stringify(list);if(LS.get('rapHash','')===h)return;
-    const r=await fetchT(PUSH+'/rappels',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sub,list})},8000);if(r.ok)LS.set('rapHash',h);
+    const r=await post('/rappels',{sub,list});if(r.ok)LS.set('rapHash',h);
   }catch(e){}
 }
-function rapOpen(k){if(k==='sante'){sanEdit=null;santeTab='rdv';santeDraw();openL('#mod')}else if(k==='papio'){papEdit=null;papDraw();openL('#papio')}else if(k==='vie'){vieEdit=false;vieDraw();openL('#mod')}}
+// --- Alarmes et minuteurs : « mets un chrono de 1 minute », « réveille-moi à 7h », « rappelle-moi demain à 9h d'appeler la CAF » ---
+// Heures du téléphone (donc le bon fuseau dans chaque pays). Sonnerie dans l'appli + notification même appli fermée (serveur à la minute).
+let ALM=LS.get('alarmes',[]),almT={},almIv;
+const saveAlm=()=>{LS.set('alarmes',ALM);almPlan();rapLater()};
+const almLeft=ms=>{ms=Math.max(0,ms);const h=Math.floor(ms/36e5),mi=Math.floor(ms%36e5/6e4),sc=Math.floor(ms%6e4/1e3);return h>=24?Math.round(h/24)+' j '+h%24+' h':h?`${h} h ${mi} min`:mi?`${mi} min${sc?' '+sc+' s':''}`:`${sc} s`};
+const NUMW={un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,quinze:15,vingt:20,trente:30,quarante:40,cinquante:50};
+const ALW=/(minuteur|chrono|timer|compte [àa] rebours|alarme|r[ée]veil|sonne|rappelle|rappel |pr[ée]viens|alerte|notifie)/i;
+function alarmParse(t){
+  if(!ALW.test(t)||/^\s*(comment|pourquoi|qu'est|quel|quelle|c'est quoi|explique)/i.test(t))return null;
+  const s=' '+t.toLowerCase().replace(/’/g,"'")+' ',N='(\\d+(?:[.,]\\d+)?|une?|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|quinze|vingt|trente|quarante|cinquante)',num=v=>NUMW[v]??parseFloat(v.replace(',','.'));
+  const U=u=>/^s/.test(u)?1e3:/^m/.test(u)?6e4:/^h/.test(u)?36e5:864e5,used=[];let at=0,m,dur=0;
+  if(m=s.match(new RegExp("(?:dans|de|d'|pendant|pour|chrono|chronomètre|minuteur|timer|rebours)\\s*"+N+"\\s*(secondes?|sec|s|minutes?|min|mn|heures?|h|jours?)(?![a-zà-ü])(?:\\s*(?:et\\s*)?(?:"+N+"\\s*(minutes?|min|mn|secondes?|sec|s)(?![a-zà-ü])|(\\d{1,2})(?![\\d:h])))?"))){
+    dur=num(m[1])*U(m[2]);if(m[3])dur+=num(m[3])*U(m[4]);else if(m[5])dur+=+m[5]*(/^h/.test(m[2])?6e4:/^m/.test(m[2])?1e3:0);
+    if(dur>0){at=Date.now()+dur;used.push(m[0])}
+  }
+  if(!at){
+    const d=new Date(),now=Date.now();let set=0,h=9,mi=0;
+    if(m=s.match(/(?:à|a|vers|pour|réveil(?:le)?(?:-moi| moi)?)\s+(\d{1,2})\s*(?:h|heures?|:)\s*(\d{2})?/)){h=+m[1];mi=+(m[2]||0);used.push(m[0]);set=1}
+    if(/apr[èe]s[- ]demain/.test(s)){d.setDate(d.getDate()+2);set=2}else if(/demain/.test(s)){d.setDate(d.getDate()+1);set=2}
+    const MO=['janvier','f[ée]vrier','mars','avril','mai','juin','juillet','ao[uû]t','septembre','octobre','novembre','d[ée]cembre'];
+    if(m=s.match(new RegExp('(\\d{1,2})(?:er)?\\s+('+MO.join('|')+')'))){const mo=MO.findIndex(x=>new RegExp('^'+x+'$').test(m[2]));d.setMonth(mo,+m[1]);if(+d<now-864e5)d.setFullYear(d.getFullYear()+1);used.push(m[0]);set=2}
+    else if(m=s.match(/\b(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?/)){d.setMonth(+m[2]-1,+m[1]);if(m[3])d.setFullYear(+m[3]<100?2000+ +m[3]:+m[3]);else if(+d<now-864e5)d.setFullYear(d.getFullYear()+1);used.push(m[0]);set=2}
+    else{const J=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'],k=J.findIndex(x=>s.includes(' '+x));if(k>=0){d.setDate(d.getDate()+((k-d.getDay()+7)%7||7));used.push(J[k]);set=2}}
+    if(!set||h>23||mi>59)return null;
+    d.setHours(h,mi,0,0);if(+d<=now&&set===1)d.setDate(d.getDate()+1);if(+d<=now)return null;at=+d;
+  }
+  let lab=' '+t.replace(/’/g,"'")+' ';for(const u of used)lab=lab.replace(new RegExp(u.trim().replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i'),' ');
+  const kind=/chrono|minuteur|timer|rebours/.test(s)?'Minuteur':/alarme|r[ée]veil|sonne/.test(s)?'Alarme':'Rappel';
+  lab=lab.replace(new RegExp(ALW.source+'\\S*','gi'),' ').replace(/(^|\s)(mets|met|mettre|lance|lancer|démarre|programme|règle|crée|fais|moi|stp|svp|s'il te pla[iî]t|mouns|demain|après-demain|aujourd'hui|dans|me)(?=\s|$)/gi,' ').replace(/-moi|-me/gi,' ').replace(/\s+/g,' ').replace(/^[\s,.:;!?'-]*((de|pour|que|à|a|un|une|le|la)\s+|d'|qu')*/i,'').replace(/[\s,.;!?]+$/,'').trim();
+  if(lab.length<3)lab=kind+(dur?' '+almLeft(dur):'');
+  return{at,label:lab.charAt(0).toUpperCase()+lab.slice(1,80)};
+}
+function alarmAdd(a){const x={id:'al'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),at:a.at,label:a.label};ALM.push(x);saveAlm();rapAsk();try{ringCtx=ringCtx||new (window.AudioContext||window.webkitAudioContext)();ringCtx.resume()}catch(e){}return x}
+function almPlan(){
+  for(const k in almT)clearTimeout(almT[k]);almT={};const now=Date.now(),n=ALM.length;
+  ALM=ALM.filter(x=>!(x.done&&now-x.at>15*6e4));if(ALM.length!==n)LS.set('alarmes',ALM);
+  for(const x of ALM){if(x.done)continue;const d=x.at-now;if(d<=0)almRing(x);else if(d<2e9)almT[x.id]=setTimeout(()=>almRing(x),d)}
+}
+function almRing(x){
+  x.done=1;LS.set('alarmes',ALM);rapLater();
+  if(Date.now()-x.at>10*6e4){toast('⏰ Alarme manquée : '+x.label);return}
+  const beep=()=>{try{const c=ringCtx||(ringCtx=new (window.AudioContext||window.webkitAudioContext)());c.resume();const t=c.currentTime;for(let i=0;i<6;i++){const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=i%2?988:1319;g.gain.setValueAtTime(1e-4,t+i*.16);g.gain.exponentialRampToValueAtTime(.3,t+i*.16+.02);g.gain.exponentialRampToValueAtTime(1e-4,t+i*.16+.14);o.connect(g).connect(c.destination);o.start(t+i*.16);o.stop(t+i*.16+.15)}}catch(e){}try{navigator.vibrate&&navigator.vibrate([500,200,500])}catch(e){}};
+  clearInterval(almIv);beep();almIv=setInterval(beep,1400);setTimeout(almStop,90000);
+  let ov=$('#almRing');if(!ov){ov=document.createElement('div');ov.id='almRing';ov.setAttribute('role','alertdialog');document.body.appendChild(ov)}
+  ov.innerHTML=`<div><img src="icon-192.png" alt=""><b>⏰ ${esc(x.label)}</b><span>${new Date(x.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span><button class="big" id="almStop">Arrêter</button><button class="big ghost" id="almSnz">Encore 5 minutes</button></div>`;ov.hidden=false;
+  $('#almStop').onclick=almStop;$('#almSnz').onclick=()=>{almStop();alarmAdd({at:Date.now()+3e5,label:x.label})};
+  if(document.hidden&&window.Notification&&Notification.permission==='granted')navigator.serviceWorker.ready.then(r=>r.showNotification('⏰ '+x.label,{body:'Touche pour arrêter la sonnerie.',icon:'icon-192.png',badge:'icon-192.png',tag:'mouns-rap-'+x.id,renotify:true,requireInteraction:true,vibrate:[800,300,800,300,800],data:{open:'alarme'}})).catch(()=>{});
+}
+function almStop(){clearInterval(almIv);almIv=0;const ov=$('#almRing');if(ov)ov.hidden=true;try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}}
+function almDraw(){
+  const b=$('#modBody');$('#modTitle').textContent='⏰ Alarmes et minuteurs';b.onclick=null;
+  const l=ALM.filter(x=>!x.done).sort((a,c)=>a.at-c.at),hh=new Date(Date.now()+36e5);
+  b.innerHTML=`<div class="pact">${[[1,'1 minute'],[5,'5 minutes'],[10,'10 minutes'],[30,'30 minutes']].map(([v,t])=>`<button data-min="${v}">⏱️<b>${t}</b><span>minuteur</span></button>`).join('')}</div>
+<div class="card"><b>Alarme à une date</b><label for="aLab">Pour quoi ?</label><input id="aLab" placeholder="Ex. : appeler la CAF"><div class="row2"><div><label for="aD">Date</label><input id="aD" type="date" value="${dayOf(hh)}"></div><div><label for="aH">Heure</label><input id="aH" type="time" value="${String(hh.getHours()).padStart(2,'0')}:${String(hh.getMinutes()).padStart(2,'0')}"></div></div><button class="big" id="aAdd">⏰ Programmer</button></div>
+<p class="label">Programmées${l.length?' · '+l.length:''}</p>`+(l.map(x=>`<div class="bitem"><span class="pi">⏰</span><div><b>${esc(x.label)}</b><small>${new Date(x.at).toLocaleString([],{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · dans <span data-left="${x.at}">${almLeft(x.at-Date.now())}</span></small></div><button class="tb" data-del="${esc(x.id)}" aria-label="Supprimer">🗑️</button></div>`).join('')||'<div class="card"><p class="hint">Écris simplement à MOUNS : « mets un chrono de 1 minute », « réveille-moi à 7h », « rappelle-moi demain à 9h d’appeler la CAF ». Ça sonne dans l’appli, avec une notification même appli fermée.</p></div>')
+   +'<p class="hint">Les heures suivent le fuseau horaire de ton téléphone, dans n’importe quel pays.</p>';
+  b.onclick=e=>{
+    const mn=e.target.closest('[data-min]');if(mn){const v=+mn.dataset.min;alarmAdd({at:Date.now()+v*6e4,label:'Minuteur '+v+' min'});toast('⏱️ Minuteur de '+v+' min lancé.');almDraw();return}
+    const d=e.target.closest('[data-del]');if(d){const x=ALM.find(y=>y.id===d.dataset.del);ALM=ALM.filter(y=>y!==x);saveAlm();if(x&&x.sv)getSub().then(sub=>sub&&post('/alarme',{sub,id:x.id,at:x.at,del:1})).catch(()=>{});almDraw()}
+  };
+  $('#aAdd').onclick=()=>{const at=+new Date($('#aD').value+'T'+($('#aH').value||'09:00'));if(!(at>Date.now())){toast('Choisis une date et une heure à venir.');return}alarmAdd({at,label:$('#aLab').value.trim().slice(0,80)||'Alarme'});almDraw()};
+  clearInterval(almDraw.iv);almDraw.iv=setInterval(()=>{const sp=b.querySelectorAll('[data-left]');if(!$('#mod').classList.contains('open')||!sp.length){clearInterval(almDraw.iv);return}sp.forEach(x=>x.textContent=almLeft(+x.dataset.left-Date.now()))},1000);
+}
+$('#bAlm').onclick=()=>{almDraw();goL('#mod')};
+addEventListener('pointerdown',()=>{if(ALM.some(x=>!x.done)&&(!ringCtx||ringCtx.state!=='running'))try{ringCtx=ringCtx||new (window.AudioContext||window.webkitAudioContext)();ringCtx.resume()}catch(e){}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)almPlan()});
+almPlan();
+$('#bNTest').onclick=async()=>{
+  const say=t=>{toast(t);$('#nTestMsg').textContent=t};
+  try{
+    if(!('serviceWorker' in navigator)||!('PushManager' in window)||!window.Notification)return say("❌ Ce navigateur ne reçoit pas les notifications. Ouvre MOUNS dans Chrome ou avec l'appli Android.");
+    if(Notification.permission!=='granted'&&await Notification.requestPermission()!=='granted')return say('❌ Notifications bloquées : Paramètres du téléphone › Applications › MOUNS (ou Chrome) › Notifications › Autoriser, puis réessaie.');
+    say('⏳ Test en cours…');S.nRap=true;saveS();$('#sNRap').checked=true;
+    alarmAdd({at:Date.now()+65e3,label:'Test : alarme de MOUNS'});clearTimeout(rapT);await rapSync();
+    const r=await post('/test',{sub:await getSub(true)}),j=await r.json().catch(()=>({}));
+    say(j.ok?"✅ Notification envoyée. Une alarme test sonne aussi dans 1 minute : ferme l'appli pour vérifier qu'elle arrive.":'❌ Le serveur de notifications a répondu une erreur ('+(j.status||j.err||r.status)+').');
+  }catch(e){say('❌ Test impossible : '+(e.message||e))}
+};
+function rapOpen(k){if(k==='alarme'){almDraw();openL('#mod')}else if(k==='sante'){sanEdit=null;santeTab='rdv';santeDraw();openL('#mod')}else if(k==='papio'){papEdit=null;papDraw();openL('#papio')}else if(k==='vie'){vieEdit=false;vieDraw();openL('#mod')}}
 if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.openMod)rapOpen(e.data.openMod)});
 {const o=new URLSearchParams(location.search).get('open');if(o){history.replaceState(null,'',location.pathname);setTimeout(()=>rapOpen(o),500)}}
 {const el=$('#sNRap');el.checked=S.nRap!==false;el.onchange=()=>{S.nRap=el.checked;saveS();if(el.checked)rapAsk();rapLater()}}

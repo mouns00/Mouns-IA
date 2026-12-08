@@ -54,6 +54,7 @@
     <button id="bPapio">📁 Papio</button>
     <button id="bVie">🧭 Plan de vie</button>
     <button id="bSante">🩺 Santé</button>
+    <button id="bAlm">⏰ Alarmes</button>
     <button id="bBudget">💶 Budget</button>
     <button data-mod="demarches">🏛️ Démarches</button>
     <button data-mod="travail">💼 Travail</button>
@@ -102,6 +103,8 @@
   <label class="check"><input type="checkbox" id="sNMsg"> 💬 Notifications des messages</label>
   <label class="check"><input type="checkbox" id="sNCall"> 📵 Notifications des appels manqués (vocal et vidéo)</label>
   <label class="check"><input type="checkbox" id="sNRap"> ⏰ Rappels : rendez-vous médicaux, papiers qui expirent (1 mois, 15 j, 7 j, la veille), France Travail, plan de vie</label>
+  <button class="big ghost" id="bNTest" type="button">🔔 Tester les notifications</button>
+  <p class="hint" id="nTestMsg"></p>
   <label class="check"><input type="checkbox" id="sNotif"> Me prévenir quand MOUNS a fini, si je quitte l'appli</label>
   <label for="sAbout">Ce que MOUNS doit savoir sur toi</label>
   <textarea id="sAbout" placeholder="Ex. : je m'appelle Mouns, je vis près d'Avignon, je crée des vidéos GTA 6…"></textarea>
@@ -118,7 +121,7 @@
   <p class="hint">Un fichier avec tes conversations, ta mémoire et tes réglages, sans tes clés API. Garde-le en sécurité.</p>
   <button class="big red" id="bWipe">Effacer toutes les conversations</button>
   <p class="hint">Tes clés et tes conversations restent dans ce téléphone. Chaque message part seulement vers le service qui y répond : le serveur MOUNS (relais vers Pollinations), ou Google et Groq si tu les choisis. Ta clé personnelle ne quitte jamais le téléphone, sauf vers son propre service.</p>
-  <p class="hint">MOUNS AI v2.19 bêta · © 2026 Mounir Ouali</p>
+  <p class="hint">MOUNS AI v2.20 bêta · © 2026 Mounir Ouali</p>
 </div></div>
 
 <div id="callView" hidden><div id="kGrid"></div><video id="kLocal" autoplay playsinline muted></video><div class="cInfo"><img id="kAv" alt="" hidden><b id="kName"></b><span id="kState"></span><em id="kMsg" hidden></em></div><div class="cBtns"><button id="kMic" aria-label="Micro">🎤</button><button id="kSpk" aria-label="Haut-parleur">🔊</button><button id="kCam" aria-label="Caméra">📷</button><button id="kFlip" aria-label="Changer de caméra">🔄</button><button id="kChat" aria-label="Écrire">💬</button><button id="kAi" aria-label="Activer MOUNS dans l'appel"><img src="icon-192.png" alt=""></button><button id="kHang" class="no">Raccrocher</button><button id="kAcc" class="yes">Accepter</button></div></div>
