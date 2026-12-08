@@ -1,5 +1,10 @@
 # Journal des versions de MOUNS
 
+## 2.18 bêta (8 décembre 2026 : Plan de vie et Santé)
+- 🧭 Plan de vie : on donne son âge, sa ville, ses enfants, son travail, ses revenus et son logement, on coche ses besoins (CAF, RSA, France Travail, emploi, CV, formation, alternance, aides jeunes, entreprise, handicap, location, HLM, garant, urgence, déménagement, permis, voiture, banque, papiers, impôts, Ameli, médecin, mutuelle, psy, garde d'enfant, école, bébé, séparation, études, CROUS, aide juridique, forfait, sport et culture). MOUNS crée un plan sur mesure avec les liens officiels, les annonces de logement adaptées (ex. 1 enfant = 2 chambres, dans sa ville), les offres d'emploi de son département, des cases à cocher et une barre de progression. Il ajoute tout seul ce qui est conseillé (ex. aides jeunes avant 26 ans). Bouton « Plan détaillé » : MOUNS cherche sur internet et range tout par urgence.
+- 🩺 Santé : mes rendez-vous (rappel dans l'agenda la veille et 2 h avant, rappel à l'ouverture de MOUNS), « J'ai un souci » qui oriente vers le bon soignant selon le problème (sans diagnostic, avec les signes d'urgence), et « Trouver » : 28 types de soignants autour de soi (Doctolib et carte). Numéros d'urgence toujours visibles.
+- Tout reste dans le téléphone ; l'export des données inclut le plan de vie et la santé.
+
 ## 2.17 (8 décembre 2026, validée par Mouns : MOUNS répond toujours, messagerie et appels 4G réparés)
 - Mode vocal : si la reconnaissance vocale du téléphone ne marche pas (Samsung, réseau, micro occupé), MOUNS t'écoute via son serveur (Whisper) et répond. Plus de blocage sur « Je te réponds… » : la voix du téléphone a un filet de sécurité si Android n'annonce pas la fin d'une phrase. Pause après 6 silences au lieu de 4. Même secours pour la dictée et le mode vocal des groupes.
 - Recherche en direct réparée : le relais Turbo enlevait les outils (météo, lieux, Wikipédia, actu), le modèle se trompait et MOUNS finissait par dire « je n'ai pas accès au temps réel ». La recherche passe maintenant par le serveur MOUNS Push (/chat), avec un nouvel essai automatique. Vaut aussi pour @MOUNS dans les groupes.
