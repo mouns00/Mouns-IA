@@ -43,7 +43,32 @@ async function send(env, sub, data, ttl) {
   return fetch(sub.endpoint, { method: 'POST', body, headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(ttl), Urgency: 'high', Authorization: `vapid t=${head}.${claims}.${sig}, k=${v.pub}` } });
 }
 
+// Veille auto : toutes les 6 h, MOUNS lit l'actu (Google News) et en garde un résumé daté.
+const FEEDS = { 'À la une': '', 'Tech & IA': '/headlines/section/topic/TECHNOLOGY', 'Économie': '/headlines/section/topic/BUSINESS', 'Sport': '/headlines/section/topic/SPORTS', 'Divertissement': '/headlines/section/topic/ENTERTAINMENT', 'Science': '/headlines/section/topic/SCIENCE', 'Jeux vidéo': '/search?q=jeux%20vid%C3%A9o' };
+const unx = t => t.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+async function veille(env) {
+  const parts = await Promise.all(Object.entries(FEEDS).map(async ([cat, q]) => {
+    const r = await fetch('https://news.google.com/rss' + q + (q.includes('?') ? '&' : '?') + 'hl=fr&gl=FR&ceid=FR:fr').catch(() => null);
+    const x = r && r.ok ? await r.text() : '';
+    const items = [...x.matchAll(/<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<\/item>/g)].slice(0, 8).map(m => '- ' + unx(m[1]));
+    return items.length ? cat + ' :\n' + items.join('\n') : '';
+  }));
+  const raw = parts.filter(Boolean).join('\n\n');
+  if (!raw) return null;
+  let txt = raw;
+  if (env.GROQ_KEY) for (const model of ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile']) {
+    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ model, max_tokens: 1800, messages: [{ role: 'system', content: "Tu fais la veille d'actualité de MOUNS. À partir des titres, écris un résumé factuel en français, groupé par rubrique (titre de rubrique puis 2 à 5 points courts). Garde les noms, chiffres et dates exacts, n'invente rien, retire les doublons et le nom des médias." }, { role: 'user', content: raw }] }) }).catch(() => null);
+    const j = r && r.ok ? await r.json().catch(() => ({})) : {};
+    const t = ((j.choices || [])[0] || {}).message?.content;
+    if (t) { txt = t.trim(); break; }
+  }
+  const v = { at: Date.now(), txt: txt.slice(0, 6000) };
+  await env.KV.put('veille', JSON.stringify(v));
+  return v;
+}
+
 export default {
+  async scheduled(ev, env, ctx) { ctx.waitUntil(veille(env)); },
   async fetch(req, env) {
     const origin = req.headers.get('Origin') || '';
     const cors = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET,POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json' };
@@ -51,6 +76,11 @@ export default {
     if (!OK_ORIGINS.includes(origin)) return new Response('Accès réservé à MOUNS', { status: 403 });
     const path = new URL(req.url).pathname, out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: cors });
     try {
+      if (path === '/veille') {
+        let v = await env.KV.get('veille', 'json');
+        if (!v || Date.now() - v.at > 8 * 3600e3) v = (await veille(env)) || v;
+        return out(v || { at: 0, txt: '' });
+      }
       if (path === '/key') return out({ key: (await vapid(env)).pub });
       if (path === '/ice') {
         const stun = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];

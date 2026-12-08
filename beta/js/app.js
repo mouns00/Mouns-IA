@@ -22,12 +22,12 @@ const SUG=[['Dessine-moi','un fennec mignon style dessin animé','image'],['Cré
 const SHIM='<script>(()=>{try{localStorage.getItem("x")}catch(e){const m={},s={getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]},clear:()=>{for(const k in m)delete m[k]},key:i=>Object.keys(m)[i]??null,get length(){return Object.keys(m).length}};for(const n of["localStorage","sessionStorage"])try{Object.defineProperty(window,n,{value:s,configurable:true})}catch(_){}}})()<\/script>';
 const inp=$('#inp'),sc=$('#scroller');
 
-let LIVE='';
+let LIVE='',VEILLE=LS.get('veille',null);
 function sys(local){
   const d=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const facts=S.memOn!==false&&MEM.length?`\n\nTu te souviens de ces faits sur l'utilisateur (notés lors de conversations précédentes ; utilise-les seulement quand c'est utile) :\n${MEM.slice(-60).map(m=>'- '+m.t).join('\n')}`:'';
   const me=(S.about?`\n\nCe que tu sais sur l'utilisateur :\n${S.about}`:'')+facts;
-  const memRule=S.memOn!==false?"\n\nMÉMOIRE : quand l'utilisateur t'apprend un fait durable sur lui (prénom, ville, métier, projets, goûts, façon de répondre qu'il préfère) ou te demande de retenir quelque chose, termine ta réponse par une ligne [[retenir: le fait en une phrase courte]], une par fait nouveau, jamais pour un fait déjà connu. S'il te demande d'oublier quelque chose, termine par [[oublier: le fait]]. Ne retiens jamais de données sensibles (santé, argent, numéros de papiers, religion, politique) sauf s'il le demande clairement. Pas besoin de l'annoncer : l'appli affiche ce qui est retenu.":'';
+  const memRule=S.memOn!==false?"\n\nMÉMOIRE : quand l'utilisateur t'apprend un fait durable sur lui (prénom, ville, métier, projets, goûts, façon de répondre qu'il préfère) ou te demande de retenir quelque chose, termine ta réponse par une ligne [[retenir: le fait en une phrase courte]], une par fait nouveau, jamais pour un fait déjà connu. S'il te corrige (une erreur de ta part, une info périmée), retiens la correction de la même façon. S'il te demande d'oublier quelque chose, termine par [[oublier: le fait]]. Ne retiens jamais de données sensibles (santé, argent, numéros de papiers, religion, politique) sauf s'il le demande clairement. Pas besoin de l'annoncer : l'appli affiche ce qui est retenu.":'';
   if(local)return `Tu es MOUNS, l'IA hors ligne créée par Mouns. Réponds dans la langue de l'utilisateur, court et direct, sans morale. Si tu n'es pas sûr, dis-le. Tu n'as pas accès à internet.${me}\nNous sommes le ${d}.`;
   return `Tu es MOUNS, une intelligence artificielle créée par Mounir Ouali, dit Mouns. Ton emblème est un petit fennec aux couleurs de l'Algérie.
 
@@ -64,7 +64,7 @@ Quand on te demande une appli, un site, un outil ou un jeu :
 - Pour modifier une appli, tu renvoies le fichier complet mis à jour.${me}${memRule}
 
 Papio, sur l'accueil de MOUNS, suit les dates de fin des papiers (identité, permis, assurance, garanties, abonnements), crée des rappels dans l'agenda et aide à résilier : propose-le quand c'est utile.
-Nous sommes le ${d}.${LIVE}`;
+Nous sommes le ${d}.${VEILLE&&VEILLE.txt?`\n\nVEILLE AUTO (actualités résumées par ta veille le ${new Date(VEILLE.at).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} ; utilise-les quand c'est utile, et pour un sujet précis ou très récent préfère une recherche web) :\n${VEILLE.txt}`:''}${LIVE}`;
 }
 
 function newChat(){const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:'Nouvelle conversation',msgs:[],t:Date.now()};chats.unshift(c);return c}
@@ -922,7 +922,7 @@ function browserSpeak(clean,after){
 
 // --- Réglages et cerveaux ---
 function openSettings(msg){
-  pushInfo();$('#sTheme').value=S.theme||'auto';$('#sNotif').checked=!!S.notif;$('#sMem').checked=S.memOn!==false;memDraw();$('#sVoice').value=S.voice||'fr-FR-Soleil';polInfo();$('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sOll').value=S.oll||'';$('#sOllKey').value=S.ollKey||'';$('#sOllModel').value=S.ollModel||'';$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sRead').checked=S.read;$('#sAbout').value=S.about;
+  pushInfo();$('#sTheme').value=S.theme||'auto';$('#sNotif').checked=!!S.notif;$('#sMem').checked=S.memOn!==false;memDraw();veilleDraw();$('#sVoice').value=S.voice||'fr-FR-Soleil';polInfo();$('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sOll').value=S.oll||'';$('#sOllKey').value=S.ollKey||'';$('#sOllModel').value=S.ollModel||'';$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sRead').checked=S.read;$('#sAbout').value=S.about;
   $('#setMsg').className='hint err';$('#setMsg').textContent=msg||'';$('#setMsg').hidden=!msg;
   $('#localInfo').textContent=engine?'Cerveau hors ligne prêt.':S.localReady?'Déjà téléchargé : il se recharge en quelques secondes.':'';
   ($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)('#setSheet');
@@ -1542,6 +1542,13 @@ if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=
 
 // --- Serveur MOUNS Push : réveille le téléphone (messages, appels) même appli fermée ---
 const PUSH='https://mouns-push.tupacshadow01.workers.dev';
+// Veille auto : le serveur lit l'actu toutes les 6 h ; l'appli la récupère au plus une fois par heure.
+async function veilleGet(){
+  if(VEILLE&&Date.now()-(VEILLE.got||0)<3600e3)return;
+  try{const v=await (await fetchT(PUSH+'/veille',{},15000)).json();if(v&&v.txt){VEILLE={...v,got:Date.now()};LS.set('veille',VEILLE);veilleDraw()}}catch(e){}
+}
+function veilleDraw(){const el=$('#veilleBox');if(!el)return;el.innerHTML=VEILLE&&VEILLE.txt?`<summary>📰 Ce que MOUNS a appris (${esc(new Date(VEILLE.at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))})</summary><div class="hint" style="white-space:pre-wrap">${esc(VEILLE.txt)}</div>`:'<summary>📰 Ce que MOUNS a appris</summary><p class="hint">La veille arrive bientôt.</p>'}
+setTimeout(veilleGet,2000);setInterval(veilleGet,3600e3);
 async function pushSetup(){
   try{
     const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),solo=matchMedia('(display-mode: standalone)').matches||navigator.standalone;

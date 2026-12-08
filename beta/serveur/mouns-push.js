@@ -43,7 +43,32 @@ async function send(env, sub, data, ttl) {
   return fetch(sub.endpoint, { method: 'POST', body, headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(ttl), Urgency: 'high', Authorization: `vapid t=${head}.${claims}.${sig}, k=${v.pub}` } });
 }
 
+// Veille auto : toutes les 6 h, MOUNS lit l'actu (Google News) et en garde un résumé daté.
+const FEEDS = { 'À la une': '', 'Tech & IA': '/headlines/section/topic/TECHNOLOGY', 'Économie': '/headlines/section/topic/BUSINESS', 'Sport': '/headlines/section/topic/SPORTS', 'Divertissement': '/headlines/section/topic/ENTERTAINMENT', 'Science': '/headlines/section/topic/SCIENCE', 'Jeux vidéo': '/search?q=jeux%20vid%C3%A9o' };
+const unx = t => t.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+async function veille(env) {
+  const parts = await Promise.all(Object.entries(FEEDS).map(async ([cat, q]) => {
+    const r = await fetch('https://news.google.com/rss' + q + (q.includes('?') ? '&' : '?') + 'hl=fr&gl=FR&ceid=FR:fr').catch(() => null);
+    const x = r && r.ok ? await r.text() : '';
+    const items = [...x.matchAll(/<item>[\s\S]*?<title>([\s\S]*?)<\/title>[\s\S]*?<\/item>/g)].slice(0, 8).map(m => '- ' + unx(m[1]));
+    return items.length ? cat + ' :\n' + items.join('\n') : '';
+  }));
+  const raw = parts.filter(Boolean).join('\n\n');
+  if (!raw) return null;
+  let txt = raw;
+  if (env.GROQ_KEY) for (const model of ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile']) {
+    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ model, max_tokens: 1800, messages: [{ role: 'system', content: "Tu fais la veille d'actualité de MOUNS. À partir des titres, écris un résumé factuel en français, groupé par rubrique (titre de rubrique puis 2 à 5 points courts). Garde les noms, chiffres et dates exacts, n'invente rien, retire les doublons et le nom des médias." }, { role: 'user', content: raw }] }) }).catch(() => null);
+    const j = r && r.ok ? await r.json().catch(() => ({})) : {};
+    const t = ((j.choices || [])[0] || {}).message?.content;
+    if (t) { txt = t.trim(); break; }
+  }
+  const v = { at: Date.now(), txt: txt.slice(0, 6000) };
+  await env.KV.put('veille', JSON.stringify(v));
+  return v;
+}
+
 export default {
+  async scheduled(ev, env, ctx) { ctx.waitUntil(veille(env)); },
   async fetch(req, env) {
     const origin = req.headers.get('Origin') || '';
     const cors = { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Methods': 'GET,POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Content-Type': 'application/json' };
@@ -51,6 +76,11 @@ export default {
     if (!OK_ORIGINS.includes(origin)) return new Response('Accès réservé à MOUNS', { status: 403 });
     const path = new URL(req.url).pathname, out = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: cors });
     try {
+      if (path === '/veille') {
+        let v = await env.KV.get('veille', 'json');
+        if (!v || Date.now() - v.at > 8 * 3600e3) v = (await veille(env)) || v;
+        return out(v || { at: 0, txt: '' });
+      }
       if (path === '/key') return out({ key: (await vapid(env)).pub });
       if (path === '/ice') {
         const stun = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
@@ -69,23 +99,57 @@ export default {
         const j = await r.json().catch(() => ({}));
         return out({ text: j.text || '' }, r.ok ? 200 : 502);
       }
+      if (path === '/transcribe') {
+        // Transcrit un fichier audio ou vidéo envoyé à MOUNS (musique, vocal, vidéo). Rien n'est gardé.
+        if (!env.GROQ_KEY) return out({ err: 'pas de clé' }, 501);
+        const f = (await req.formData()).get('file');
+        if (!f || f.size > 25e6) return out({ err: 'fichier trop lourd (25 Mo max)' }, 400);
+        const g = new FormData(); g.append('file', f, f.name || 'media.mp4'); g.append('model', 'whisper-large-v3-turbo'); g.append('response_format', 'json');
+        const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY }, body: g });
+        const j = await r.json().catch(() => ({}));
+        return out({ text: j.text || '', err: r.ok ? undefined : ((j.error || {}).message || 'transcription impossible') }, r.ok ? 200 : 502);
+      }
       const x = await req.json();
+      if (path === '/vision') {
+        // Décrit une ou plusieurs images (photos, images d'une vidéo) pour MOUNS. Rien n'est gardé.
+        if (!env.GROQ_KEY) return out({ err: 'pas de clé' }, 501);
+        const imgs = [].concat(x.images || []).filter(u => typeof u === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(u)).slice(0, 5);
+        if (!imgs.length) return out({ err: 'aucune image' }, 400);
+        const content = [{ type: 'text', text: String(x.prompt || 'Décris précisément cette image en français.').slice(0, 3000) }, ...imgs.map(u => ({ type: 'image_url', image_url: { url: u } }))];
+        let last = '';
+        const ids = ((await (await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: 'Bearer ' + env.GROQ_KEY } })).json().catch(() => ({}))).data || []).map(m => m.id);
+        const cand = [...new Set(['meta-llama/llama-4-scout-17b-16e-instruct', ...ids.filter(i => /vision|[-_]vl|llama-4|scout|maverick|gemma|omni|multimodal|kimi|qwen/i.test(i))])].slice(0, 6);
+        if (x.list) return out({ ids });
+        for (const model of cand) {
+          const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ model, max_tokens: 1500, messages: [{ role: 'user', content }] }) });
+          const j = await r.json().catch(() => ({}));
+          if (r.ok) return out({ text: ((j.choices || [])[0] || {}).message?.content || '' });
+          last = model + ' : ' + ((j.error || {}).message || String(r.status));
+        }
+        return out({ err: last, tried: cand }, 502);
+      }
       if (path === '/sub') {
         if (!/^[0-9a-f]{64}$/.test(x.pk) || !x.sub || !/^https:\/\//.test(x.sub.endpoint) || !x.sub.keys) return out({ err: 'invalide' }, 400);
-        const prefs = x.prefs ? { msg: x.prefs.msg !== false, call: x.prefs.call !== false } : undefined;
-        await env.KV.put('sub:' + x.pk, JSON.stringify({ ...x.sub, prefs }), { expirationTtl: 60 * 86400 });
+        const prefs = x.prefs ? { msg: x.prefs.msg !== false, call: x.prefs.call !== false, mute: [].concat(x.prefs.mute || []).slice(0, 50).map(m => String(m).slice(0, 2000)) } : undefined;
+        // un même compte peut avoir plusieurs appareils ou versions (appli, bêta, iPhone…) : on les garde tous (5 max)
+        const old = [].concat((await env.KV.get('sub:' + x.pk, 'json')) || []).filter(o => o && o.endpoint !== x.sub.endpoint);
+        await env.KV.put('sub:' + x.pk, JSON.stringify([{ ...x.sub, prefs }, ...old].slice(0, 5)), { expirationTtl: 60 * 86400 });
         return out({ ok: 1 });
       }
       if (path === '/notify') {
         const to = [].concat(x.to || []).filter(p => /^[0-9a-f]{64}$/.test(p)).slice(0, 30), call = x.type === 'call';
-        const data = { type: call ? 'call' : ['end', 'missed'].includes(x.type) ? x.type : 'msg', from: String(x.from || '').slice(0, 40), video: !!x.video, room: String(x.room || '').slice(0, 2000) };
+        const data = { type: call ? 'call' : ['end', 'missed'].includes(x.type) ? x.type : 'msg', from: String(x.from || '').slice(0, 40), video: !!x.video, room: String(x.room || '').slice(0, 2000), t: Date.now() };
         await Promise.all(to.map(async p => {
           // anti-spam : 1 notification de message toutes les 5 s par personne (les appels passent toujours)
           if (data.type === 'msg') { if (await env.KV.get('rl:' + p)) return; await env.KV.put('rl:' + p, '1', { expirationTtl: 60 }); }
-          const s = await env.KV.get('sub:' + p, 'json'); if (!s) return;
-          if (s.prefs && ((data.type === 'msg' && !s.prefs.msg) || (data.type === 'missed' && !s.prefs.call))) return;
-          const r = await send(env, s, data, call ? 60 : 86400);
-          if (r.status === 404 || r.status === 410) await env.KV.delete('sub:' + p);
+          const subs = [].concat((await env.KV.get('sub:' + p, 'json')) || []); if (!subs.length) return;
+          const dead = new Set();
+          await Promise.all(subs.map(async s => {
+            if (s.prefs && ((data.type === 'msg' && (!s.prefs.msg || (s.prefs.mute || []).includes(data.room))) || (data.type === 'missed' && !s.prefs.call))) return;
+            const r = await send(env, s, data, call || data.type === 'end' ? 30 : 86400).catch(() => null);
+            if (r && (r.status === 404 || r.status === 410)) dead.add(s.endpoint);
+          }));
+          if (dead.size) { const keep = subs.filter(s => !dead.has(s.endpoint)); if (keep.length) await env.KV.put('sub:' + p, JSON.stringify(keep), { expirationTtl: 60 * 86400 }); else await env.KV.delete('sub:' + p); }
         }));
         return out({ ok: 1 });
       }

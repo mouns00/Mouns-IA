@@ -1,5 +1,10 @@
 # Journal des versions de MOUNS
 
+## 2.16 bêta (veille auto)
+- Veille auto : toutes les 6 h, le serveur MOUNS Push lit l'actu (Google News : à la une, tech & IA, économie, sport, divertissement, science, jeux vidéo), la résume avec Groq et la garde. MOUNS la connaît dans toutes ses réponses, sans recherche.
+- Réglages : « 📰 Ce que MOUNS a appris » affiche la dernière veille.
+- MOUNS retient aussi les corrections qu'on lui fait (dans sa mémoire, effaçable).
+
 ## 2.15 bêta (serveur MOUNS branché)
 - Serveur MOUNS en ligne (mouns.tupacshadow01.workers.dev) et branché par défaut : Génie, belles images et voix naturelle pour tous, sans clé ni compte. Vérifié en vrai sur la bêta : discussion, 4 cerveaux texte, images, voix française, tous OK.
 - Recherche automatique déclenchée beaucoup plus souvent (« quel temps fait-il », « en ce moment », lieux, transports, événements, prix, liens…), et correction des mots accentués (« fermé »…) qui passaient à côté.
