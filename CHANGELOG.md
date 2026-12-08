@@ -5,6 +5,7 @@
 - Recherche en direct réparée : le relais Turbo enlevait les outils (météo, lieux, Wikipédia, actu), le modèle se trompait et MOUNS finissait par dire « je n'ai pas accès au temps réel ». La recherche passe maintenant par le serveur MOUNS Push (/chat), avec un nouvel essai automatique. Vaut aussi pour @MOUNS dans les groupes.
 - Recherche plus rapide : les outils (météo, Wikipédia, actu, pages) tournent en même temps ; si le modèle principal est saturé, MOUNS continue avec un autre sans perdre ce qu'il a trouvé.
 - Plus rapide : plus de recherche web inutile pour une blague, un poème, une chanson, un calcul ou une traduction.
+- Actualités : MOUNS les lit sur Google Actualités via son serveur (/news), en moins d'une seconde (avant : GDELT, souvent 7 s ou plus).
 - Messagerie : le bouton retour ne tourne plus en rond entre discussion, infos et nouveau contact.
 - Appels : MOUNS entend le début de la phrase (« Mouns, … ») et reconnaît plus de façons de prononcer son nom.
 - Serveur : notifications de messages qui n'utilisent plus le quota d'écriture gratuit (1000 par jour) ; une personne en erreur ne bloque plus les autres.

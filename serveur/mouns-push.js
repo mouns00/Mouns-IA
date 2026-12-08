@@ -58,7 +58,7 @@ async function veille(env) {
   const raw = parts.filter(Boolean).join('\n\n');
   if (!raw) return null;
   let txt = raw;
-  if (env.GROQ_KEY) for (const model of ['openai/gpt-oss-120b', 'llama-3.3-70b-versatile']) {
+  if (env.GROQ_KEY) for (const model of ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b']) {
     const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ model, max_tokens: 1800, messages: [{ role: 'system', content: "Tu fais la veille d'actualité de MOUNS. À partir des titres, écris un résumé factuel en français, groupé par rubrique (titre de rubrique puis 2 à 5 points courts). Garde les noms, chiffres et dates exacts, n'invente rien, retire les doublons et le nom des médias." }, { role: 'user', content: raw }] }) }).catch(() => null);
     const j = r && r.ok ? await r.json().catch(() => ({})) : {};
     const t = ((j.choices || [])[0] || {}).message?.content;
@@ -110,6 +110,14 @@ export default {
         const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY }, body: g });
         const j = await r.json().catch(() => ({}));
         return out({ text: j.text || '', err: r.ok ? undefined : ((j.error || {}).message || 'transcription impossible') }, r.ok ? 200 : 502);
+      }
+      if (path === '/news') {
+        // Actualités récentes (Google News) pour l'outil « actualites » de MOUNS : rapide, en français.
+        const q = (new URL(req.url).searchParams.get('q') || '').slice(0, 200).trim();
+        const r = await fetch('https://news.google.com/rss' + (q ? '/search?q=' + encodeURIComponent(q + ' when:30d') + '&' : '?') + 'hl=fr&gl=FR&ceid=FR:fr').catch(() => null);
+        const xml = r && r.ok ? await r.text() : '';
+        const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 10).map(m => { const g = t => unx((m[1].match(new RegExp('<' + t + '[^>]*>([\\s\\S]*?)</' + t + '>')) || [])[1] || ''); return { titre: g('title'), site: g('source'), date: g('pubDate'), url: g('link') }; });
+        return out({ items });
       }
       const x = await req.json();
       if (path === '/chat') {

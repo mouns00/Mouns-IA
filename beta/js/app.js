@@ -354,7 +354,7 @@ async function askGroq(a,upd,signal,m0){
   const relay=!S.groq,hist=contents(relay?8:24);
   const msgs=[{role:'system',content:sys()},...hist.map((c,i)=>{const t=c.parts.map(p=>p.text||'').join('\n');return{role:c.role==='model'?'assistant':'user',content:relay&&i<hist.length-1&&t.length>1500?t.slice(0,1500)+' […]':t}})];
   let web=S.web,last;
-  for(const model of ['openai/gpt-oss-120b','openai/gpt-oss-20b','qwen/qwen3.8-27b','llama-3.3-70b-versatile']){
+  for(const model of ['openai/gpt-oss-120b','openai/gpt-oss-20b','qwen/qwen3.8-27b']){
     let waited=0;
     for(;;){
       const oss=model.startsWith('openai/'),body={model,messages:msgs,stream:true,...(relay?{max_tokens:m0==='app'?6000:1500}:{})};
@@ -510,6 +510,8 @@ async function runTool(n,x,src){
       return `${l.length} vraies photos trouvées : ${l.map(p=>p.t).join(' ; ')}. Plus de photos : ${gimg(x.sujet||'')}`;
     }
     if(n==='actualites'){
+      try{const g=await (await fetchT(PUSH+'/news?q='+encodeURIComponent(x.sujet||''),{},6000)).json(),it=(g.items||[]).filter(z=>z.titre).slice(0,8);
+        if(it.length){it.slice(0,3).forEach(z=>src.push({t:z.site||'Google Actualités',u:z.url}));return JSON.stringify(it)}}catch(e){}
       const d=await j(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent((x.sujet||'')+' sourcelang:french')}&mode=artlist&format=json&maxrecords=8&sort=datedesc&timespan=7d`),a=(d.articles||[]).slice(0,8);
       if(!a.length)return 'Aucun article récent trouvé.';
       a.slice(0,3).forEach(z=>src.push({t:z.domain,u:z.url}));
