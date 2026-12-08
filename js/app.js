@@ -63,6 +63,7 @@ Quand on te demande une appli, un site, un outil ou un jeu :
 - Code entier et fonctionnel, jamais de « ... » ni de partie à compléter. Une phrase avant le code, une ou deux idées d'amélioration après.
 - Pour modifier une appli, tu renvoies le fichier complet mis à jour.${me}${memRule}
 
+Dans le menu de MOUNS, « 🧭 Plan de vie » crée un plan sur mesure (aides CAF, RSA, France Travail, logement, permis, banque, santé, famille…) avec les liens officiels, et « 🩺 Santé » note les rendez-vous médicaux, oriente vers le bon soignant (sans diagnostic) et trouve des soignants autour de soi : propose-les quand c'est utile.
 Papio, sur l'accueil de MOUNS, suit les dates de fin des papiers (identité, permis, assurance, garanties, abonnements), crée des rappels dans l'agenda et aide à résilier : propose-le quand c'est utile.
 Nous sommes le ${d}.${VEILLE&&VEILLE.txt?`\n\nVEILLE AUTO (actualités résumées par ta veille le ${new Date(VEILLE.at).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} ; utilise-les quand c'est utile, et pour un sujet précis ou très récent préfère une recherche web) :\n${VEILLE.txt}`:''}${LIVE}`;
 }
@@ -1060,7 +1061,7 @@ $('#vwSave').onclick=()=>dl($('#vwImg').src,'mouns-image.png');
 $('#bLocal').onclick=()=>{$('#localInfo').textContent="Téléchargement… garde l'appli ouverte.";loadLocal().then(()=>{$('#localInfo').textContent='Cerveau hors ligne prêt. Touche le bouton du cerveau en haut pour basculer.'}).catch(e=>{$('#localInfo').textContent=e.message})};
 $('#bExport').onclick=()=>{
   const{key,groq,pol,...rest}=S;
-  dl(JSON.stringify({app:'MOUNS',format:1,exportedAt:new Date().toISOString(),settings:rest,chats:LS.get('chats',[]),papio:LS.get('papio',[]),budget:LS.get('budget',[]),memoire:LS.get('mem',[])},null,1),'mouns-donnees-'+new Date().toLocaleDateString('fr-CA')+'.json','application/json');
+  dl(JSON.stringify({app:'MOUNS',format:1,exportedAt:new Date().toISOString(),settings:rest,chats:LS.get('chats',[]),papio:LS.get('papio',[]),planDeVie:LS.get('vie',{}),sante:LS.get('sante',{}),budget:LS.get('budget',[]),memoire:LS.get('mem',[])},null,1),'mouns-donnees-'+new Date().toLocaleDateString('fr-CA')+'.json','application/json');
 };
 $('#bWipe').onclick=()=>{if(confirm('Effacer toutes les conversations ?')){chats=[];cur=newChat();LS.set('chats',[]);render();closeL()}};
 $('#bNew').onclick=()=>{if(cur.msgs.length)cur=newChat();render();closeL()};
@@ -1567,6 +1568,207 @@ function modAsk([,,p,now,m]){
   if(now)send(p);else{inp.value=p;autosize();setTimeout(()=>{inp.focus();inp.setSelectionRange(p.length,p.length)},350)}
 }
 $('#modBack').onclick=closeL;
+// --- Plan de vie : profil + besoins cochés → plan sur mesure avec de vrais liens (tout reste dans le téléphone) ---
+let VIE=LS.get('vie',{p:{},need:[],done:{}}),vieEdit=false;
+const saveVie=()=>LS.set('vie',VIE);
+const slug=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const depOf=cp=>{cp=String(cp||'').trim();if(!/^\d{5}$/.test(cp))return'';if(cp.startsWith('20'))return+cp<20200?'2A':'2B';return cp.startsWith('97')?cp.slice(0,3):cp.slice(0,2)};
+const gmap=q=>'https://www.google.com/maps/search/'+encodeURIComponent(q),gsearch=q=>'https://www.google.com/search?q='+encodeURIComponent(q);
+const VNEED=[
+ ['💶 Argent et aides',[['aides',"Aides CAF : APL, allocations, prime d'activité"],['rsa','RSA (revenu minimum)'],['energie','Chèque énergie, factures'],['dettes','Dettes, découvert, surendettement'],['epargne','Faire un budget, épargner']]],
+ ['💼 Travail',[['ft','Inscription France Travail'],['emploi','Trouver un emploi'],['cv','CV et lettre de motivation'],['formation','Formation, reconversion (CPF)'],['alternance','Alternance, apprentissage'],['jeune','Aides jeunes 16-25 ans'],['entreprise','Créer mon entreprise'],['handicap','Handicap : RQTH, AAH, MDPH']]],
+ ['🏠 Logement',[['location','Trouver une location'],['hlm','Logement social (HLM)'],['garant','Garant gratuit, caution'],['urgence',"Hébergement d'urgence"],['demenag',"Déménager, changer d'adresse"],['assur','Assurance habitation']]],
+ ['🚗 Mobilité',[['permis','Passer le permis'],['voiture','Acheter une voiture'],['transport','Transports à prix réduit']]],
+ ['🏦 Banque et papiers',[['compte','Ouvrir un compte bancaire'],['identite',"Carte d'identité, passeport"],['impots','Impôts : déclarer, espace en ligne'],['vitale','Carte Vitale, compte Ameli']]],
+ ['🩺 Santé',[['medecin','Médecin traitant'],['mutuelle','Mutuelle gratuite ou pas chère'],['psy','Soutien psychologique']]],
+ ['👨‍👩‍👧 Famille',[['garde',"Garde d'enfant, crèche"],['ecole',"Inscription à l'école"],['bebe','Bébé : aides naissance'],['separation','Séparation, pension alimentaire']]],
+ ['🎓 Études',[['etudes','Études, orientation, Parcoursup'],['crous','Bourse et logement étudiant']]],
+ ['⚖️ Droits et quotidien',[['justice','Aide juridique gratuite'],['telecom','Forfait mobile et box pas chers'],['loisirs',"Sport et culture (Pass'Sport, pass Culture)"]]]
+];
+const VLAB=Object.fromEntries(VNEED.flatMap(g=>g[1]));
+const VPRO={sans:'Sans emploi',salarie:'Salarié(e) en CDI',cdd:'CDD ou intérim',etudiant:'Étudiant(e)',formation:'En formation',indep:'Indépendant(e)',foyer:'Au foyer',retraite:'Retraité(e)'};
+const VLOG={heberge:"Hébergé(e) chez quelqu'un",locataire:'Locataire',proprio:'Propriétaire',foyer:'Foyer ou résidence',rue:'Sans logement'};
+function vieHome(p){const ch=1+Math.min(+p.enf||0,3),pc=ch+1,m0=Math.round(+p.rev*.35/10)*10,max=m0>=450?m0:0;return{ch,pc,max}}
+function vieSteps(p){
+  const V=p.ville||'',D=depOf(p.cp),age=+p.age||0,enf=+p.enf||0,job=p.metier||'',{ch,pc,max}=vieHome(p),travail=p.pro==='salarie'||p.pro==='cdd';
+  const R={
+  aides:()=>[['Simuler toutes tes aides en 10 minutes',"Le simulateur de l'État calcule d'un coup tes droits : APL, prime d'activité, RSA, allocations, bourses…",'https://www.mesdroitssociaux.gouv.fr/votre-simulateur/accueil','Simuler mes aides'],
+    ['Faire tes demandes à la CAF',(enf?`Avec ${enf} enfant${enf>1?'s':''} : allocations familiales dès 2 enfants, complément familial, allocation de rentrée scolaire. `:'')+(travail?"Tu travailles : demande aussi la prime d'activité. ":'')+"Prépare : pièce d'identité, RIB, avis d'imposition, bail ou attestation d'hébergement.",(travail?'https://www.caf.fr/allocataires/aides-et-demarches/droits-et-prestations/vie-professionnelle/la-prime-d-activite':'https://www.caf.fr'),travail?'Prime d’activité':'Mon compte CAF']],
+  rsa:()=>[['Demander le RSA',(age&&age<25&&!enf?"Avant 25 ans, le RSA est réservé aux parents et aux jeunes qui ont déjà assez travaillé : regarde plutôt le Contrat d'engagement jeune. ":'')+(enf?'Avec des enfants, le montant est plus élevé. ':'')+"Demande en ligne sur caf.fr. Tu seras inscrit(e) à France Travail avec un accompagnement (environ 15 h d'activités par semaine).",'https://www.caf.fr/allocataires/aides-et-demarches/droits-et-prestations/vie-professionnelle/le-revenu-de-solidarite-active-rsa','Demander le RSA']],
+  energie:()=>[['Chèque énergie',"Envoyé automatiquement si tu as déclaré tes revenus et que tu y as droit : il paie une partie de l'électricité, du gaz ou du fioul.",'https://chequeenergie.gouv.fr/beneficiaire','Mon chèque énergie'],['Comparer les offres électricité et gaz',"Le comparateur officiel et gratuit du médiateur de l'énergie.",'https://comparateur-offres.energie-info.fr','Comparateur officiel']],
+  dettes:()=>[['Parler à un conseiller budget gratuit',"Les Points conseil budget aident gratuitement à négocier avec les créanciers et à refaire un budget.",'https://solidarites.gouv.fr/point-conseil-budget-pcb','Trouver un Point conseil budget'],['Dossier de surendettement',"Si tu ne peux plus payer tes dettes : le dossier à la Banque de France est gratuit et bloque les saisies pendant l'examen.",'https://www.banque-france.fr/fr/a-votre-service/particuliers/dossier-surendettement','Déposer mon dossier']],
+  epargne:()=>[['Suivre tes dépenses',"Note tes dépenses dans 💶 Budget de MOUNS (photo des tickets) pour voir où part l'argent.",'mouns:budget','Ouvrir Budget'],['Épargner sans risque',"Ouvre un Livret A (gratuit, sans risque) et mets un petit virement automatique le jour de la paie, même 10 €.",'https://www.mesquestionsdargent.fr','Conseils officiels']],
+  ft:()=>[["T'inscrire à France Travail","Inscription en ligne en 20 minutes : identité, RIB, CV. Ensuite, actualise-toi chaque mois (à partir du 28) pour garder tes droits.",'https://www.francetravail.fr/candidat/vos-droits-et-demarches/vos-demarches-aupres-de-FT/linscription-et-le-rendez-vous-e.html','M’inscrire']],
+  emploi:()=>[['Offres près de chez toi',`Les offres France Travail du département ${D||''}${job?' pour « '+job+' »':''}. Postule à 5 offres par semaine minimum.`,D?`https://candidat.francetravail.fr/offres/recherche?lieux=${D}D${job?'&motsCles='+encodeURIComponent(job):''}`:'https://www.francetravail.fr','Voir les offres'],
+    ['Indeed et agences d’intérim',"L'intérim permet souvent de commencer vite et peut mener à un CDI.",'https://fr.indeed.com/jobs?q='+encodeURIComponent(job)+'&l='+encodeURIComponent(V),'Offres Indeed'],['Agences d’intérim autour de toi','',gmap('agence intérim '+V),'Sur la carte']],
+  cv:()=>[['Créer ton CV pro avec MOUNS','Un CV moderne sur une page, prêt en PDF.','mouns:cv','Créer mon CV'],['Lettre de motivation','Adaptée à chaque offre, sans phrases toutes faites.','mouns:lettre','Écrire ma lettre']],
+  formation:()=>[['Ton argent formation (CPF)','Regarde ton solde et les formations payées par ton CPF : permis, langues, métiers…','https://www.moncompteformation.gouv.fr','Mon compte formation'],['Formations payées pour les demandeurs d’emploi',"Ton conseiller France Travail peut financer une formation qui mène à un emploi.",'https://candidat.francetravail.fr/formations/recherche','Chercher une formation']],
+  alternance:()=>[['Trouver une alternance',"Tu es payé(e) pendant ta formation, et le diplôme est gratuit pour toi.",'https://labonnealternance.apprentissage.beta.gouv.fr','La bonne alternance'],['Toutes les aides jeunes','','https://www.1jeune1solution.gouv.fr','1jeune1solution']],
+  jeune:()=>[["Contrat d'engagement jeune","De 16 à 25 ans (29 si handicap) : accompagnement intensif vers l'emploi et une allocation qui peut aller jusqu'à environ 500 € par mois selon ta situation.",'https://www.1jeune1solution.gouv.fr/contrat-engagement-jeune','Demander le CEJ'],['Mission locale près de toi',"Elle t'aide pour l'emploi, la formation, le logement, la santé et le permis.",gmap('Mission locale '+V),'Sur la carte']],
+  entreprise:()=>[['Créer une micro-entreprise','Déclaration gratuite en ligne. Demande l’ACRE (cotisations réduites la première année) si tu y as droit.','https://autoentrepreneur.urssaf.fr','URSSAF auto-entrepreneur'],['Guichet officiel des formalités','','https://formalites.entreprises.gouv.fr','formalites.entreprises.gouv.fr'],['Idée, statut, financement','Guides gratuits et aides à la création.','https://bpifrance-creation.fr','Bpifrance Création']],
+  handicap:()=>[['Faire reconnaître ton handicap',"Dossier MDPH : RQTH (aide pour l'emploi), AAH (allocation), carte mobilité inclusion…",'https://www.monparcourshandicap.gouv.fr','Mon parcours handicap'],['MDPH de ton département','',gmap('MDPH '+(D?'département '+D:V)),'Sur la carte']],
+  location:()=>[[`Annonces : ${pc} pièces (${ch} chambre${ch>1?'s':''})${max?' jusqu’à '+max+' €':''}`,(enf?`Avec ${enf} enfant${enf>1?'s':''}, vise ${ch} chambres. `:'')+(max?'Loyer conseillé : environ un tiers de tes revenus, charges comprises. ':'')+"Ne paie jamais avant d'avoir visité et signé le bail.",'https://www.leboncoin.fr/recherche?category=10&locations='+encodeURIComponent(V+(p.cp?'_'+p.cp:''))+'&rooms='+pc+'-max'+(max?'&price=min-'+max:''),'Leboncoin'],
+    ['Autres annonces','',gsearch(`location appartement ${pc} pièces ${V}`),'Chercher sur Google'],['Dossier locataire gratuit et sûr',"DossierFacile (service de l'État) prépare un dossier vérifié qui rassure les propriétaires.",'https://www.dossierfacile.logement.gouv.fr','DossierFacile'],['Demander l’APL',"Dès que tu signes le bail, fais la demande d'aide au logement : elle n'est pas rétroactive.",'https://www.service-public.gouv.fr/particuliers/vosdroits/R1292','Demander l’APL']],
+  hlm:()=>[['Demande de logement social',"Une seule demande en ligne pour tout le département. Renouvelle-la chaque année et rappelle les bailleurs.",'https://www.demande-logement-social.gouv.fr','Faire ma demande'],...(travail?[['Action Logement (salariés)',"Ton entreprise cotise : logements réservés aux salariés et aides.",'https://www.actionlogement.fr','actionlogement.fr']]:[])],
+  garant:()=>[['Visale : garant gratuit',"L'État se porte garant pour toi (moins de 30 ans, ou salarié(e) nouvellement embauché(e)…). Gratuit pour toi et le propriétaire.",'https://www.actionlogement.fr/garantie-visale-jeunes','Demander Visale'],['Avance de la caution',"L'avance Loca-Pass prête le dépôt de garantie sans intérêts.",'https://www.actionlogement.fr/l-avance-loca-pass','Demander l’avance']],
+  urgence:()=>[["Appeler le 115","Gratuit, 24 h/24 : hébergement d'urgence, repas, douche. Si personne ne répond, rappelle : ça finit par décrocher.",'tel:115','Appeler le 115'],['Accueils de jour et aide alimentaire','',gmap('accueil de jour aide alimentaire '+V),'Sur la carte']],
+  demenag:()=>[["Changer d'adresse partout en une fois",'Un seul formulaire pour la CAF, les impôts, France Travail, l’Assurance maladie, la carte grise…','https://www.service-public.gouv.fr/particuliers/vosdroits/R11193','Déclarer ma nouvelle adresse'],['Faire suivre ton courrier',"Réexpédition du courrier par La Poste pendant quelques mois.",'https://www.laposte.fr/demenagement-absence','Faire suivre mon courrier']],
+  assur:()=>[['Assurance habitation','Obligatoire pour un locataire. Compare au moins 3 devis : le prix varie du simple au double.',gsearch('comparateur assurance habitation'),'Comparer']],
+  permis:()=>[['T’inscrire au permis','Inscription sur le site officiel ANTS. Le code en ligne coûte souvent moins de 30 €.','https://permisdeconduire.ants.gouv.fr','ANTS permis'],['Le faire payer',(age>=15&&age<=25?"Permis à 1 € par jour (15-25 ans), aide de 500 € pour les apprentis. ":'')+"Le CPF peut payer le permis, et France Travail peut aider si tu cherches un emploi.",(age>=15&&age<=25?'https://www.service-public.gouv.fr/particuliers/vosdroits/F13609':'https://www.moncompteformation.gouv.fr'),age>=15&&age<=25?'Permis à 1 € par jour':'Mon compte formation'],['Auto-écoles autour de toi','',gmap('auto-école '+V),'Sur la carte']],
+  voiture:()=>[['Voitures d’occasion',"Fais vérifier la voiture, demande le contrôle technique de moins de 6 mois et la carte grise.",'https://www.leboncoin.fr/c/voitures','Leboncoin voitures'],['Aides à la mobilité',"Microcrédit et aides de France Travail ou de la Mission locale pour acheter ou réparer une voiture si c'est pour travailler.",'https://www.francetravail.fr','francetravail.fr']],
+  transport:()=>[['Tarifs réduits',"Beaucoup de réseaux de bus sont gratuits ou très réduits avec la Complémentaire santé solidaire, le RSA ou pour les demandeurs d'emploi.",gsearch('tarification solidaire transport '+V),'Chercher pour '+(V||'ma ville')]],
+  compte:()=>[['Ouvrir un compte','Banque en ligne gratuite, ou compte en bureau de tabac sans condition de revenus.',gsearch('compte bancaire gratuit sans condition de revenus'),'Comparer'],['Si les banques refusent',"Le droit au compte : la Banque de France oblige une banque à t'ouvrir un compte gratuit.",'https://www.banque-france.fr/fr/a-votre-service/particuliers/faire-valoir-droit-au-compte-bancaire','Faire valoir mon droit']],
+  identite:()=>[['Pré-demande en ligne',"Remplis la pré-demande, puis prends rendez-vous en mairie avec photo, justificatif de domicile et timbre fiscal pour le passeport.",'https://ants.gouv.fr/mes-demarches/carte-nationale-didentite','Faire la pré-demande'],['Rendez-vous en mairie près de toi',"Ce site montre les créneaux libres dans les mairies autour de toi.",'https://rendezvouspasseport.ants.gouv.fr','Trouver un rendez-vous']],
+  impots:()=>[['Créer ton espace impôts',"Même sans revenus, déclare-toi chaque année : l'avis d'imposition est demandé pour presque toutes les aides et le logement.",'https://www.impots.gouv.fr','impots.gouv.fr']],
+  vitale:()=>[['Compte Ameli et carte Vitale',"Suis tes remboursements, demande ta carte Vitale et télécharge tes attestations.",'https://www.ameli.fr','ameli.fr']],
+  medecin:()=>[['Trouver un médecin traitant',"Le déclarer augmente tes remboursements. Ouvre 🩺 Santé dans MOUNS pour chercher autour de toi.",'mouns:sante','Ouvrir Santé'],['Médecins généralistes à '+(V||'côté'),'','https://www.doctolib.fr/medecin-generaliste/'+slug(V),'Doctolib']],
+  mutuelle:()=>[['Complémentaire santé solidaire',"Mutuelle gratuite ou à moins de 1 € par jour selon tes revenus. Elle rembourse aussi lunettes, dentaire et audition.",'https://www.service-public.gouv.fr/particuliers/vosdroits/R13558','Faire la demande']],
+  psy:()=>[['Psychologue remboursé',"Avec Mon soutien psy, des séances chez un psychologue partenaire sont remboursées par l'Assurance maladie.",'https://monsoutienpsy.ameli.fr','Mon soutien psy'],['Besoin de parler maintenant',"3114 : écoute gratuite 24 h/24 si tu vas mal ou si tu t'inquiètes pour quelqu'un.",'tel:3114','Appeler le 3114']],
+  garde:()=>[['Crèches, assistantes maternelles','Tous les modes de garde autour de chez toi et leur prix après aides.','https://www.monenfant.fr/que-recherchez-vous','Chercher une garde'],['Aide pour payer la garde',"Le complément de libre choix du mode de garde (CAF) paie une grande partie de l'assistante maternelle.",'https://www.caf.fr/allocataires/aides-et-demarches/droits-et-prestations/vie-personnelle/le-complement-de-libre-choix-du-mode-de-garde-cmg','Aide pour la garde']],
+  ecole:()=>[["Inscrire ton enfant à l'école","D'abord à la mairie (livret de famille, justificatif de domicile, vaccins), puis à l'école.",gmap('mairie '+V),'Ta mairie']],
+  bebe:()=>[['Déclarer la grossesse',"Avant la fin du 3e mois, à la CAF et à l'Assurance maladie : ça ouvre la prime de naissance et la prise en charge à 100 %.",'https://www.caf.fr/allocataires/aides-et-demarches/droits-et-prestations/vie-personnelle/la-prime-la-naissance','Prime à la naissance'],['PMI : suivi gratuit',"Consultations gratuites pour la grossesse et l'enfant jusqu'à 6 ans.",gmap('PMI '+V),'Sur la carte']],
+  separation:()=>[['Pension alimentaire',"La CAF peut fixer, verser et récupérer la pension alimentaire à ta place, même en cas d'impayé.",'https://www.pension-alimentaire.caf.fr','Service des pensions'],['Conseil juridique gratuit','','https://www.justice.fr','justice.fr']],
+  etudes:()=>[['Trouver ta voie',"Fiches métiers, formations et salaires.",'https://www.onisep.fr','onisep.fr'],['Parcoursup','Calendrier, vœux et réponses.','https://www.parcoursup.gouv.fr','parcoursup.gouv.fr']],
+  crous:()=>[['Bourse et logement CROUS',"Un seul dossier (DSE) pour la bourse et le logement étudiant, à faire dès le printemps.",'https://www.messervices.etudiant.gouv.fr','Mes services étudiant']],
+  justice:()=>[['Point-justice gratuit',"Un juriste ou un avocat répond gratuitement à tes questions (travail, logement, famille, dettes).",gmap('Point-justice '+V),'Sur la carte'],["Aide juridictionnelle","L'État paie tout ou partie de ton avocat selon tes revenus.",'https://www.justice.fr/simulateurs/aide-juridictionnelle','Simuler mon droit']],
+  telecom:()=>[['Forfait et box moins chers',"Des forfaits mobiles à moins de 10 € existent ; certains opérateurs ont une offre sociale internet.",gsearch('forfait mobile pas cher sans engagement'),'Comparer']],
+  loisirs:()=>[["Pass'Sport","Aide pour l'inscription en club selon l'âge et les aides perçues.",'https://www.pass.sports.gouv.fr',"Pass'Sport"],['pass Culture','Pour les jeunes : livres, concerts, cinéma, cours…','https://pass.culture.fr','pass.culture.fr']]
+  };
+  const need=new Set(VIE.need),auto=new Set();
+  const add=k=>{if(!need.has(k)){need.add(k);auto.add(k)}};
+  if(enf)add('aides');if(p.pro==='sans'){add('ft');add('aides')}if(age&&age<26&&p.pro!=='retraite')add('jeune');if(p.loge==='rue')add('urgence');if(!+p.rev||+p.rev<1200)add('mutuelle');
+  const out=[['🚀 Pour commencer',[['go-fs','Un conseiller gratuit près de chez toi',"France services t'aide gratuitement pour la CAF, les impôts, France Travail, l'ANTS… avec ou sans ordinateur.",gmap('France services '+V),'Trouver le plus proche']]]];
+  for(const[g,items]of VNEED){const st=[];for(const[k]of items)if(need.has(k)&&R[k])R[k]().forEach((s,i)=>st.push([k+i,...s,auto.has(k)]));if(st.length)out.push([g,st])}
+  return out;
+}
+function vieForm(){
+  const p=VIE.p,on=new Set(VIE.need),o=(m,v)=>Object.entries(m).map(([k,l])=>`<option value="${k}"${k===v?' selected':''}>${l}</option>`).join('');
+  return `<div class="card"><b>Parle-moi de toi</b><p class="hint">Plus tu en dis, plus ton plan est précis. Tout reste dans ton téléphone.</p>
+<label for="vPre">Prénom</label><input id="vPre" value="${esc(p.prenom||'')}" autocomplete="given-name">
+<div class="row2"><div><label for="vAge">Âge</label><input id="vAge" inputmode="numeric" value="${esc(p.age||'')}"></div><div><label for="vEnf">Enfants à charge</label><input id="vEnf" inputmode="numeric" value="${esc(p.enf||'0')}"></div></div>
+<div class="row2"><div><label for="vVil">Ville</label><input id="vVil" value="${esc(p.ville||'')}" placeholder="Ex. : Nîmes"></div><div><label for="vCp">Code postal</label><input id="vCp" inputmode="numeric" maxlength="5" value="${esc(p.cp||'')}" placeholder="30000"></div></div>
+<label for="vCou">Situation</label><select id="vCou">${o({seul:'Seul(e)',couple:'En couple'},p.couple)}</select>
+<label for="vPro">Travail</label><select id="vPro">${o(VPRO,p.pro)}</select>
+<label for="vMet">Métier recherché ou exercé</label><input id="vMet" value="${esc(p.metier||'')}" placeholder="Ex. : cariste, vendeuse, aide-soignant…">
+<label for="vRev">Revenus du foyer par mois (€, environ)</label><input id="vRev" inputmode="numeric" value="${esc(p.rev||'')}" placeholder="0 si aucun">
+<label for="vLog">Logement actuel</label><select id="vLog">${o(VLOG,p.loge)}</select>
+<label class="check"><input type="checkbox" id="vPer"${p.permis?' checked':''}> J'ai le permis B</label>
+<label class="check"><input type="checkbox" id="vAut"${p.auto?' checked':''}> J'ai une voiture</label>
+<label for="vMore">Autre chose à savoir ? (optionnel)</label><textarea id="vMore" placeholder="Ex. : je sors d'une séparation, je veux reprendre mes études…">${esc(p.more||'')}</textarea></div>
+<p class="label">Coche tout ce dont tu as besoin</p>${VNEED.map(([g,items])=>`<div class="card"><b>${g}</b><div class="vchips">${items.map(([k,l])=>`<label class="vchip"><input type="checkbox" value="${k}"${on.has(k)?' checked':''}><span>${esc(l)}</span></label>`).join('')}</div></div>`).join('')}
+<button class="big" id="vGo">✨ Créer mon plan de vie</button>${VIE.need.length?'<button class="big ghost" id="vNo">Annuler</button>':''}`;
+}
+function vieDraw(){
+  const b=$('#modBody');$('#modTitle').textContent='🧭 Plan de vie';b.onclick=null;
+  if(vieEdit||!VIE.need.length){
+    b.innerHTML=vieForm();
+    $('#vGo').onclick=()=>{
+      const v=id=>$(id).value.trim(),need=[...b.querySelectorAll('.vchip input:checked')].map(x=>x.value);
+      if(!v('#vVil')){toast('Indique ta ville pour trouver ce qui est près de toi.');$('#vVil').focus();return}
+      if(!need.length){toast('Coche au moins un besoin.');return}
+      VIE.p={prenom:v('#vPre').slice(0,40),age:v('#vAge').replace(/\D/g,'').slice(0,3),enf:v('#vEnf').replace(/\D/g,'').slice(0,2)||'0',ville:v('#vVil').slice(0,60),cp:v('#vCp').replace(/\D/g,'').slice(0,5),couple:v('#vCou'),pro:v('#vPro'),metier:v('#vMet').slice(0,60),rev:v('#vRev').replace(/\D/g,'').slice(0,6),loge:v('#vLog'),permis:$('#vPer').checked,auto:$('#vAut').checked,more:v('#vMore').slice(0,500)};
+      VIE.need=need;saveVie();vieEdit=false;vieDraw();b.scrollTop=0};
+    const no=$('#vNo');if(no)no.onclick=()=>{vieEdit=false;vieDraw()};return;
+  }
+  const p=VIE.p,plan=vieSteps(p),all=plan.flatMap(g=>g[1]),done=all.filter(s=>VIE.done[s[0]]).length,pct=Math.round(done/all.length*100);
+  b.innerHTML=`<div class="card"><b>Le plan de vie${p.prenom?' de '+esc(p.prenom):''}</b><p class="hint">${[p.age&&p.age+' ans',p.ville,+p.enf?p.enf+' enfant'+(p.enf>1?'s':''):'',VPRO[p.pro]].filter(Boolean).map(esc).join(' · ')}</p><div class="bcat"><span>${done} étape${done>1?'s':''} faite${done>1?'s':''} sur ${all.length}</span><b>${pct} %</b><i><s style="width:${Math.max(3,pct)}%"></s></i></div></div>
+<div class="pact"><button id="vAi">🤖<b>Plan détaillé</b><span>MOUNS cherche tout pour toi</span></button><button id="vEd">✏️<b>Modifier</b><span>mes infos et besoins</span></button></div>`
+   +plan.map(([g,st])=>`<p class="label">${g}</p>`+st.map(([id,t,d,u,l,a])=>`<div class="vstep${VIE.done[id]?' ok':''}"><label class="vchk"><input type="checkbox" data-done="${esc(id)}"${VIE.done[id]?' checked':''} aria-label="Fait"></label><div><b>${esc(t)}${a?' <em>conseillé</em>':''}</b>${d?`<p>${esc(d)}</p>`:''}${u?(u.startsWith('mouns:')?`<button class="tb" data-act="${esc(u)}">${esc(l)} →</button>`:`<a class="tb" href="${esc(u)}" target="_blank" rel="noopener">${esc(l)} ↗</a>`):''}</div></div>`).join('')).join('')
+   +`<button class="big red" id="vDel">🗑️ Effacer mon plan</button><p class="hint">Les liens mènent aux sites officiels. Les montants et règles changent : vérifie toujours sur le site avant d'agir. Ton plan reste dans ce téléphone.</p>`;
+  b.onclick=e=>{
+    const c=e.target.closest('[data-done]');if(c){if(c.checked)VIE.done[c.dataset.done]=1;else delete VIE.done[c.dataset.done];saveVie();const y=b.scrollTop;vieDraw();b.scrollTop=y;return}
+    const a=e.target.closest('[data-act]');if(!a)return;const k=a.dataset.act.slice(6);
+    if(k==='budget'){budEdit=null;budDraw()}else if(k==='sante'){santeTab='find';santeDraw()}else modAsk(MODS.travail[1][k==='cv'?0:1]);
+  };
+  $('#vEd').onclick=()=>{vieEdit=true;vieDraw();b.scrollTop=0};
+  $('#vDel').onclick=()=>{if(!confirm('Effacer ton plan de vie et tes cases cochées ?'))return;VIE={p:{},need:[],done:{}};saveVie();vieDraw()};
+  $('#vAi').onclick=()=>{
+    const{ch,pc,max}=vieHome(p),D=depOf(p.cp),links=all.filter(s=>s[3]&&!s[3].startsWith('mouns:')&&!s[3].startsWith('tel:')).map(s=>`- ${s[1]} : ${s[3]}`).join('\n');
+    modAsk(['','',`Fais-moi un plan de vie sur mesure, étape par étape, pour avancer dans ma vie perso et pro.
+Mon profil : ${[p.prenom&&'prénom '+p.prenom,p.age&&p.age+' ans',p.couple==='couple'?'en couple':'seul(e)',(+p.enf||0)+' enfant(s) à charge','vit à '+p.ville+(p.cp?' ('+p.cp+(D?', département '+D:'')+')':''),VPRO[p.pro]||'',p.metier&&'métier : '+p.metier,'revenus du foyer : '+(p.rev||'0')+' € par mois',VLOG[p.loge]||'',p.permis?'a le permis B':"n'a pas le permis",p.auto?'a une voiture':'pas de voiture'].filter(Boolean).join(', ')}.${p.more?'\nCe que je veux ajouter : '+p.more:''}
+Mes besoins : ${VIE.need.map(k=>VLAB[k]).join(' ; ')}.
+Cherche sur internet les règles et montants à jour et les adresses près de ${p.ville}.
+Comment écrire : PAS de tableau. Des phrases courtes et simples, comme si tu parlais à un ami qui n'aime pas l'administratif, sans mots compliqués. Range par moment : « Aujourd'hui », « Cette semaine », « Ce mois-ci », « Dans 3 mois ». Dans chaque partie, des étapes numérotées. Pour chaque étape : une ou deux phrases pour dire quoi faire et ce que ça m'apporte (le montant si possible), puis le lien cliquable sous la forme [Faire la demande](adresse) qui mène DIRECTEMENT à la bonne page (le formulaire ou le simulateur précis), jamais la page d'accueil du site. Donne toujours l'option la plus simple et la plus rapide en premier (en ligne sur le téléphone si possible). Liste les papiers à préparer en une seule petite liste à la fin.${VIE.need.includes('location')?`\nPour le logement : je cherche un ${pc} pièces (${ch} chambre${ch>1?'s':''})${max?', loyer jusqu’à environ '+max+' €':''} à ${p.ville} ou autour ; donne les quartiers et villes proches abordables et ce lien d'annonces : https://www.leboncoin.fr/recherche?category=10&locations=${encodeURIComponent(p.ville+(p.cp?'_'+p.cp:''))}&rooms=${pc}-max${max?'&price=min-'+max:''}`:''}
+Liens officiels déjà vérifiés à réutiliser :\n${links}
+Termine par les 3 actions à faire dès aujourd'hui, en une phrase chacune avec son lien. Parle simplement, sans jugement.`,1]);
+  };
+}
+
+// --- Santé : rendez-vous, orientation vers le bon soignant, soignants autour de soi (tout reste dans le téléphone) ---
+let SAN=LS.get('sante',{rdv:[]}),santeTab='rdv',sanEdit=null;
+const saveSan=()=>LS.set('sante',SAN);
+const SPEC={gen:['Médecin généraliste','medecin-generaliste'],psy:['Psychologue','psychologue'],psychiatre:['Psychiatre','psychiatre'],dent:['Dentiste'],derma:['Dermatologue','dermatologue'],ophtalmo:['Ophtalmologue','ophtalmologue'],opticien:['Opticien'],gyneco:['Gynécologue'],sf:['Sage-femme','sage-femme'],pediatre:['Pédiatre','pediatre'],kine:['Kinésithérapeute','masseur-kinesitherapeute'],osteo:['Ostéopathe','osteopathe'],rhumato:['Rhumatologue'],cardio:['Cardiologue','cardiologue'],orl:['ORL'],gastro:['Gastro-entérologue'],neuro:['Neurologue'],pneumo:['Pneumologue'],endoc:['Endocrinologue'],uro:['Urologue'],allergo:['Allergologue'],dieteticien:['Diététicien'],ortho:['Orthophoniste'],podo:['Pédicure-podologue','pedicure-podologue'],infirmier:['Infirmier'],labo:["Laboratoire d'analyses"],addicto:['Centre d’addictologie (CSAPA)'],cegidd:['Centre de dépistage gratuit (CeGIDD)']};
+const PB=[
+ ['moral','😔 Moral, stress, anxiété, sommeil',['gen','psy','psychiatre'],"Commence par ton médecin traitant : il peut t'orienter vers un psychologue remboursé (Mon soutien psy) ou un psychiatre. Parler aide vraiment, ce n'est pas une faiblesse.","Idées de suicide, envie d'en finir : appelle le 3114 (gratuit, 24 h/24) ou le 15."],
+ ['peau','🧴 Peau, boutons, grains de beauté',['gen','derma'],"Le généraliste traite beaucoup de problèmes de peau ; il t'envoie chez le dermatologue si besoin (meilleur remboursement en passant par lui).","Grain de beauté qui change vite de forme, de couleur ou qui saigne : consulte rapidement."],
+ ['dents','🦷 Dents, gencives',['dent'],"Un contrôle par an chez le dentiste est remboursé. Avec la Complémentaire santé solidaire, beaucoup de soins sont sans reste à charge.","Gonflement du visage avec fièvre : urgence dentaire, appelle le 15."],
+ ['yeux','👁️ Yeux, vue',['ophtalmo','opticien','gen'],"Pour renouveler des lunettes, un opticien peut souvent le faire avec une ordonnance récente. Pour un problème des yeux, l'ophtalmologue.","Perte brutale de la vue, œil très rouge et douloureux : urgences tout de suite."],
+ ['dos','🦴 Dos, articulations, muscles',['gen','kine','osteo','rhumato'],"Le généraliste d'abord ; il peut prescrire des séances de kiné remboursées. L'ostéopathe n'est pas remboursé par la Sécu (parfois par la mutuelle).","Perte de force dans les jambes, ou problème pour uriner avec un mal de dos : urgences."],
+ ['ventre','🤢 Ventre, digestion',['gen','gastro'],"Le généraliste peut faire le point et demander des examens.","Douleur très forte au ventre, sang dans les selles ou vomissements de sang : appelle le 15."],
+ ['coeur','❤️ Cœur, tension, essoufflement',['gen','cardio'],"Le généraliste contrôle ta tension et t'oriente vers le cardiologue si besoin.","Douleur dans la poitrine qui serre ou irradie au bras ou à la mâchoire : appelle le 15 immédiatement."],
+ ['tete','🤕 Maux de tête, vertiges',['gen','neuro'],"Le généraliste d'abord ; il t'envoie chez le neurologue si les maux de tête sont fréquents ou inhabituels.","Mal de tête brutal et violent, bouche de travers, bras faible ou parole difficile : appelle le 15 tout de suite."],
+ ['orl','👂 Oreilles, nez, gorge',['gen','orl'],"Angine, otite, sinusite : le généraliste suffit le plus souvent.","Difficulté à respirer ou à avaler sa salive : appelle le 15."],
+ ['femme','🤰 Femme : règles, contraception, grossesse',['sf','gyneco','gen'],"La sage-femme suit la contraception, le dépistage et la grossesse, souvent avec des rendez-vous plus rapides. La PMI est gratuite.","Grossesse avec saignements, fortes douleurs ou fièvre : urgences maternité."],
+ ['enfant','🧒 Mon enfant',['pediatre','gen'],"Le généraliste ou le pédiatre suivent l'enfant ; la PMI est gratuite jusqu'à 6 ans.","Bébé de moins de 3 mois avec fièvre, enfant très mou ou qui respire mal : appelle le 15."],
+ ['poids','⚖️ Poids, alimentation, diabète',['gen','dieteticien','endoc'],"Le généraliste fait le bilan (prise de sang) et t'oriente vers un diététicien ou un endocrinologue.",""],
+ ['addiction','🚬 Alcool, tabac, cannabis, jeux',['addicto','gen'],"Les CSAPA aident gratuitement et en toute confidentialité. Tabac info service : 39 89. Drogues info service : 0 800 23 13 13. Joueurs info service : 09 74 75 13 13.",""],
+ ['ist','🧪 Dépistage IST, sexualité',['cegidd','gen','sf'],"Les CeGIDD font les dépistages gratuitement, même sans carte Vitale, parfois sans rendez-vous.",""],
+ ['urine','🚻 Urines, reins, prostate',['gen','uro'],"Le généraliste fait les premiers examens (analyse d'urine).","Fièvre avec douleur dans le bas du dos ou impossibilité d'uriner : urgences."],
+ ['allergie','🤧 Allergies, asthme',['gen','allergo','pneumo'],"Le généraliste traite et t'oriente vers l'allergologue ou le pneumologue.","Gonflement des lèvres ou de la gorge, difficulté à respirer : appelle le 15."],
+ ['pieds','🦶 Pieds',['podo','gen'],"Le pédicure-podologue soigne les pieds et fait les semelles ; les soins sont mieux pris en charge pour les diabétiques.",""],
+ ['parole','🗣️ Parole, langage, apprentissage',['ortho','gen','pediatre'],"Il faut une ordonnance du médecin pour que l'orthophoniste soit remboursé.",""]
+];
+const sanCity=()=>VIE.p.ville||LS.get('sanCity','');
+function specLinks(k,city){const[n,s]=SPEC[k],c=city||'';return`<div class="vstep"><div><b>${esc(n)}</b><a class="tb" href="${esc(s&&c?'https://www.doctolib.fr/'+s+'/'+slug(c):gsearch('Doctolib '+n+' '+c))}" target="_blank" rel="noopener">Rendez-vous Doctolib ↗</a> <a class="tb" href="${esc(gmap(n+(c?' '+c:' près de moi')))}" target="_blank" rel="noopener">Sur la carte ↗</a></div></div>`}
+const SOS=`<div class="card sos"><b>🚨 En cas d'urgence</b><p><a href="tel:15">15</a> SAMU · <a href="tel:112">112</a> urgences · <a href="tel:3114">3114</a> idées suicidaires · <a href="tel:116117">116 117</a> médecin de garde le soir et le week-end · <a href="tel:3237">3237</a> pharmacie de garde · SMS <a href="sms:114">114</a> si tu ne peux pas parler</p></div>`;
+function santeDraw(){
+  const b=$('#modBody');$('#modTitle').textContent='🩺 Santé';b.onclick=null;
+  const tabs=`<div class="tabs" role="tablist">${[['rdv','Mes rendez-vous'],['aide',"J'ai un souci"],['find','Trouver']].map(([k,l])=>`<button class="tab${santeTab===k?' on':''}" data-t="${k}" role="tab" aria-selected="${santeTab===k}">${l}</button>`).join('')}</div>`;
+  if(santeTab==='rdv'&&sanEdit){
+    const e=sanEdit;
+    b.innerHTML=`<div class="card"><b>${e.id?'Modifier le rendez-vous':'Nouveau rendez-vous'}</b><label for="sWho">Avec qui</label><input id="sWho" value="${esc(e.who||'')}" placeholder="Ex. : Dr Martin, dentiste"><div class="row2"><div><label for="sD">Date</label><input id="sD" type="date" value="${esc(e.date||dayOf(new Date()))}"></div><div><label for="sH">Heure</label><input id="sH" type="time" value="${esc(e.time||'09:00')}"></div></div><label for="sWhere">Adresse</label><input id="sWhere" value="${esc(e.where||'')}" placeholder="Ex. : 12 rue de la République"><label for="sNote">À apporter, questions à poser</label><textarea id="sNote" placeholder="Ex. : carte Vitale, ordonnance, demander les résultats…">${esc(e.note||'')}</textarea><button class="big" id="sSave">Enregistrer</button>${e.id?'<button class="big red" id="sDel">🗑️ Supprimer</button>':''}<button class="big ghost" id="sNo">Annuler</button></div>`;
+    $('#sSave').onclick=()=>{const d=$('#sD').value;if(!$('#sWho').value.trim()||!d){toast('Indique avec qui et la date.');return}const v={id:e.id||Date.now().toString(36),who:$('#sWho').value.trim().slice(0,80),date:d,time:$('#sH').value||'09:00',where:$('#sWhere').value.trim().slice(0,120),note:$('#sNote').value.trim().slice(0,500)},i=SAN.rdv.findIndex(x=>x.id===v.id);if(i>=0)SAN.rdv[i]=v;else SAN.rdv.push(v);saveSan();sanEdit=null;santeDraw();if(!e.id)sanIcs(v)};
+    const del=$('#sDel');if(del)del.onclick=()=>{if(!confirm('Supprimer ce rendez-vous ?'))return;SAN.rdv=SAN.rdv.filter(x=>x.id!==e.id);saveSan();sanEdit=null;santeDraw()};
+    $('#sNo').onclick=()=>{sanEdit=null;santeDraw()};return;
+  }
+  let h=tabs;
+  if(santeTab==='rdv'){
+    const now=dayOf(new Date()),up=SAN.rdv.filter(r=>r.date>=now).sort((a,c)=>(a.date+a.time)<(c.date+c.time)?-1:1),past=SAN.rdv.filter(r=>r.date<now).sort((a,c)=>a.date<c.date?1:-1);
+    const row=r=>`<div class="bitem"><span class="pi">🩺</span><div><b>${esc(r.who)}</b><small>${new Date(r.date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'})} à ${esc(r.time)}${r.where?' · '+esc(r.where):''}</small>${r.note?`<small>${esc(r.note)}</small>`:''}</div><button class="tb" data-ics="${esc(r.id)}" aria-label="Rappel dans l'agenda">⏰</button><button class="tb" data-ed="${esc(r.id)}" aria-label="Modifier">✏️</button><button class="tb" data-del="${esc(r.id)}" aria-label="Supprimer">🗑️</button></div>`;
+    h+=`<button class="big" id="sAdd">＋ Ajouter un rendez-vous</button>`+(up.length?`<p class="label">À venir</p>${up.map(row).join('')}`:`<div class="card"><p class="hint">Note tes rendez-vous (médecin, psy, dentiste, analyses…) : MOUNS te les rappelle et les ajoute à ton agenda.</p></div>`)+(past.length?`<p class="label">Passés</p>${past.slice(0,10).map(row).join('')}`:'');
+  }else if(santeTab==='aide'){
+    h+=`<div class="card"><b>Qu'est-ce qui ne va pas ?</b><p class="hint">MOUNS t'oriente vers le bon soignant près de toi. Il ne remplace pas un médecin et ne pose pas de diagnostic.</p><textarea id="sPb" placeholder="Ex. : j'ai mal au dos depuis 2 semaines, surtout le matin…"></textarea><button class="big" id="sAsk">🤖 Demander à MOUNS</button></div><p class="label">Ou choisis un thème</p><div class="mlist">${PB.map((x,i)=>`<button data-pb="${i}"><b>${esc(x[1])}</b></button>`).join('')}</div>`;
+  }else{
+    h+=`<label for="sCity">Ville</label><input id="sCity" value="${esc(sanCity())}" placeholder="Ex. : Avignon"><div class="mlist">${Object.keys(SPEC).map(k=>`<button data-sp="${k}"><b>${esc(SPEC[k][0])}</b></button>`).join('')}</div><div class="card"><b>Utile</b><p class="hint">Tarifs et secteur (dépassements d'honoraires) de chaque soignant : <a href="https://annuairesante.ameli.fr" target="_blank" rel="noopener">annuaire de l'Assurance maladie</a>. Pas de médecin traitant ? Demande à ta caisse via <a href="https://www.ameli.fr" target="_blank" rel="noopener">ameli.fr</a>. Psychologue remboursé : <a href="https://monsoutienpsy.ameli.fr" target="_blank" rel="noopener">Mon soutien psy</a>.</p></div>`;
+  }
+  b.innerHTML=h+SOS+'<p class="hint">Tes rendez-vous restent dans ce téléphone. Ce que tu écris à MOUNS part seulement vers son service IA pour te répondre.</p>';
+  b.onclick=e=>{
+    const t=e.target.closest('[data-t]');if(t){santeTab=t.dataset.t;sanEdit=null;santeDraw();return}
+    const ed=e.target.closest('[data-ed]');if(ed){sanEdit={...SAN.rdv.find(x=>x.id===ed.dataset.ed)};santeDraw();return}
+    const dl0=e.target.closest('[data-del]');if(dl0){if(confirm('Supprimer ce rendez-vous ?')){SAN.rdv=SAN.rdv.filter(x=>x.id!==dl0.dataset.del);saveSan();santeDraw()}return}
+    const ic=e.target.closest('[data-ics]');if(ic){sanIcs(SAN.rdv.find(x=>x.id===ic.dataset.ics));return}
+    const sp=e.target.closest('[data-sp]');if(sp){const c=$('#sCity').value.trim();LS.set('sanCity',c);const box=document.createElement('div');box.innerHTML=specLinks(sp.dataset.sp,c);sp.after(box.firstChild);sp.removeAttribute('data-sp');return}
+    const pb=e.target.closest('[data-pb]');if(pb){const[,l,sps,adv,urg]=PB[+pb.dataset.pb],c=sanCity();pb.removeAttribute('data-pb');const box=document.createElement('div');box.innerHTML=`<div class="card">${urg?`<p class="hint err">⚠️ ${esc(urg)}</p>`:''}<p>${esc(adv)}</p>${sps.map(k=>specLinks(k,c)).join('')}<button class="tb" data-askpb="${esc(l)}">🤖 En parler à MOUNS</button></div>`;pb.after(box.firstChild);return}
+    const ap=e.target.closest('[data-askpb]');if(ap){sanAsk(ap.dataset.askpb.replace(/^\S+ /,''));return}
+  };
+  const add=$('#sAdd');if(add)add.onclick=()=>{sanEdit={};santeDraw()};
+  const ask=$('#sAsk');if(ask)ask.onclick=()=>{const v=$('#sPb').value.trim();if(!v){toast('Décris ce que tu ressens.');return}sanAsk(v)};
+}
+function sanAsk(pb){
+  const c=sanCity(),p=VIE.p;
+  modAsk(['','',`J'ai besoin d'être orienté(e) vers le bon soignant (sans diagnostic). Mon souci : ${pb}.${p.age?' J’ai '+p.age+' ans.':''}${c?' J’habite à '+c+'.':''}
+Dis-moi d'abord clairement si ça peut être une urgence et quand appeler le 15. Puis : quel soignant consulter en premier et pourquoi, dans quel délai, les questions à préparer pour le rendez-vous, ce qui est remboursé, et des liens pour prendre rendez-vous près de chez moi (Doctolib, annuaire santé d'Ameli, Mon soutien psy si c'est le moral). Pose-moi une ou deux questions si ça aide à mieux m'orienter. Parle simplement et avec bienveillance.`,1]);
+}
+function sanIcs(r){
+  if(!r)return;const[y,m,d]=r.date.split('-').map(Number),[hh,mm]=(r.time||'09:00').split(':').map(Number),st=new Date(y,m-1,d,hh,mm),en=new Date(st.getTime()+36e5);
+  const z=x=>x.toISOString().replace(/[-:]/g,'').replace(/\.\d+/,''),q=s=>String(s||'').replace(/[\\;,]/g,c=>'\\'+c).replace(/\n/g,'\\n');
+  dl(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MOUNS AI//Sante//FR','BEGIN:VEVENT','UID:'+r.id+'@mouns-sante','DTSTAMP:'+z(new Date()),'DTSTART:'+z(st),'DTEND:'+z(en),'SUMMARY:'+q('RDV '+r.who),'LOCATION:'+q(r.where),'DESCRIPTION:'+q(r.note||'Rappel créé par MOUNS AI.'),'BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-P1D','DESCRIPTION:'+q('Demain : '+r.who),'END:VALARM','BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-PT2H','DESCRIPTION:'+q('Dans 2 h : '+r.who),'END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n')+'\r\n','rdv-sante.ics','text/calendar');
+  toast("Ouvre le fichier pour ajouter le rendez-vous à ton agenda, avec rappels la veille et 2 h avant.");
+}
+$('#bVie').onclick=()=>{vieEdit=false;vieDraw();goL('#mod')};
+$('#bSante').onclick=()=>{sanEdit=null;santeDraw();goL('#mod')};
+{const td=dayOf(new Date()),tm=new Date();tm.setDate(tm.getDate()+1);const soon=SAN.rdv.filter(r=>r.date===td||r.date===dayOf(tm)).sort((a,c)=>(a.date+a.time)<(c.date+c.time)?-1:1);
+ if(soon.length&&LS.get('sanSeen','')!==td){LS.set('sanSeen',td);const r=soon[0];setTimeout(()=>toast(`🩺 Rendez-vous ${r.date===td?"aujourd'hui":'demain'} à ${r.time} : ${r.who}.`),2600)}}
 {const soon=PAP.filter(p=>{const n=daysLeft(p.date);return n!==null&&n<=30}).sort((a,c)=>a.date<c.date?-1:1),td=dayOf(new Date());
  if(soon.length&&LS.get('papSeen','')!==td){LS.set('papSeen',td);const p=soon[0],n=daysLeft(p.date);setTimeout(()=>toast(`📁 Papio : ${p.name} ${n<0?'a expiré':n?'expire dans '+n+' j':"expire aujourd'hui"}${soon.length>1?` (et ${soon.length-1} autre${soon.length>2?'s':''})`:''}.`),1200)}}
 readInvite();

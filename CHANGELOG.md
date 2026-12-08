@@ -1,6 +1,6 @@
 # Journal des versions de MOUNS
 
-## 2.18 bêta (8 décembre 2026 : Plan de vie et Santé)
+## 2.18 (8 décembre 2026, validée par Mouns : Plan de vie et Santé)
 - 🧭 Plan de vie : on donne son âge, sa ville, ses enfants, son travail, ses revenus et son logement, on coche ses besoins (CAF, RSA, France Travail, emploi, CV, formation, alternance, aides jeunes, entreprise, handicap, location, HLM, garant, urgence, déménagement, permis, voiture, banque, papiers, impôts, Ameli, médecin, mutuelle, psy, garde d'enfant, école, bébé, séparation, études, CROUS, aide juridique, forfait, sport et culture). MOUNS crée un plan sur mesure avec les liens officiels, les annonces de logement adaptées (ex. 1 enfant = 2 chambres, dans sa ville), les offres d'emploi de son département, des cases à cocher et une barre de progression. Il ajoute tout seul ce qui est conseillé (ex. aides jeunes avant 26 ans). Bouton « Plan détaillé » : MOUNS cherche sur internet et range tout par urgence.
 - 🩺 Santé : mes rendez-vous (rappel dans l'agenda la veille et 2 h avant, rappel à l'ouverture de MOUNS), « J'ai un souci » qui oriente vers le bon soignant selon le problème (sans diagnostic, avec les signes d'urgence), et « Trouver » : 28 types de soignants autour de soi (Doctolib et carte). Numéros d'urgence toujours visibles.
 - Tout reste dans le téléphone ; l'export des données inclut le plan de vie et la santé.
