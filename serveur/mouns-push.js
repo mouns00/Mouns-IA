@@ -106,7 +106,7 @@ export default {
         }
         const v = [...stun, ...extra];
         if (extra.length) { ICE.v = v; ICE.at = Date.now(); }
-        return out({ iceServers: v });
+        return out({ iceServers: v, relais: extra.length > 0, cles: Object.keys(env).filter(k => /^(METERED|TURN)/i.test(k)) });
       }
       if (path === '/stt') {
         // Transcrit une phrase dite pendant un appel (pour « Mouns, … »). L'audio n'est pas gardé.
