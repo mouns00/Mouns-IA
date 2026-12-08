@@ -112,12 +112,22 @@ export default {
         return out({ text: j.text || '', err: r.ok ? undefined : ((j.error || {}).message || 'transcription impossible') }, r.ok ? 200 : 502);
       }
       if (path === '/news') {
-        // Actualités récentes (Google News) pour l'outil « actualites » de MOUNS : rapide, en français.
-        const q = (new URL(req.url).searchParams.get('q') || '').slice(0, 200).trim();
-        const r = await fetch('https://news.google.com/rss' + (q ? '/search?q=' + encodeURIComponent(q + ' when:30d') + '&' : '?') + 'hl=fr&gl=FR&ceid=FR:fr').catch(() => null);
-        const xml = r && r.ok ? await r.text() : '';
-        const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 10).map(m => { const g = t => unx((m[1].match(new RegExp('<' + t + '[^>]*>([\\s\\S]*?)</' + t + '>')) || [])[1] || ''); return { titre: g('title'), site: g('source'), date: g('pubDate'), url: g('link') }; });
-        return out({ items });
+        // Actualités récentes pour l'outil « actualites » de MOUNS : Google Actualités, sinon Bing Actualités. Rapide, en français.
+        const q = (new URL(req.url).searchParams.get('q') || '').slice(0, 200).trim(), dbg = [];
+        const UA = { 'User-Agent': 'Mozilla/5.0 (compatible; MOUNS/2.17; +https://mouns00.github.io/Mouns-IA/)', 'Accept-Language': 'fr-FR,fr;q=0.9' };
+        const parse = xml => [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 10).map(m => { const g = t => unx((m[1].match(new RegExp('<' + t + '[^>]*>([\\s\\S]*?)</' + t + '>')) || [])[1] || ''); return { titre: g('title'), site: g('source') || g('News:Source'), date: g('pubDate'), url: g('link') }; }).filter(i => i.titre);
+        const srcs = [
+          'https://news.google.com/rss' + (q ? '/search?q=' + encodeURIComponent(q + ' when:30d') + '&' : '?') + 'hl=fr&gl=FR&ceid=FR:fr',
+          'https://www.bing.com/news/search?format=rss&setlang=fr-FR&cc=FR&q=' + encodeURIComponent(q || 'actualités France'),
+        ];
+        for (const u of srcs) {
+          const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 3500);
+          const r = await fetch(u, { headers: UA, signal: ac.signal, redirect: 'manual' }).catch(e => ({ ok: false, status: String(e.name) }));
+          clearTimeout(tm); dbg.push(r.status);
+          const items = r.ok ? parse(await r.text().catch(() => '')) : [];
+          if (items.length) return out({ items, src: u.includes('bing') ? 'bing' : 'google' });
+        }
+        return out({ items: [], dbg });
       }
       const x = await req.json();
       if (path === '/chat') {
