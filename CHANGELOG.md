@@ -1,6 +1,6 @@
 # Journal des versions de MOUNS
 
-## 2.16 bêta (veille auto)
+## 2.16 (8 décembre 2026, validée par Mouns : veille auto)
 - Veille auto : toutes les 6 h, le serveur MOUNS Push lit l'actu (Google News : à la une, tech & IA, économie, sport, divertissement, science, jeux vidéo), la résume avec Groq et la garde. MOUNS la connaît dans toutes ses réponses, sans recherche.
 - Réglages : « 📰 Ce que MOUNS a appris » affiche la dernière veille.
 - MOUNS retient aussi les corrections qu'on lui fait (dans sa mémoire, effaçable).
