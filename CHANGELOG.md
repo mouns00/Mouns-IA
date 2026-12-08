@@ -1,6 +1,6 @@
 # Journal des versions de MOUNS
 
-## 2.17 bêta (8 décembre 2026 : MOUNS répond toujours, messagerie réparée)
+## 2.17 (8 décembre 2026, validée par Mouns : MOUNS répond toujours, messagerie et appels 4G réparés)
 - Mode vocal : si la reconnaissance vocale du téléphone ne marche pas (Samsung, réseau, micro occupé), MOUNS t'écoute via son serveur (Whisper) et répond. Plus de blocage sur « Je te réponds… » : la voix du téléphone a un filet de sécurité si Android n'annonce pas la fin d'une phrase. Pause après 6 silences au lieu de 4. Même secours pour la dictée et le mode vocal des groupes.
 - Recherche en direct réparée : le relais Turbo enlevait les outils (météo, lieux, Wikipédia, actu), le modèle se trompait et MOUNS finissait par dire « je n'ai pas accès au temps réel ». La recherche passe maintenant par le serveur MOUNS Push (/chat), avec un nouvel essai automatique. Vaut aussi pour @MOUNS dans les groupes.
 - Recherche plus rapide : les outils (météo, Wikipédia, actu, pages) tournent en même temps ; si le modèle principal est saturé, MOUNS continue avec un autre sans perdre ce qu'il a trouvé.
