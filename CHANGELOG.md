@@ -1,5 +1,8 @@
 # Journal des versions de MOUNS
 
+## 2.22 (bêta, 8 décembre 2026)
+- Photos en mode Gratuit : MOUNS voit vraiment la photo (vision du serveur MOUNS) au lieu de seulement lire son texte ; la lecture de texte reste en secours.
+
 ## 2.21 (bêta, 8 décembre 2026)
 - « Prendre une photo » dans le menu + : ouvre directement l'appareil photo ; la photo est jointe et MOUNS peut l'analyser ou l'améliorer.
 

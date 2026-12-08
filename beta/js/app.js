@@ -409,9 +409,12 @@ async function askFree(a,upd,signal){
   if(lastP.some(p=>p.inline_data)){
     // Lecture gratuite dans le téléphone (OCR) : le texte de la photo est envoyé au mode gratuit.
     if(lastP.some(p=>p.inline_data&&!p.inline_data.mime_type.startsWith('image/')))throw new Error('Pour un PDF, envoie plutôt une photo ou une capture de la page.');
-    a.wait='Je lis ton image…';upd();
-    if(!window.Tesseract)await new Promise((ok,ko)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';x.onload=ok;x.onerror=()=>ko(new Error('Lecteur de texte indisponible, réessaie.'));document.head.appendChild(x)});
+    a.wait='Je regarde ta photo…';upd();
+    // D'abord la vraie vision (serveur MOUNS), sinon lecture du texte (OCR).
+    for(const p of lastP)if(p.inline_data){const d=await seeAI([`data:${p.inline_data.mime_type};base64,${p.inline_data.data}`],"Décris précisément cette photo en français : ce que c'est, les objets, personnes, lieux, marques, et recopie tout texte lisible.");if(d){p.text='[Ce que MOUNS voit sur la photo]\n'+d;delete p.inline_data}}
+    if(lastP.some(p=>p.inline_data)&&!window.Tesseract)await new Promise((ok,ko)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';x.onload=ok;x.onerror=()=>ko(new Error('Lecteur de texte indisponible, réessaie.'));document.head.appendChild(x)});
     for(const p of lastP)if(p.inline_data){
+      a.wait='Je lis ton image…';upd();
       const t=(await Tesseract.recognize(`data:${p.inline_data.mime_type};base64,${p.inline_data.data}`,'fra+eng')).data.text.trim();
       p.text=t?'[Texte lu sur la photo]\n'+t:'[Photo sans texte lisible : je ne peux lire que le texte des images.]';delete p.inline_data;
     }
