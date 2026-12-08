@@ -216,7 +216,8 @@ function openL(id){lastFocus=document.activeElement;$(id).classList.add('open');
 function switchL(id){for(const l of LAYERS)$(l).classList.remove('open');$(id).classList.add('open');history.replaceState({l:id},'');focusIn(id)}
 function closeAll(){for(const l of LAYERS)$(l).classList.remove('open');frame('');stopVoice();if(lastFocus&&lastFocus.focus)lastFocus.focus({preventScroll:true});lastFocus=null}
 function closeL(){if(history.state&&history.state.l)history.back();else closeAll()}
-addEventListener('popstate',e=>{const st=e.state,mv=$('#msgView').classList.contains('open');
+let mGo=null;
+addEventListener('popstate',e=>{if(mGo){const g=mGo;mGo=null;if(g!==1)history.replaceState(g,'');return}const st=e.state,mv=$('#msgView').classList.contains('open');
   if(mv&&st&&st.l==='#msgView'){try{gvStop()}catch(x){}mScreen=st.m&&(st.m!=='room'&&st.m!=='info'||M.rooms[st.r])?st.m:'list';mRoom=st.r||null;mLast=mScreen+'|'+(mRoom||'');msgDraw();return}
   if(st&&st.l&&$(st.l)){for(const l of LAYERS)if(l!==st.l)$(l).classList.remove('open');$(st.l).classList.add('open');return}
   closeAll()});
@@ -429,7 +430,7 @@ async function askFree(a,upd,signal){
 }
 // --- Recherche faite par MOUNS lui-même : outils gratuits, sans clé (OpenStreetMap, sites web, Wikipédia, Open-Meteo, actualités) ---
 const RSYS="\n\nRECHERCHE : tu as des outils (chercher_lieu, lire_page, wikipedia, meteo, actualites, photos). Pour toute info réelle ou récente (horaires, adresse, téléphone, prix, météo, actualité, vérification), utilise-les toi-même avant de répondre ; ne demande jamais à l'utilisateur de vérifier à ta place. Pour un lieu : chercher_lieu, puis lire_page sur son site s'il en a un. Donne toutes les infos trouvées (adresse, horaires, téléphone, site, prix), clairement. Si un détail reste introuvable, dis précisément ce que tu as vérifié et donne le moyen le plus direct de l'obtenir (le numéro trouvé, par exemple). Pour voir une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos : les photos trouvées sont montrées avec ta réponse, ne recopie pas leurs liens.";
-const NEEDWEB=t=>t.trim().split(/\s+/).length>=3&&!/^(salut|bonjour|bonsoir|coucou|merci|ok|d.accord|cool|super|mdr|lol)\b|^(écris|ecris|rédige|redige|invente|imagine|traduis|corrige|résume|resume|reformule|code|crée|cree|fais (moi )?(un|une) (poème|histoire|blague|chanson|appli|jeu|site))/i.test(t.trim());
+const NEEDWEB=t=>t.trim().split(/\s+/).length>=3&&!/\b(blagues?|po[èe]mes?|chansons?|devinettes?|raconte|histoire dr[ôo]le|calcule|traduis|reformule)\b/i.test(t)&&!/^(salut|bonjour|bonsoir|coucou|merci|ok|d.accord|cool|super|mdr|lol)\b|^(écris|ecris|rédige|redige|invente|imagine|traduis|corrige|résume|resume|reformule|code|crée|cree|fais (moi )?(un|une) (poème|histoire|blague|chanson|appli|jeu|site))/i.test(t.trim());
 const ASKWEB=/(?<![\p{L}\d])(horaires?|ouvert|ouvre|ouverture|ferm[ée]e?s?|fermeture|adresse|t[ée]l[ée]phone|num[ée]ro|o[uù] (se trouve|est|sont|trouver|acheter|manger|dormir)|pr[eè]s d|autour d|[àa] c[ôo]t[ée] d|itin[ée]raire|trajet|m[ée]t[ée]o|quel temps|temps (qu.il fait|fait-il|va-t-il faire|pr[ée]vu)|pleuvoir|pleut|pluie|neige|temp[ée]ratures?|canicule|actualit[ée]s?|news|infos? du jour|aujourd.hui|ce soir|demain|hier|ce week-?end|cette semaine|ce mois|en ce moment|actuel(le)?s?|actuellement|en direct|en temps r[ée]el|derni[eè]re?s?|r[ée]cente?s?|nouveaut[ée]s?|sortie|prix|tarifs?|co[uû]tent?|promos?|promotions?|v[ée]rifie|cherche|trouve|recherche|renseigne|r[ée]sultats?|scores?|matchs?|classement|programme|[ée]v[èée]nements?|concerts?|spectacles?|festivals?|agenda|restaurants?|restos?|caf[ée]s?|bars?|h[ôo]tels?|fermes?|mus[ée]es?|magasins?|boutiques?|supermarch[ée]s?|pharmacies?|m[ée]decins?|dentistes?|h[ôo]pital|urgences?|garages?|coiffeurs?|boulangeries?|parcs?|zoo|piscines?|cin[ée]mas?|plages?|gare|a[ée]roport|bus|trains?|tgv|tram|vols?|trafic|bouchons?|gr[eè]ves?|qui est|c.est qui|[àa] quelle heure|quand (ouvre|ferme|commence|sort|a lieu|est|joue)|bourse|cours d|taux|bitcoin|euros?|dollars?|[ée]lections?|sondages?|pr[ée]sident|ministres?|loi|d[ée]cret|population|distance|wikip[ée]dia|photos?|images?|[àa] quoi (il |elle |ils |elles |[çc]a )?ressemblen?t?|visages? d[eu]s?|montre(-moi)?)(?![\p{L}\d])|https?:\/\//iu;
 // Filet de sécurité : si un cerveau répond qu'il ne peut pas chercher, MOUNS fait la recherche lui-même.
 const NOWEB=/(n.ai pas (d.)?acc[eè]s|pas acc[eè]s (à|a) (internet|la m[ée]t[ée]o|des donn[ée]es|aux? (infos|informations|donn[ée]es))|en temps r[ée]el|ne (peux|suis) pas (en mesure de )?(consulter|v[ée]rifier|naviguer|chercher|acc[ée]der|me connecter|voir)|ne dispose pas d|mes (connaissances|donn[ée]es) (s.arr[eê]tent|datent|ne sont pas)|date de (coupure|mise à jour)|v[ée]rifie[rz]? (toi-m[eê]me|sur|aupr[eè]s)|consulte[rz]? (le site|un site|une appli|google|m[ée]t[ée]o)|cherche[rz]? .{0,20}(sur google|dans ton appli))/i;
@@ -522,6 +523,7 @@ const race=(p,ms,v)=>Promise.race([p,new Promise(ok=>setTimeout(()=>ok(v),Math.m
 async function toolChat([url,h,model],msgs,signal,onStep,src){
   for(let i=0;i<5;i++){
     const r=await fetchT(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({model,messages:msgs,tools:TOOLS,tool_choice:i<4?'auto':'none',max_tokens:3000,...(url===FREE?{seed:Math.floor(Math.random()*1e9)}:{})}),signal});
+    if(r.status===400&&!msgs.retry&&/tool_use_failed/.test(await r.clone().text().catch(()=>''))){msgs.retry=1;i--;continue}
     if(!r.ok){const e=new Error(`Recherche impossible (${r.status}).`);e.status=r.status;throw e}
     const m=(await r.json()).choices[0].message||{};
     if(POLBROKE.test(m.content||''))throw brokeErr();
@@ -538,7 +540,7 @@ async function toolChat([url,h,model],msgs,signal,onStep,src){
   }
   return '';
 }
-const researchers=()=>[S.pol&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-6.2-sol'],S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],!S.groq&&[TURBO,{},'openai/gpt-oss-120b'],[FREE,{},'openai-fast']].filter(Boolean);
+const researchers=()=>[S.pol&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-6.2-sol'],S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],!S.groq&&[PUSH+'/chat',{},'openai/gpt-oss-120b'],[FREE,{},'openai-fast']].filter(Boolean);
 const uniqSrc=l=>l.filter((x,i)=>l.findIndex(y=>y.u===x.u)===i).slice(0,6);
 // --- Génie : les meilleurs modèles via Pollinations (OpenAI-compatible) ---
 const POLC='https://gen.pollinations.ai/v1/chat/completions';
@@ -857,26 +859,61 @@ function dictate(){
   if(rec){rec.stop();return}
   if(!navigator.onLine){toast("La dictée a besoin d'internet. Écris ton message : MOUNS te répond aussi hors ligne.");return}
   const base=inp.value.trim()?inp.value.trim()+' ':'',b=$('#bMic');
-  if(listen((t,err)=>{b.classList.remove('rec');if(t){inp.value=base+t;autosize()}if(err==='not-allowed')toast('Autorise le micro pour MOUNS dans Chrome.')},t=>{inp.value=base+t;autosize()}))b.classList.add('rec');
+  const go=()=>(srvSTT?listenSrv:listen)((t,err)=>{b.classList.remove('rec');if(t){inp.value=base+t;autosize()}else if(!srvSTT&&/not-allowed|network|service-not-allowed|language-not-supported|audio-capture|start/.test(err)){srvSTT=true;toast('Je passe à l\'écoute MOUNS, reparle.');go();b.classList.add('rec');return}else if(err==='not-allowed')toast('Autorise le micro pour MOUNS dans les réglages du téléphone.')},t=>{inp.value=base+t;autosize()},true);
+  if(go())b.classList.add('rec');
 }
 function setV(c,s,t){$('#voice').className='open'+(c?' '+c:'');$('#vstate').textContent=s;if(t!=null)$('#vtext').textContent=t}
 function startVoice(){
-  if(!SR){toast('Le mode vocal demande Chrome.');return}
   if(!navigator.onLine){toast("Le mode vocal a besoin d'internet pour t'entendre. Écris ton message : MOUNS te répond aussi hors ligne.");return}
   vActive=true;miss=0;openL('#voice');voiceLoop();
 }
+// Écoute par le serveur MOUNS (Whisper) : marche partout, même quand la reconnaissance du téléphone est absente ou en panne.
+let srvSTT=!SR;
+function listenSrv(onEnd,onPart,dict){
+  let st=null,mr=null,ctx=null,iv=0,ended=false;
+  const fin=(t,err)=>{if(ended)return;ended=true;clearInterval(iv);try{if(mr&&mr.state!=='inactive'){mr.onstop=null;mr.stop()}}catch(e){}try{st&&st.getTracks().forEach(x=>x.stop())}catch(e){}try{ctx&&ctx.close()}catch(e){}if(rec===ctl)rec=null;onEnd(t,err)};
+  const ctl={abort:()=>fin('','aborted'),stop:()=>{try{mr&&mr.state!=='inactive'&&mr.stop()}catch(e){}}};rec=ctl;
+  (async()=>{
+    try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}catch(e){return fin('','not-allowed')}
+    if(ended){st.getTracks().forEach(x=>x.stop());return}
+    if(!window.MediaRecorder)return fin('','service-not-allowed');
+    ctx=new AudioContext();const an=ctx.createAnalyser();an.fftSize=1024;ctx.createMediaStreamSource(st).connect(an);
+    const buf=new Float32Array(an.fftSize),chunks=[],t0=Date.now();let spoke=0,last=0,floor=0.01;
+    mr=new MediaRecorder(st,MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?{mimeType:'audio/webm;codecs=opus'}:{});
+    mr.ondataavailable=x=>{if(x.data.size)chunks.push(x.data)};
+    mr.onstop=async()=>{
+      clearInterval(iv);try{st.getTracks().forEach(x=>x.stop())}catch(e){}
+      if(!spoke||!chunks.length)return fin('','no-speech');
+      if(vActive)setV('think','Je t\'ai entendu…','');
+      try{const fd=new FormData();fd.append('file',new Blob(chunks,{type:mr.mimeType||'audio/webm'}),'voix.webm');
+        const r=await fetchT(PUSH+'/stt',{method:'POST',body:fd},20000);fin(((await r.json()).text||'').trim(),r.ok?'':'network')}catch(e){fin('','network')}
+    };
+    mr.start(250);
+    iv=setInterval(()=>{
+      if(!vActive&&!dict)return fin('','aborted');
+      an.getFloatTimeDomainData(buf);let e=0;for(const v of buf)e+=v*v;const lvl=Math.sqrt(e/buf.length),now=Date.now();
+      if(now-t0<500)floor=Math.max(floor,lvl*1.8);
+      if(lvl>Math.max(0.02,floor)){if(!spoke)spoke=now;last=now}
+      if((spoke&&now-last>1200)||(spoke&&now-spoke>25000)||(!spoke&&now-t0>9000)){clearInterval(iv);try{mr.stop()}catch(x){}}
+    },80);
+  })();
+  return true;
+}
 function voiceLoop(){
   if(!vActive)return;
+  if(busy){setTimeout(voiceLoop,400);return}
   setV('listen',"Je t'écoute…",'');
-  listen((t,err)=>{
+  (srvSTT?listenSrv:listen)((t,err)=>{
     if(!vActive)return;
-    if(err==='not-allowed'||err==='service-not-allowed'){setV('','Micro bloqué','Autorise le micro pour MOUNS dans les réglages de Chrome.');return}
-    if(!t){if(++miss>3){setV('','En pause','Touche le fennec pour reprendre.');return}setTimeout(voiceLoop,250);return}
+    if(err==='not-allowed'&&!srvSTT){srvSTT=true;setTimeout(voiceLoop,150);return}
+    if(err==='not-allowed'){setV('','Micro bloqué','Autorise le micro pour MOUNS dans les réglages du téléphone.');return}
+    if(!srvSTT&&!t&&/network|service-not-allowed|language-not-supported|audio-capture|start/.test(err)){srvSTT=true;setTimeout(voiceLoop,150);return}
+    if(!t){if(++miss>5){setV('','En pause','Touche le fennec pour reprendre.');return}setTimeout(voiceLoop,250);return}
     miss=0;setV('think','Je réfléchis…',t);
     send(t,{voice:true,after:()=>setTimeout(voiceLoop,200)});
   },t=>{$('#vtext').textContent=t});
 }
-function stopVoice(){vActive=false;try{if(rec)rec.abort()}catch(e){}stopSpeak()}
+function stopVoice(){vActive=false;try{if(rec)rec.abort()}catch(e){}rec=null;stopSpeak()}
 let curAudio=null,curRes=null,speakTok={};
 const isSpeaking=()=>!!curAudio||(window.speechSynthesis&&speechSynthesis.speaking);
 function stopSpeak(){speakTok={};try{speechSynthesis.cancel()}catch(e){}if(curAudio){curAudio.pause();curAudio=null}if(curRes){curRes();curRes=null}}
@@ -895,7 +932,7 @@ function speaker(after){
       const it=q.shift();let blob=null;
       if(it.p)try{blob=await it.p}catch(e){}
       if(tok!==speakTok)break;
-      if(blob){const url=URL.createObjectURL(blob);curAudio=new Audio(url);if(callVoice)try{ringCtx=ringCtx||new AudioContext();const g=ringCtx.createGain();g.gain.value=2.2;ringCtx.createMediaElementSource(curAudio).connect(g).connect(ringCtx.destination)}catch(e){}await new Promise(res=>{curRes=res;curAudio.onended=curAudio.onerror=res;curAudio.play().catch(res)});URL.revokeObjectURL(url);curAudio=null;curRes=null}
+      if(blob){const url=URL.createObjectURL(blob);curAudio=new Audio(url);if(callVoice)try{ringCtx=ringCtx||new AudioContext();const g=ringCtx.createGain();g.gain.value=2.2;ringCtx.createMediaElementSource(curAudio).connect(g).connect(ringCtx.destination)}catch(e){}await new Promise(res=>{curRes=res;curAudio.onended=curAudio.onerror=res;curAudio.play().catch(res);setTimeout(res,Math.max(15000,it.t.length*120))});URL.revokeObjectURL(url);curAudio=null;curRes=null}
       else await new Promise(res=>browserSpeak(it.t,res));
     }
     run=false;
@@ -916,7 +953,7 @@ function browserSpeak(clean,after){
   const lang=/[؀-ۿ]/.test(clean)?'ar':S.lang,l2=lang.slice(0,2),vs=syn.getVoices(),tok=speakTok;
   const v=vs.find(x=>x.lang.replace('_','-').startsWith(l2)&&/google/i.test(x.name))||vs.find(x=>x.lang.replace('_','-').startsWith(l2));
   const chunks=chunksOf(clean,220);let i=0;
-  const next=()=>{if(tok!==speakTok)return;if(i>=chunks.length){if(after)after();return}const u=new SpeechSynthesisUtterance(chunks[i++]);u.lang=v?v.lang:lang;if(v)u.voice=v;u.rate=1.05;u.onend=next;u.onerror=()=>{if(tok===speakTok&&after)after()};syn.speak(u)};
+  let wd=0;const next=()=>{clearTimeout(wd);if(tok!==speakTok)return;if(i>=chunks.length){const f=after;after=null;if(f)f();return}const c=chunks[i++],u=new SpeechSynthesisUtterance(c);u.lang=v?v.lang:lang;if(v)u.voice=v;u.rate=1.05;let once=0;const go=()=>{if(once++)return;next()};u.onend=go;u.onerror=()=>{if(tok===speakTok){i=chunks.length;go()}};wd=setTimeout(()=>{try{syn.cancel()}catch(e){}go()},4000+c.length*110);syn.speak(u)};
   next();
 }
 
@@ -1131,7 +1168,7 @@ const mWait=new Set();
 async function groupAI(user){
   const base=[{role:'system',content:GROUP_SYS+RSYS},{role:'user',content:user}];
   const end=Date.now()+35000;
-  for(const pr of [S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],!S.groq&&[TURBO,{},'openai/gpt-oss-120b'],hasPol()&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-5.4-nano'],[FREE,{},'openai-fast']].filter(Boolean)){
+  for(const pr of [S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],!S.groq&&[PUSH+'/chat',{},'openai/gpt-oss-120b'],hasPol()&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-5.4-nano'],[FREE,{},'openai-fast']].filter(Boolean)){
     if(Date.now()>end)break;
     const src=[],ac=new AbortController();try{const t=await race(toolChat(pr,base.slice(),ac.signal,null,src),end-Date.now(),'');ac.abort();if(t&&!NOWEB.test(t)){const l=uniqSrc(src.map(x=>x.pic?{t:x.t,u:x.page}:x)).slice(0,3);return t+(l.length?'\n\nSources : '+l.map(x=>x.u).join(' · '):'')}}catch(e){}
   }
@@ -1186,20 +1223,21 @@ let mRecorder=null,mRecX=false,mRecTick=null,gv=null;
 const WAKE=/\b(mouns|moons|mounes|mounts|mounz|mounce)\b/i;
 function gvUI(){const on=!!gv&&mScreen==='room';$('#gvBar').hidden=!on;$('#mVoiceBtn').classList.toggle('on',!!gv)}
 function gvStop(){if(!gv)return;gv=null;try{if(rec)rec.abort()}catch(e){}stopSpeak();gvUI()}
-function gvStart(){if(!SR){toast('Le mode vocal demande Chrome.');return}if(!navigator.onLine){toast("Le mode vocal a besoin d'internet.");return}gv={room:mRoom,q:[],hear:false};gvUI();gvNext()}
+function gvStart(){if(!navigator.onLine){toast("Le mode vocal a besoin d'internet.");return}gv={room:mRoom,q:[],hear:false};gvUI();gvNext()}
 function gvNext(){
   if(!gv)return;
   if(mRoom!==gv.room||mScreen!=='room'||!$('#msgView').classList.contains('open')){gvStop();return}
   const it=gv.q.shift();
   if(it){$('#gvTxt').textContent='🔊 '+it.slice(0,90);speak(it,()=>setTimeout(gvNext,200));return}
   $('#gvTxt').textContent="🎙️ Je t'écoute… (dis « MOUNS » pour lui parler)";gv.hear=false;
-  listen((t,err)=>{
+  (srvSTT?listenSrv:listen)((t,err)=>{
     if(!gv)return;
+    if(!srvSTT&&!t&&/not-allowed|network|service-not-allowed|language-not-supported|audio-capture|start/.test(err)){srvSTT=true;setTimeout(gvNext,150);return}
     if(err==='not-allowed'){toast('Autorise le micro pour MOUNS.');gvStop();return}
     if(err&&err!=='no-speech'&&err!=='aborted'){toast("Mode vocal arrêté : le micro ou la connexion ne répond pas.");gvStop();return}
     if(t){const r=M.rooms[gv.room],call=WAKE.test(t);if(r){msgSend(r,call?t.replace(WAKE,'@MOUNS'):t,false).catch(()=>{});if(call)mounsReply(r).catch(e=>toast(e.message))}}
     setTimeout(gvNext,250);
-  },p=>{if(gv){gv.hear=true;$('#gvTxt').textContent='🎙️ '+p}});
+  },p=>{if(gv){gv.hear=true;$('#gvTxt').textContent='🎙️ '+p}},true);
 }
 function recUI(t0){const on=!!mRecorder;$('#mForm').classList.toggle('rec',on);$('#mInp').placeholder=on?`● Enregistrement ${Math.floor((Date.now()-t0)/1000)} s… touche ■ pour envoyer`:"Message ou @MOUNS…";$('#mRecX').hidden=!on}
 async function recToggle(){
@@ -1240,7 +1278,7 @@ function msgDot(){const u=Object.values(M.rooms).some(r=>r.unread);$('#msgDot').
 const timeOf=s=>{const d=new Date(s*1000),n=new Date(),h=d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});if(d.toDateString()===n.toDateString())return h;const y=new Date(n-864e5);return(d.toDateString()===y.toDateString()?'hier':d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'}))+' '+h};
 function msgDraw(){
   if(!$('#msgView').classList.contains('open'))return;
-  {const k=mScreen+'|'+(mRoom||''),st=history.state||{};if(k!==mLast){if(mScreen!=='list'&&mScreen!=='setup'&&!(st.m===mScreen&&(st.r||'')===(mRoom||'')))history.pushState({l:'#msgView',m:mScreen,r:mRoom||null},'');mLast=k;if(mReply&&mScreen!=='room'){mReply=null;replyBar()}}}
+  {const k=mScreen+'|'+(mRoom||''),st=history.state||{};if(k!==mLast){const dp=x=>!x||x==='list'||x==='setup'?0:x==='info'?2:1,d=dp(mScreen),cd=st.l==='#msgView'?dp(st.m):0,ns={l:'#msgView',m:mScreen,r:mRoom||null};if(!(st.m===mScreen&&(st.r||'')===(mRoom||''))){if(d>cd)history.pushState(ns,'');else if(d&&d===cd)history.replaceState(ns,'');else if(d<cd){mGo=d?ns:1;history.go(d-cd)}}mLast=k;if(mReply&&mScreen!=='room'){mReply=null;replyBar()}}}
   const b=$('#mBody');if(!M.nsec)mScreen='setup';
   $('#mForm').hidden=mScreen!=='room';$('#mMe').hidden=$('#mNew').hidden=!M.nsec||mScreen==='room'||mScreen==='info';$('#mInfo').hidden=mScreen!=='room';{const r=mScreen==='room'&&M.rooms[mRoom];$('#mCallA').hidden=$('#mCallV').hidden=!(r&&r.members.length<=5)}$('#gvBar').hidden=!(gv&&mScreen==='room');
   $('#mTitle').textContent=mScreen==='room'?roomName(M.rooms[mRoom]):mScreen==='info'?'Infos de la discussion':mScreen==='me'?'Mon profil':mScreen==='new'?'Nouvelle discussion':'Messages';
@@ -1727,7 +1765,7 @@ $('#kFlip').onclick=async()=>{
 $('#kChat').onclick=()=>{if(!call)return;$('#callView').classList.add('mini');mRoom=call.room.id;mScreen='room';if(!$('#msgView').classList.contains('open'))$('#bMsg').onclick().then(()=>{mRoom=call&&call.room.id;mScreen='room';msgDraw()});else msgDraw()};
 $('#callView').addEventListener('click',e=>{if($('#callView').classList.contains('mini')&&!e.target.closest('button'))$('#callView').classList.remove('mini')});
 // MOUNS dans l'appel : on lui parle, il répond à voix haute chez tout le monde
-const WAKE2=/(^|[^a-zà-ÿ])m[eo]?(u|ou|oo)n(s|ce|z|es|se)?([^a-zà-ÿ]|$)/i;
+const WAKE2=/(^|[^a-zà-ÿ])m[eoa]?(u|ou|oo|aou|aw|ow)n(t?s|ce|z|es|se|tz)?([^a-zà-ÿ]|$)/i;
 function aiListen(on){
   if(!call)return;call.ai=on;$('#kAi').classList.toggle('on',!!on);
   clearInterval(call.vadT);try{if(call.rec&&call.rec.state!=='inactive')call.rec.stop()}catch(e){}call.rec=null;
@@ -1735,17 +1773,18 @@ function aiListen(on){
   const tr=call.st.getAudioTracks()[0];if(!tr)return;
   try{ringCtx=ringCtx||new AudioContext();ringCtx.resume&&ringCtx.resume()}catch(e){return}
   const ms=new MediaStream([tr]),an=ringCtx.createAnalyser();an.fftSize=1024;ringCtx.createMediaStreamSource(ms).connect(an);
-  const buf=new Float32Array(an.fftSize);let last=0,t0=0;
+  // L'enregistrement tourne en continu : le début de la phrase (« Mouns… ») n'est plus coupé.
+  const buf=new Float32Array(an.fftSize),mt=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':'';let last=0,t0=0,spoke=0;
+  const start=()=>{const chunks=[],rec=new MediaRecorder(ms,mt?{mimeType:mt}:{});call.rec=rec;t0=Date.now();spoke=0;rec.ondataavailable=x=>{if(x.data.size)chunks.push(x.data)};rec.onstop=()=>{const s=spoke;if(call&&call.rec===rec)call.rec=null;if(s&&chunks.length)heard(new Blob(chunks,{type:rec.mimeType||'audio/webm'}))};rec.start()};
   call.vadT=setInterval(()=>{
     if(!call||!call.ai)return;an.getFloatTimeDomainData(buf);let e=0;for(const v of buf)e+=v*v;const loud=Math.sqrt(e/buf.length)>0.02&&tr.enabled;const now=Date.now();
     const busy=mounsTalk||speechSynthesis.speaking||mWait.has(call.room.id);
-    if(loud)last=now;
-    if(!call.rec&&loud&&!busy){
-      const chunks=[],rec=new MediaRecorder(ms,{mimeType:MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?'audio/webm;codecs=opus':''});
-      call.rec=rec;t0=now;rec.ondataavailable=x=>chunks.push(x.data);
-      rec.onstop=()=>{const d=Date.now()-t0;if(call&&call.rec===rec)call.rec=null;if(d>700&&chunks.length)heard(new Blob(chunks,{type:rec.mimeType||'audio/webm'}))};
-      rec.start();
-    }else if(call.rec&&(now-last>900||now-t0>12000||busy))try{call.rec.stop()}catch(x){}
+    if(busy){if(call.rec&&call.rec.state==='recording'){spoke=0;try{call.rec.stop()}catch(x){}}return}
+    if(!call.rec){try{start()}catch(x){}return}
+    if(call.rec.state!=='recording')return;
+    if(loud){last=now;if(!spoke)spoke=now}
+    if((spoke&&now-last>900)||(spoke&&now-spoke>12000))try{call.rec.stop()}catch(x){}
+    else if(!spoke&&now-t0>8000){spoke=0;try{call.rec.stop()}catch(x){}}
   },100);
 }
 async function heard(b){

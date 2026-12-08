@@ -5,6 +5,8 @@
 // Réglages Cloudflare : une base KV liée sous le nom KV ; facultatif : TURN_ID et TURN_TOKEN (secrets).
 
 const OK_ORIGINS = ['https://mouns00.github.io'];
+const RL = new Map(); // anti-spam des notifications, en mémoire (aucune écriture KV : le quota gratuit est de 1000 par jour)
+const CHAT_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
 const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
@@ -110,6 +112,14 @@ export default {
         return out({ text: j.text || '', err: r.ok ? undefined : ((j.error || {}).message || 'transcription impossible') }, r.ok ? 200 : 502);
       }
       const x = await req.json();
+      if (path === '/chat') {
+        // Recherche de MOUNS pour ceux qui n'ont pas de clé : Groq avec les outils (météo, lieux, Wikipédia, actu…).
+        if (!env.GROQ_KEY) return out({ err: 'pas de clé' }, 501);
+        const body = { model: CHAT_MODELS.includes(x.model) ? x.model : CHAT_MODELS[0], messages: [].concat(x.messages || []).slice(-40), max_tokens: Math.min(+x.max_tokens || 3000, 6000) };
+        for (const k of ['tools', 'tool_choice', 'stream', 'reasoning_effort', 'reasoning_format', 'temperature', 'seed']) if (x[k] !== undefined) body[k] = x[k];
+        const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        return new Response(r.body, { status: r.status, headers: { ...cors, 'Content-Type': r.headers.get('Content-Type') || 'application/json' } });
+      }
       if (path === '/vision') {
         // Décrit une ou plusieurs images (photos, images d'une vidéo) pour MOUNS. Rien n'est gardé.
         if (!env.GROQ_KEY) return out({ err: 'pas de clé' }, 501);
@@ -139,9 +149,9 @@ export default {
       if (path === '/notify') {
         const to = [].concat(x.to || []).filter(p => /^[0-9a-f]{64}$/.test(p)).slice(0, 30), call = x.type === 'call';
         const data = { type: call ? 'call' : ['end', 'missed'].includes(x.type) ? x.type : 'msg', from: String(x.from || '').slice(0, 40), video: !!x.video, room: String(x.room || '').slice(0, 2000), t: Date.now() };
-        await Promise.all(to.map(async p => {
+        await Promise.all(to.map(async p => { try {
           // anti-spam : 1 notification de message toutes les 5 s par personne (les appels passent toujours)
-          if (data.type === 'msg') { if (await env.KV.get('rl:' + p)) return; await env.KV.put('rl:' + p, '1', { expirationTtl: 60 }); }
+          if (data.type === 'msg') { const t = Date.now(); if (t - (RL.get(p) || 0) < 5000) return; RL.set(p, t); if (RL.size > 5000) RL.clear(); }
           const subs = [].concat((await env.KV.get('sub:' + p, 'json')) || []); if (!subs.length) return;
           const dead = new Set();
           await Promise.all(subs.map(async s => {
@@ -150,7 +160,7 @@ export default {
             if (r && (r.status === 404 || r.status === 410)) dead.add(s.endpoint);
           }));
           if (dead.size) { const keep = subs.filter(s => !dead.has(s.endpoint)); if (keep.length) await env.KV.put('sub:' + p, JSON.stringify(keep), { expirationTtl: 60 * 86400 }); else await env.KV.delete('sub:' + p); }
-        }));
+        } catch (e) {} }));
         return out({ ok: 1 });
       }
     } catch (e) { return out({ err: String(e.message || e) }, 500); }
