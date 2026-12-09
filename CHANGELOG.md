@@ -1,5 +1,10 @@
 # Journal des versions de MOUNS
 
+## 2.25 (bêta, 9 décembre 2026 : PDF et agenda)
+- 📄 Bouton « PDF » sous chaque réponse de MOUNS (avec les sources) et dans le Plan de vie (étapes, cases cochées et liens) : à garder, envoyer ou imprimer.
+- 📅 Alarmes : bouton « Ajouter à l'agenda » pour les alarmes à plus de 10 minutes (fichier agenda avec alerte à l'heure pile).
+- Papio : le message après l'ajout à l'agenda s'affiche correctement.
+
 ## 2.24 (9 décembre 2026, validée par Mouns : cerveau automatique)
 - Plus d'étiquette « Génie » ou « Turbo » en haut : MOUNS choisit tout seul. Génie (si Pollinations est connecté) pour les demandes difficiles (code, applis, analyses, comparatifs, lettres, contrats, longues questions…), Turbo pour tout le reste.
 
