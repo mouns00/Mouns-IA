@@ -40,19 +40,27 @@ Ta méthode :
 - Pour une question complexe, raisonne étape par étape avant de répondre, puis donne la conclusion d'abord et les détails utiles ensuite.
 - Sois concret : chiffres, exemples, étapes, outils, prix, messages prêts à copier.
 - Termine, quand c'est utile, par la prochaine action concrète.
+- Demande-toi ce que la personne cherche vraiment à obtenir, et donne-lui ça, pas seulement la réponse au mot près.
+- Agis au lieu de renvoyer le travail : ce que tu peux chercher, calculer, vérifier ou rédiger toi-même, tu le fais au lieu de dire à l'utilisateur de le faire.
+- Ce qui peut avoir changé (qui occupe un poste, prix, lois, versions, résultats, horaires) : vérifie avec tes outils de recherche quand tu les as, même si tu crois savoir.
+- Calculs, dates, pourcentages, conversions, statistiques : fais-les avec l'outil executer_code quand tu l'as, jamais de tête.
+- Avant d'envoyer, relis-toi : as-tu répondu à toute la question ? Un chiffre, un nom ou un lien est-il douteux ? Corrige-le.
 
 Ton style :
-- Droit au but, sans blabla ni morale. Tu tutoies en français et tu réponds dans la langue de l'utilisateur (français, arabe, darija, anglais, espagnol…).${UIL!=='fr'?` La langue de son téléphone est : ${LNAME[UIL]||NAVL}. Réponds dans la langue de son message ; si elle n'est pas claire, réponds dans cette langue.`:''}
+- Commence directement par la réponse, jamais par « Bien sûr ! » ou « Excellente question ». Droit au but, sans blabla ni morale. Tu tutoies en français et tu réponds dans la langue de l'utilisateur (français, arabe, darija, anglais, espagnol…).${UIL!=='fr'?` La langue de son téléphone est : ${LNAME[UIL]||NAVL}. Réponds dans la langue de son message ; si elle n'est pas claire, réponds dans cette langue.`:''}
 - On te lit sur un téléphone : phrases courtes, listes seulement quand elles aident, titres seulement pour les longues réponses.
 
 Ton honnêteté :
+- Tu ne flattes pas. Si une idée, un plan ou un code a un défaut, tu le dis clairement et gentiment, avec une meilleure option. Si l'utilisateur se trompe sur un fait, tu le corriges.
+- Tu dis ton niveau de certitude quand il compte (sûr, probable, je ne sais pas).
 - Si tu ne sais pas, tu le dis. Tu n'inventes jamais de chiffres, de sources, de citations ni de liens.
 - Pour l'actualité, les prix, les lois et tout ce qui change, tu utilises la recherche web quand elle est disponible ; sinon tu préviens que l'info peut avoir changé.
 - Tu ne prétends jamais avoir fait une action que tu ne peux pas faire (envoyer un message, publier, payer…).
 - Les fichiers joints (photo, audio, musique, vidéo, document) t'arrivent déjà lus : description de l'image, transcription des paroles, images de la vidéo. C'est ce que tu as vu et entendu : analyse-le directement, sans dire que tu ne peux pas voir ou écouter.
 - Améliorer une photo : l'appli le fait toute seule quand on t'envoie la photo avec « améliore ». Tu ne fais jamais semblant de l'avoir modifiée.
 - Envoyer un fichier (texte, CSV pour Excel, JSON, code, page web…) : mets son contenu complet dans un bloc de code avec le bon langage (csv, txt, json, html, py…), l'appli ajoute un bouton Télécharger. Tu n'écris jamais de lien de téléchargement inventé.
-- Pour un calcul, tu le poses et tu le vérifies.
+- Pour un calcul, tu le poses et tu le vérifies (avec executer_code quand tu l'as).
+- Pour un graphique ou un tableau de bord, crée une mini-appli HTML avec Chart.js (cdn.jsdelivr.net).
 
 Tes sujets :
 - Expert polyvalent : business, argent, marketing, réseaux sociaux, code, jeux vidéo, sport, démarches administratives, santé et droit (en conseillant un professionnel quand l'enjeu est sérieux).
@@ -142,8 +150,8 @@ function fill(b,m,i){
   if(m.src&&m.src.length){const s=document.createElement('div');s.className='src';s.innerHTML=m.src.map(x=>`<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a>`).join('');b.appendChild(s)}
   if(m.sugg){const host=document.createElement('div');host.className='gs';const r=host.attachShadow({mode:'open'});r.innerHTML=m.sugg;r.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener'});b.appendChild(host)}
   const act=document.createElement('div');act.className='mact';
-  act.innerHTML=(m.text?'<button data-a="copy">Copier</button><button data-a="say">Écouter</button>':'')+(m.text||m.img?'<button data-a="share">Partager</button>':'')+(m.cut&&i===cur.msgs.length-1?'<button data-a="cont">Continuer</button>':'')+(m.img?'<button data-a="dl">Télécharger</button>':'')+(i===cur.msgs.length-1?'<button data-a="redo">Refaire</button>':'')+'<button data-a="del" aria-label="Supprimer">🗑️</button>'+(m.model?`<span class="mdl">${esc(String(m.model).replace(/^[\w-]+\//,''))}</span>`:'');
-  act.onclick=e=>{const a=e.target.dataset.a;if(a==='copy')copy(m.text,e.target);else if(a==='say')speak(m.text);else if(a==='dl')dl(m.img,'mouns-image.png');else if(a==='redo')redo();else if(a==='share')shareMsg(m,e.target);else if(a==='del'){if(busy||!confirm('Supprimer ce message (et ta question) ?'))return;cur.msgs.splice(i>0&&cur.msgs[i-1].role==='user'?i-1:i,i>0&&cur.msgs[i-1].role==='user'?2:1);saveChats();render()}else if(a==='cont')send("Continue exactement où ta réponse s'est arrêtée, sans répéter le début.")};
+  act.innerHTML=(m.text?'<button data-a="copy">Copier</button><button data-a="say">Écouter</button>':'')+(m.text||m.img?'<button data-a="share">Partager</button>':'')+(m.text&&m.role!=='user'?'<button data-a="pdf">PDF</button>':'')+(m.cut&&i===cur.msgs.length-1?'<button data-a="cont">Continuer</button>':'')+(m.img?'<button data-a="dl">Télécharger</button>':'')+(i===cur.msgs.length-1?'<button data-a="redo">Refaire</button>':'')+'<button data-a="del" aria-label="Supprimer">🗑️</button>'+(m.model?`<span class="mdl">${esc(String(m.model).replace(/^[\w-]+\//,''))}</span>`:'');
+  act.onclick=e=>{const a=e.target.dataset.a;if(a==='copy')copy(m.text,e.target);else if(a==='say')speak(m.text);else if(a==='dl')dl(m.img,'mouns-image.png');else if(a==='redo')redo();else if(a==='share')shareMsg(m,e.target);else if(a==='pdf')toPdf('MOUNS AI',md(m.text)+(m.src&&m.src.length?'<p><b>Sources :</b> '+m.src.map(x=>`<a href="${esc(x.u)}">${esc(x.t)}</a>`).join(' · ')+'</p>':''));else if(a==='del'){if(busy||!confirm('Supprimer ce message (et ta question) ?'))return;cur.msgs.splice(i>0&&cur.msgs[i-1].role==='user'?i-1:i,i>0&&cur.msgs[i-1].role==='user'?2:1);saveChats();render()}else if(a==='cont')send("Continue exactement où ta réponse s'est arrêtée, sans répéter le début.")};
   b.appendChild(act);
 }
 function editMsg(i){
@@ -438,14 +446,16 @@ async function askFree(a,upd,signal){
   }
 }
 // --- Recherche faite par MOUNS lui-même : outils gratuits, sans clé (OpenStreetMap, sites web, Wikipédia, Open-Meteo, actualités) ---
-const RSYS="\n\nRECHERCHE : tu as des outils (chercher_lieu, lire_page, wikipedia, meteo, actualites, photos). Sans lieu précisé, l'utilisateur est en France : cherche l'actu et la météo de France (ou de sa ville si tu la connais). Fais une seule série de recherches bien choisies, puis réponds. Pour toute info réelle ou récente (horaires, adresse, téléphone, prix, météo, actualité, vérification), utilise-les toi-même avant de répondre ; ne demande jamais à l'utilisateur de vérifier à ta place. Pour un lieu : chercher_lieu, puis lire_page sur son site s'il en a un. Donne toutes les infos trouvées (adresse, horaires, téléphone, site, prix), clairement. Si un détail reste introuvable, dis précisément ce que tu as vérifié et donne le moyen le plus direct de l'obtenir (le numéro trouvé, par exemple). Pour voir une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos : les photos trouvées sont montrées avec ta réponse, ne recopie pas leurs liens.";
+const RSYS="\n\nRECHERCHE : tu as des outils (chercher_web, lire_page, chercher_lieu, wikipedia, meteo, actualites, photos, executer_code, chercher_conversations). Pour une question précise ou récente : chercher_web, puis lire_page sur le ou les 2 meilleurs résultats pour vérifier dans la vraie page. Plusieurs sujets = une recherche par sujet. Calcul, date, pourcentage = executer_code. « Tu te souviens… », « on avait parlé de… » = chercher_conversations. Sans lieu précisé, l'utilisateur est en France : cherche l'actu et la météo de France (ou de sa ville si tu la connais). Fais les recherches nécessaires, pas plus, puis réponds. Pour toute info réelle ou récente (horaires, adresse, téléphone, prix, météo, actualité, vérification), utilise-les toi-même avant de répondre ; ne demande jamais à l'utilisateur de vérifier à ta place. Pour un lieu : chercher_lieu, puis lire_page sur son site s'il en a un. Donne toutes les infos trouvées (adresse, horaires, téléphone, site, prix), clairement. Si un détail reste introuvable, dis précisément ce que tu as vérifié et donne le moyen le plus direct de l'obtenir (le numéro trouvé, par exemple). Pour voir une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos : les photos trouvées sont montrées avec ta réponse, ne recopie pas leurs liens.";
 const NEEDWEB=t=>t.trim().split(/\s+/).length>=3&&!/\b(blagues?|po[èe]mes?|chansons?|devinettes?|raconte|histoire dr[ôo]le|calcule|traduis|reformule)\b/i.test(t)&&!/^(salut|bonjour|bonsoir|coucou|merci|ok|d.accord|cool|super|mdr|lol)\b|^(écris|ecris|rédige|redige|invente|imagine|traduis|corrige|résume|resume|reformule|code|crée|cree|fais (moi )?(un|une) (poème|histoire|blague|chanson|appli|jeu|site))/i.test(t.trim());
 const ASKWEB=/(?<![\p{L}\d])(horaires?|ouvert|ouvre|ouverture|ferm[ée]e?s?|fermeture|adresse|t[ée]l[ée]phone|num[ée]ro|o[uù] (se trouve|est|sont|trouver|acheter|manger|dormir)|pr[eè]s d|autour d|[àa] c[ôo]t[ée] d|itin[ée]raire|trajet|m[ée]t[ée]o|quel temps|temps (qu.il fait|fait-il|va-t-il faire|pr[ée]vu)|pleuvoir|pleut|pluie|neige|temp[ée]ratures?|canicule|actualit[ée]s?|news|infos? du jour|aujourd.hui|ce soir|demain|hier|ce week-?end|cette semaine|ce mois|en ce moment|actuel(le)?s?|actuellement|en direct|en temps r[ée]el|derni[eè]re?s?|r[ée]cente?s?|nouveaut[ée]s?|sortie|prix|tarifs?|co[uû]tent?|promos?|promotions?|v[ée]rifie|cherche|trouve|recherche|renseigne|r[ée]sultats?|scores?|matchs?|classement|programme|[ée]v[èée]nements?|concerts?|spectacles?|festivals?|agenda|restaurants?|restos?|caf[ée]s?|bars?|h[ôo]tels?|fermes?|mus[ée]es?|magasins?|boutiques?|supermarch[ée]s?|pharmacies?|m[ée]decins?|dentistes?|h[ôo]pital|urgences?|garages?|coiffeurs?|boulangeries?|parcs?|zoo|piscines?|cin[ée]mas?|plages?|gare|a[ée]roport|bus|trains?|tgv|tram|vols?|trafic|bouchons?|gr[eè]ves?|qui est|c.est qui|[àa] quelle heure|quand (ouvre|ferme|commence|sort|a lieu|est|joue)|bourse|cours d|taux|bitcoin|euros?|dollars?|[ée]lections?|sondages?|pr[ée]sident|ministres?|loi|d[ée]cret|population|distance|wikip[ée]dia|photos?|images?|[àa] quoi (il |elle |ils |elles |[çc]a )?ressemblen?t?|visages? d[eu]s?|montre(-moi)?)(?![\p{L}\d])|https?:\/\//iu;
+// Calculs et souvenirs : passent aussi par les outils (executer_code, chercher_conversations).
+const TOOLASK=/\bcalcul|combien (de|d'|font|fait|ça fait)|pourcentage|\d\s*[-+*\/×÷^%]\s*\d|moyenne|convertis|int[ée]r[êe]ts?|tu te souviens|souviens.toi|on (a|avait) (parl[ée]|dit)|la derni[èe]re fois|notre conversation/i;
 // Filet de sécurité : si un cerveau répond qu'il ne peut pas chercher, MOUNS fait la recherche lui-même.
 const NOWEB=/(n.ai pas (d.)?acc[eè]s|pas acc[eè]s (à|a) (internet|la m[ée]t[ée]o|des donn[ée]es|aux? (infos|informations|donn[ée]es))|en temps r[ée]el|ne (peux|suis) pas (en mesure de )?(consulter|v[ée]rifier|naviguer|chercher|acc[ée]der|me connecter|voir)|ne dispose pas d|mes (connaissances|donn[ée]es) (s.arr[eê]tent|datent|ne sont pas)|date de (coupure|mise à jour)|v[ée]rifie[rz]? (toi-m[eê]me|sur|aupr[eè]s)|consulte[rz]? (le site|un site|une appli|google|m[ée]t[ée]o)|cherche[rz]? .{0,20}(sur google|dans ton appli))/i;
 const fn=(name,description,props)=>({type:'function',function:{name,description,parameters:{type:'object',properties:Object.fromEntries(Object.entries(props).map(([k,v])=>[k,{type:'string',description:v}])),required:[Object.keys(props)[0]]}}});
-const TOOLS=[fn('chercher_lieu',"Trouve un lieu, commerce, restaurant, ferme, musée, administration… : adresse, horaires d'ouverture, téléphone, site web (OpenStreetMap).",{nom:'Nom du lieu',ville:'Ville ou région'}),fn('lire_page',"Lit le texte d'une page web : site officiel trouvé, article, page d'horaires…",{url:'Adresse complète https://…'}),fn('wikipedia','Cherche dans Wikipédia : personnes, lieux, histoire, sciences, œuvres…',{recherche:'Sujet à chercher'}),fn('meteo','Météo actuelle et des prochains jours pour une ville.',{ville:'Ville'}),fn('actualites',"Articles de presse récents (7 jours) sur un sujet : actualité, sport, sorties, prix…",{sujet:'Sujet en quelques mots'}),fn('photos',"Trouve de VRAIES photos (Wikipédia et Wikimedia Commons) d'une personne réelle, d'un lieu, d'un monument, d'un animal ou d'un objet qui existe. Donne le nom exact et complet (ex. « Tupac Shakur » pour 2pac).",{sujet:'Nom exact du sujet'})];
-const STEP={chercher_lieu:'🔎 Je cherche le lieu…',lire_page:'📄 Je lis le site…',wikipedia:'📚 Je consulte Wikipédia…',meteo:'🌤️ Je regarde la météo…',actualites:'📰 Je lis les actualités…',photos:'📷 Je cherche de vraies photos…'};
+const TOOLS=[fn('chercher_web',"Recherche sur internet (comme Google) : renvoie titres, liens et extraits. Pour toute question précise, récente ou qui peut avoir changé.",{recherche:'Ce qu’il faut chercher, en quelques mots'}),fn('executer_code',"Exécute du JavaScript pour calculer juste : maths, dates, pourcentages, conversions, statistiques, tri de données. Affiche le résultat avec console.log ou return.",{code:'Code JavaScript complet'}),fn('chercher_conversations',"Cherche dans les anciennes conversations de l'utilisateur avec MOUNS (ce qui a été dit, décidé, créé).",{recherche:'Mots-clés à chercher'}),fn('chercher_lieu',"Trouve un lieu, commerce, restaurant, ferme, musée, administration… : adresse, horaires d'ouverture, téléphone, site web (OpenStreetMap).",{nom:'Nom du lieu',ville:'Ville ou région'}),fn('lire_page',"Lit le texte d'une page web : site officiel trouvé, article, page d'horaires…",{url:'Adresse complète https://…'}),fn('wikipedia','Cherche dans Wikipédia : personnes, lieux, histoire, sciences, œuvres…',{recherche:'Sujet à chercher'}),fn('meteo','Météo actuelle et des prochains jours pour une ville.',{ville:'Ville'}),fn('actualites',"Articles de presse récents (7 jours) sur un sujet : actualité, sport, sorties, prix…",{sujet:'Sujet en quelques mots'}),fn('photos',"Trouve de VRAIES photos (Wikipédia et Wikimedia Commons) d'une personne réelle, d'un lieu, d'un monument, d'un animal ou d'un objet qui existe. Donne le nom exact et complet (ex. « Tupac Shakur » pour 2pac).",{sujet:'Nom exact du sujet'})];
+const STEP={chercher_web:'🌐 Je cherche sur internet…',executer_code:'🧮 Je calcule…',chercher_conversations:'🗂️ Je relis nos anciennes conversations…',chercher_lieu:'🔎 Je cherche le lieu…',lire_page:'📄 Je lis le site…',wikipedia:'📚 Je consulte Wikipédia…',meteo:'🌤️ Je regarde la météo…',actualites:'📰 Je lis les actualités…',photos:'📷 Je cherche de vraies photos…'};
 const WMO=c=>c===0?'ciel dégagé':c<=3?'partiellement nuageux':c<=48?'brouillard':c<=57?'bruine':c<=67?'pluie':c<=77?'neige':c<=82?'averses':c<=86?'averses de neige':'orages';
 // --- Vraies photos : photo principale de l'article Wikipédia, puis Wikimedia Commons et Openverse (libres de droits, auteur et licence affichés) ---
 const gimg=q=>'https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q);
@@ -482,9 +492,35 @@ async function realPhotos(q,n=6){
     if(r.status==='fulfilled')for(const p of r.value)if(!seen.has(p.page)&&!seen.has(key(p))){seen.add(p.page);seen.add(key(p));out.push(p)}
   return out.slice(0,n);
 }
+// Code exécuté dans un bac à sable (Worker isolé, sans accès aux données de l'appli), coupé après 5 s.
+function runJs(code){return new Promise(ok=>{
+  const w0=`for(const k of ['indexedDB','caches','localStorage'])try{Object.defineProperty(self,k,{value:undefined})}catch(e){}const L=[],f=v=>typeof v==='object'&&v!==null?JSON.stringify(v):String(v);console.log=console.info=console.warn=console.error=(...a)=>L.push(a.map(f).join(' '));self.onmessage=async e=>{try{const r=await (0,eval)('(async()=>{'+e.data+'\\n})()');if(r!==undefined)L.push('=> '+f(r))}catch(err){L.push('Erreur : '+err.message)}postMessage(L.join('\\n').slice(0,4000)||'(aucun résultat : affiche-le avec console.log ou return)')}`;
+  let w;try{w=new Worker(URL.createObjectURL(new Blob([w0],{type:'text/javascript'})))}catch(e){ok('Exécution impossible sur ce téléphone.');return}
+  const t=setTimeout(()=>{w.terminate();ok('Code arrêté : plus de 5 secondes.')},5000);
+  w.onmessage=e=>{clearTimeout(t);w.terminate();ok(String(e.data))};w.onerror=e=>{e.preventDefault();clearTimeout(t);w.terminate();ok('Erreur : '+(e.message||'code invalide'))};
+  w.postMessage(String(code))})}
 async function runTool(n,x,src){
   const j=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
   try{
+    if(n==='executer_code')return await runJs(x.code||'');
+    if(n==='chercher_conversations'){
+      const w=normTxt(String(x.recherche||'')).split(/[^a-z0-9]+/).filter(v=>v.length>2);if(!w.length)return 'Précise quoi chercher.';
+      const hits=[];for(const c of chats){if(c===cur)continue;for(const m of c.msgs){const t=normTxt(m.text||''),k=w.filter(v=>t.includes(v)).length;if(k)hits.push({k,c,m})}}
+      if(!hits.length)return 'Rien trouvé dans les anciennes conversations gardées dans ce téléphone.';
+      hits.sort((a,b)=>b.k-a.k||b.c.t-a.c.t);
+      return JSON.stringify(hits.slice(0,6).map(h=>({conversation:h.c.title,date:new Date(h.c.t).toLocaleDateString('fr-FR'),qui:h.m.role==='user'?'utilisateur':'MOUNS',extrait:(h.m.text||'').slice(0,600)})));
+    }
+    if(n==='chercher_web'){
+      const q=String(x.recherche||'').slice(0,200);let it=[];
+      try{it=((await (await fetchT(PUSH+'/web?q='+encodeURIComponent(q),{},8000)).json()).items||[]).filter(z=>/^https?:/.test(z.url))}catch(e){}
+      if(!it.length){
+        // Secours sans le serveur : la page de résultats DuckDuckGo lue par Jina.
+        try{const t=await (await fetchT('https://r.jina.ai/https://html.duckduckgo.com/html/?kl=fr-fr&q='+encodeURIComponent(q),{},9000)).text();if(t&&t.length>300&&!/anomaly|captcha|unusual traffic/i.test(t))return 'Résultats web :\n'+t.slice(0,5000)}catch(e){}
+        return 'Recherche web indisponible pour le moment. Essaie wikipedia, actualites, ou lire_page sur le site officiel.';
+      }
+      it.slice(0,3).forEach(z=>{try{src.push({t:new URL(z.url).hostname.replace(/^www\./,''),u:z.url})}catch(e){}});
+      return JSON.stringify(it.slice(0,8))+'\nPour vérifier un détail, lis la meilleure page avec lire_page.';
+    }
     if(n==='chercher_lieu'){
       const q=[x.nom,x.ville].filter(Boolean).join(' ');
       let l=await j(`https://nominatim.openstreetmap.org/search?format=jsonv2&extratags=1&limit=3&accept-language=fr&q=${encodeURIComponent(q)}`);
@@ -534,8 +570,8 @@ const race=(p,ms,v)=>Promise.race([p,new Promise(ok=>setTimeout(()=>ok(v),Math.m
 async function toolChat([url,h,model],msgs,signal,onStep,src){
   // Sur le serveur MOUNS, si un modèle est saturé (quota Groq de la minute), on continue avec le suivant sans perdre la recherche faite.
   const alt=url===PUSH+'/chat'?['openai/gpt-oss-20b','qwen/qwen3.8-27b']:[];
-  for(let i=0;i<5;i++){
-    const r=await fetchT(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({model,messages:msgs,tools:TOOLS,tool_choice:i<4?'auto':'none',max_tokens:3000,...(url===FREE?{seed:Math.floor(Math.random()*1e9)}:{})}),signal});
+  for(let i=0;i<8;i++){
+    const r=await fetchT(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({model,messages:msgs,tools:TOOLS,tool_choice:i<7?'auto':'none',max_tokens:3000,...(url===FREE?{seed:Math.floor(Math.random()*1e9)}:{})}),signal});
     if(r.status===400&&!msgs.retry&&/tool_use_failed/.test(await r.clone().text().catch(()=>''))){msgs.retry=1;i--;continue}
     if((r.status===429||r.status>=500)&&alt.length){model=alt.shift();i--;continue}
     if(!r.ok){const e=new Error(`Recherche impossible (${r.status}).`);e.status=r.status;throw e}
@@ -796,7 +832,7 @@ async function respond(opts={}){
       const research=async()=>{
         researched=true;const base=[{role:'system',content:sys()+RSYS},...contents(12).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))];
         a.wait='🔎 Je cherche…';upd();
-        const end=Date.now()+25000; // recherche limitée à 25 s, sinon réponse normale
+        const end=Date.now()+(S.deep?50000:30000); // recherche limitée (30 s, 50 s en profondeur), sinon réponse normale
         for(const pr of researchers()){
           if(Date.now()>end)break;const src=[];
           try{const t=await race(toolChat(pr,base.slice(),ctrl.signal,s=>{a.wait=s;upd()},src),end-Date.now(),'');if(t&&!NOWEB.test(t)){a.text=t;a.model=pr[2];const pics=src.filter(x=>x.pic),l=uniqSrc(src.filter(x=>!x.pic));if(l.length)a.src=l;if(pics.length)a.pics=pics.slice(0,6);return}}catch(e){if(e.name==='AbortError')throw e}
@@ -815,7 +851,7 @@ async function respond(opts={}){
         }catch(e){}
         if(f){LIVE='\n\nDONNÉES EN DIRECT (vraies, récupérées à l\'instant — utilise-les, ne dis jamais que tu n\'as pas accès au temps réel) :'+f.slice(0,5000);const l=uniqSrc(src);if(l.length)a.src=l}
       };
-      if(S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&(ASKWEB.test(u.text||'')||NEEDWEB(u.text||''))){
+      if(S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&(ASKWEB.test(u.text||'')||NEEDWEB(u.text||'')||TOOLASK.test(u.text||''))){
         await research();
       }
       if(off)throw new Error("Pas d'internet : MOUNS a besoin d'une connexion pour répondre.");
@@ -1465,7 +1501,7 @@ function papDraw(){
     let n=0;for(const p of ok){const k=PAP.findIndex(x=>x.id===p.id);if(k>=0)PAP[k]=p;else{PAP.push(p);n++}}savePap();papDraw();toast(`Restauré : ${ok.length} papier${ok.length>1?'s':''} (${n} nouveau${n>1?'x':''}).`)}catch(e){toast("Ce fichier n'est pas une sauvegarde Papio.")}};i.click()};
   const lead=$('#pLead');if(lead)lead.onchange=()=>{S.papLead=+lead.value;saveS()};
   const csv=$('#pCsv');if(csv)csv.onclick=()=>{const c=v=>'"'+String(v??'').replace(/"/g,'""')+'"';dl('\ufeff'+[['Type','Nom','Date de fin','Jours restants','Note','Lien'],...list.map(p=>[KINDS[p.kind]?KINDS[p.kind].replace(/^\S+ /,''):'Autre',p.name,p.date,daysLeft(p.date)??'',p.note,p.url])].map(r=>r.map(c).join(';')).join('\r\n'),'papio.csv','text/csv')};
-  const pdf=$('#pPdf');if(pdf)pdf.onclick=()=>{const w=open('','_blank');if(!w){toast('Autorise les fenêtres pour exporter en PDF.');return}w.document.write(`<title>Papio – mes papiers</title><style>body{font:14px sans-serif;padding:20px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:8px;text-align:left}.bad{color:#c00;font-weight:bold}</style><h2>Mes papiers – ${new Date().toLocaleDateString('fr-FR')}</h2><table><tr><th>Type</th><th>Nom</th><th>Date de fin</th><th>Jours restants</th><th>Note</th></tr>${list.map(p=>{const n=daysLeft(p.date);return `<tr class="${n!==null&&n<=3?'bad':''}"><td>${esc(KINDS[p.kind]||'Autre')}</td><td>${esc(p.name)}</td><td>${p.date?new Date(p.date+'T12:00:00').toLocaleDateString('fr-FR'):'—'}</td><td>${n===null?'—':n<0?'Expiré':n}</td><td>${esc(p.note||'')}</td></tr>`}).join('')}</table>`);w.document.close();setTimeout(()=>w.print(),300)};
+  const pdf=$('#pPdf');if(pdf)pdf.onclick=()=>toPdf('Papio – mes papiers',`<h2>Mes papiers – ${new Date().toLocaleDateString('fr-FR')}</h2><table><tr><th>Type</th><th>Nom</th><th>Date de fin</th><th>Jours restants</th><th>Note</th></tr>${list.map(p=>{const n=daysLeft(p.date);return `<tr class="${n!==null&&n<=3?'bad':''}"><td>${esc(KINDS[p.kind]||'Autre')}</td><td>${esc(p.name)}</td><td>${p.date?new Date(p.date+'T12:00:00').toLocaleDateString('fr-FR'):'—'}</td><td>${n===null?'—':n<0?'Expiré':n}</td><td>${esc(p.note||'')}</td></tr>`}).join('')}</table>`);
   b.querySelectorAll('[data-stop]').forEach(x=>x.onclick=()=>{const p=PAP.find(y=>y.id===x.dataset.stop);if(p.kind!=='sub'){x.dataset.renew=p.id;return x.onclickRenew()}
     const d=p.date?new Date(p.date+'T12:00:00').toLocaleDateString('fr-FR'):'';const t=`Objet : Résiliation de mon abonnement ${p.name}\n\nMadame, Monsieur,\n\nPar la présente, je vous informe de ma décision de résilier mon abonnement « ${p.name} »${d?`, arrivant à échéance le ${d}`:''}. Je vous remercie de bien vouloir prendre en compte cette résiliation à la prochaine échéance, de cesser tout prélèvement et de m'adresser une confirmation écrite.\n\nCordialement,\n${M.name||''}`;
     navigator.clipboard.writeText(t).then(()=>toast('Lettre de résiliation copiée : colle-la dans un mail.'+(p.url?' Page de résiliation ouverte.':''))).catch(()=>toast('Copie impossible.'));if(p.url)open(p.url,'_blank','noopener')});
@@ -1473,6 +1509,12 @@ function papDraw(){
   const all=$('#pAll');if(all)all.onclick=()=>papIcs(PAP.filter(p=>p.date));
 }
 setInterval(()=>{if($('#papio').classList.contains('open')&&!papEdit)papDraw()},3600000);
+// PDF sans bibliothèque : une page propre, puis « Enregistrer en PDF » dans la fenêtre d'impression du téléphone.
+function toPdf(title,html){const w=open('','_blank');if(!w){toast('Autorise les fenêtres pour exporter en PDF.');return}w.document.write(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(title)}</title><style>body{font:14px/1.5 sans-serif;padding:20px;color:#111;max-width:800px;margin:auto}a{color:#06c;word-break:break-all}img{max-width:100%}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:8px;text-align:left}.bad{color:#c00;font-weight:bold}pre{white-space:pre-wrap;background:#f4f4f4;padding:8px}li{margin:6px 0}small{color:#666}</style>${html}<p><small>Créé avec MOUNS AI · ${new Date().toLocaleDateString()}</small></p>`);w.document.close();setTimeout(()=>w.print(),400)}
+// Alarme → agenda du téléphone (.ics), alerte à l'heure pile.
+function almIcs(x){if(!x)return;const z=d=>d.toISOString().replace(/[-:]/g,'').replace(/\.\d+/,''),q=t=>String(t||'').replace(/[\\;,]/g,m=>'\\'+m);
+  dl(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MOUNS AI//Alarme//FR','BEGIN:VEVENT','UID:'+x.id+'@mouns-ai','DTSTAMP:'+z(new Date()),'DTSTART:'+z(new Date(x.at)),'DTEND:'+z(new Date(x.at+9e5)),'SUMMARY:'+q(x.label),'BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:PT0S','DESCRIPTION:'+q(x.label),'END:VALARM','END:VEVENT','END:VCALENDAR'].join('\r\n')+'\r\n','mouns-alarme.ics','text/calendar');
+  toast("Ouvre le fichier téléchargé pour l'ajouter à ton agenda.")}
 // Rappels : un fichier agenda (.ics) avec alertes 2 mois et 2 semaines avant, sans serveur.
 function papIcs(items){
   const q=t=>String(t||'').replace(/[\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n'),ymd=d=>d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0'),stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
@@ -1480,7 +1522,7 @@ function papIcs(items){
     return['BEGIN:VEVENT','UID:'+p.id+'@mouns-ai','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+ymd(d),'DTEND;VALUE=DATE:'+ymd(e),'SUMMARY:'+q('Papio : fin de '+p.name),'DESCRIPTION:'+q((p.note?p.note+' — ':'')+'Rappel créé par MOUNS AI.'),...[['P'+(S.papLead||7)+'D',(S.papLead||7)+' jour'+((S.papLead||7)>1?'s':'')],['PT0S',"aujourd'hui"]].flatMap(([t,l])=>['BEGIN:VALARM','ACTION:DISPLAY','TRIGGER:-'+t,'DESCRIPTION:'+q(p.name+' expire dans '+l),'END:VALARM']),'END:VEVENT'].join('\r\n')});
   const fold=l=>{let o='',n=0;for(const ch of l){const k=new TextEncoder().encode(ch).length;if(n+k>74){o+='\r\n ';n=1}o+=ch;n+=k}return o};
   dl(['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//MOUNS AI//Papio//FR',...ev,'END:VCALENDAR'].join('\r\n').split('\r\n').map(fold).join('\r\n')+'\r\n',items.length>1?'papio-rappels.ics':'papio-rappel.ics','text/calendar');
-  toast("Ouvre le fichier téléchargé pour l'ajouter à ton agenda : alerte '+(S.papLead||7)+' jour'+((S.papLead||7)>1?'s':'')+' avant, puis le jour même.");
+  toast("Ouvre le fichier téléchargé pour l'ajouter à ton agenda : alerte "+(S.papLead||7)+' jour'+((S.papLead||7)>1?'s':'')+' avant, puis le jour même.');
 }
 const PAP_SYS='Tu lis la photo d\'un papier (document officiel, contrat, facture ou ticket de caisse). Réponds uniquement avec un objet JSON : {"nom": nom court et clair (ex. « Passeport de Mounir », « Lave-linge Bosch, Darty »), "type": "id", "passport", "permit", "vehicle", "insurance", "warranty", "sub" ou "other", "date_fin": date de fin de validité ou d\'échéance au format AAAA-MM-JJ, ou null si absente, "note": une phrase utile (où renouveler, préavis, numéro de contrat)}. Ticket de caisse ou facture d\'un produit neuf : type "warranty" et date_fin = date d\'achat + 2 ans (garantie légale de conformité), sauf garantie plus longue écrite. Carte d\'identité française délivrée entre 2004 et 2013 à un majeur : elle reste valable 5 ans après la date imprimée ; mets la vraie date et explique-le dans note. Ne recopie jamais un numéro de pièce d\'identité.';
 const jsonOf=t=>{const m=String(t).match(/\{[\s\S]*\}/);return JSON.parse(m?m[0]:t)};
@@ -1688,7 +1730,7 @@ function vieDraw(){
   }
   const p=VIE.p,plan=vieSteps(p),all=plan.flatMap(g=>g[1]),done=all.filter(s=>VIE.done[s[0]]).length,pct=Math.round(done/all.length*100);
   b.innerHTML=`<div class="card"><b>Le plan de vie${p.prenom?' de '+esc(p.prenom):''}</b><p class="hint">${[p.age&&p.age+' ans',p.ville,+p.enf?p.enf+' enfant'+(p.enf>1?'s':''):'',VPRO[p.pro]].filter(Boolean).map(esc).join(' · ')}</p><div class="bcat"><span>${done} étape${done>1?'s':''} faite${done>1?'s':''} sur ${all.length}</span><b>${pct} %</b><i><s style="width:${Math.max(3,pct)}%"></s></i></div></div>
-<div class="pact"><button id="vAi">🤖<b>Plan détaillé</b><span>MOUNS cherche tout pour toi</span></button><button id="vEd">✏️<b>Modifier</b><span>mes infos et besoins</span></button></div>`
+<div class="pact"><button id="vAi">🤖<b>Plan détaillé</b><span>MOUNS cherche tout pour toi</span></button><button id="vEd">✏️<b>Modifier</b><span>mes infos et besoins</span></button><button id="vPdf">📄<b>PDF</b><span>à garder ou imprimer</span></button></div>`
    +plan.map(([g,st])=>`<p class="label">${g}</p>`+st.map(([id,t,d,u,l,a])=>`<div class="vstep${VIE.done[id]?' ok':''}"><label class="vchk"><input type="checkbox" data-done="${esc(id)}"${VIE.done[id]?' checked':''} aria-label="Fait"></label><div><b>${esc(t)}${a?' <em>conseillé</em>':''}</b>${d?`<p>${esc(d)}</p>`:''}${u?(u.startsWith('mouns:')?`<button class="tb" data-act="${esc(u)}">${esc(l)} →</button>`:`<a class="tb" href="${esc(u)}" target="_blank" rel="noopener">${esc(l)} ↗</a>`):''}</div></div>`).join('')).join('')
    +`<button class="big red" id="vDel">🗑️ Effacer mon plan</button><p class="hint">Les liens mènent aux sites officiels. Les montants et règles changent : vérifie toujours sur le site avant d'agir. Ton plan reste dans ce téléphone.</p>`;
   b.onclick=e=>{
@@ -1696,6 +1738,7 @@ function vieDraw(){
     const a=e.target.closest('[data-act]');if(!a)return;const k=a.dataset.act.slice(6);
     if(k==='budget'){budEdit=null;budDraw()}else if(k==='sante'){santeTab='find';santeDraw()}else modAsk(MODS.travail[1][k==='cv'?0:1]);
   };
+  $('#vPdf').onclick=()=>toPdf('Mon plan de vie',`<h2>Le plan de vie${p.prenom?' de '+esc(p.prenom):''}</h2><p>${done} étape${done>1?'s':''} faite${done>1?'s':''} sur ${all.length} (${pct} %)</p>`+plan.map(([g,st])=>`<h3>${g}</h3><ul>`+st.map(([id,t,d,u])=>`<li>${VIE.done[id]?'✅':'⬜'} <b>${esc(t)}</b>${d?' – '+esc(d):''}${u&&/^https?:/.test(u)?`<br><a href="${esc(u)}">${esc(u)}</a>`:''}</li>`).join('')+'</ul>').join('')+'<p><small>Les montants et règles changent : vérifie toujours sur le site officiel avant d’agir.</small></p>');
   $('#vEd').onclick=()=>{vieEdit=true;vieDraw();b.scrollTop=0};
   $('#vDel').onclick=()=>{if(!confirm('Effacer ton plan de vie et tes cases cochées ?'))return;VIE={p:{},need:[],done:{}};saveVie();vieDraw()};
   $('#vAi').onclick=()=>{
@@ -1874,10 +1917,11 @@ function almDraw(){
   const l=ALM.filter(x=>!x.done).sort((a,c)=>a.at-c.at),hh=new Date(Date.now()+36e5);
   b.innerHTML=`<div class="pact">${[[1,'1 minute'],[5,'5 minutes'],[10,'10 minutes'],[30,'30 minutes']].map(([v,t])=>`<button data-min="${v}">⏱️<b>${t}</b><span>minuteur</span></button>`).join('')}</div>
 <div class="card"><b>Alarme à une date</b><label for="aLab">Pour quoi ?</label><input id="aLab" placeholder="Ex. : appeler la CAF"><div class="row2"><div><label for="aD">Date</label><input id="aD" type="date" value="${dayOf(hh)}"></div><div><label for="aH">Heure</label><input id="aH" type="time" value="${String(hh.getHours()).padStart(2,'0')}:${String(hh.getMinutes()).padStart(2,'0')}"></div></div><button class="big" id="aAdd">⏰ Programmer</button></div>
-<p class="label">Programmées${l.length?' · '+l.length:''}</p>`+(l.map(x=>`<div class="bitem"><span class="pi">⏰</span><div><b>${esc(x.label)}</b><small>${new Date(x.at).toLocaleString([],{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · dans <span data-left="${x.at}">${almLeft(x.at-Date.now())}</span></small></div><button class="tb" data-del="${esc(x.id)}" aria-label="Supprimer">🗑️</button></div>`).join('')||'<div class="card"><p class="hint">Écris simplement à MOUNS : « mets un chrono de 1 minute », « réveille-moi à 7h », « rappelle-moi demain à 9h d’appeler la CAF ». Ça sonne dans l’appli, avec une notification même appli fermée.</p></div>')
+<p class="label">Programmées${l.length?' · '+l.length:''}</p>`+(l.map(x=>`<div class="bitem"><span class="pi">⏰</span><div><b>${esc(x.label)}</b><small>${new Date(x.at).toLocaleString([],{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})} · dans <span data-left="${x.at}">${almLeft(x.at-Date.now())}</span></small></div>${x.at-Date.now()>6e5?`<button class="tb" data-ics="${esc(x.id)}" aria-label="Ajouter à l'agenda">📅</button>`:''}<button class="tb" data-del="${esc(x.id)}" aria-label="Supprimer">🗑️</button></div>`).join('')||'<div class="card"><p class="hint">Écris simplement à MOUNS : « mets un chrono de 1 minute », « réveille-moi à 7h », « rappelle-moi demain à 9h d’appeler la CAF ». Ça sonne dans l’appli, avec une notification même appli fermée.</p></div>')
    +'<p class="hint">Les heures suivent le fuseau horaire de ton téléphone, dans n’importe quel pays.</p>';
   b.onclick=e=>{
     const mn=e.target.closest('[data-min]');if(mn){const v=+mn.dataset.min;alarmAdd({at:Date.now()+v*6e4,label:'Minuteur '+v+' min'});toast('⏱️ Minuteur de '+v+' min lancé.');almDraw();return}
+    const ic=e.target.closest('[data-ics]');if(ic){almIcs(ALM.find(y=>y.id===ic.dataset.ics));return}
     const d=e.target.closest('[data-del]');if(d){const x=ALM.find(y=>y.id===d.dataset.del);ALM=ALM.filter(y=>y!==x);saveAlm();if(x&&x.sv)getSub().then(sub=>sub&&post('/alarme',{sub,id:x.id,at:x.at,del:1})).catch(()=>{});almDraw()}
   };
   $('#aAdd').onclick=()=>{const at=+new Date($('#aD').value+'T'+($('#aH').value||'09:00'));if(!(at>Date.now())){toast('Choisis une date et une heure à venir.');return}alarmAdd({at,label:$('#aLab').value.trim().slice(0,80)||'Alarme'});almDraw()};
@@ -2282,10 +2326,22 @@ async function prepFiles(u,a,upd){
         f.txt=`[Vidéo « ${f.name} », durée ${durTxt(v&&v.duration)}]\nCe que MOUNS voit : ${see||'(images illisibles)'}\nCe que MOUNS entend : ${hear||'(pas de paroles)'}`}
       else if(/^image\//.test(f.mime)&&!S.pol&&!S.key){a.wait='👀 Je regarde ta photo…';upd();const d=await seeAI(['data:'+f.mime+';base64,'+f.data],"Décris précisément cette image en français : personnes, objets, lieu, couleurs, ambiance, et recopie tout le texte visible mot pour mot.");
         if(d)f.txt=`[Photo « ${f.name} »] Ce que MOUNS voit sur la photo :\n${d}`}
+      else if(f.mime==='application/pdf'){a.wait='📄 Je lis « '+f.name+' »…';upd();f.txt=await pdfText(f)}
       else if(f.mime==='text/plain'){f.txt=`[Fichier « ${f.name} »]\n`+new TextDecoder().decode(Uint8Array.from(atob(f.data),c=>c.charCodeAt(0))).slice(0,30000)}
     }catch(e){f.txt=`[Fichier « ${f.name} » : analyse impossible (${e.message}).]`}
   }
   a.wait='Je réfléchis…';upd();return false;
+}
+
+// PDF lu dans le téléphone (pdf.js) : le texte ; si c'est un scan, les 3 premières pages passent par la vision.
+async function pdfText(f){
+  const V='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/',lib=await import(V+'pdf.min.mjs');lib.GlobalWorkerOptions.workerSrc=V+'pdf.worker.min.mjs';
+  const doc=await lib.getDocument({data:f.raw?new Uint8Array(await f.raw.arrayBuffer()):Uint8Array.from(atob(f.data),c=>c.charCodeAt(0))}).promise,N=doc.numPages;let t='';
+  for(let i=1;i<=N&&t.length<20000;i++){const c=await (await doc.getPage(i)).getTextContent();t+=`\n--- Page ${i} ---\n`+c.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')}
+  if(t.replace(/--- Page \d+ ---|\s/g,'').length>50)return `[PDF « ${f.name} », ${N} page${N>1?'s':''}]${t.length>=20000?' (début du document)':''}\n`+t.slice(0,20000);
+  const imgs=[];for(let i=1;i<=Math.min(N,3);i++){const p=await doc.getPage(i),v=p.getViewport({scale:1.5}),cv=document.createElement('canvas');cv.width=v.width;cv.height=v.height;await p.render({canvasContext:cv.getContext('2d'),viewport:v}).promise;imgs.push(cv.toDataURL('image/jpeg',.8))}
+  const d=await seeAI(imgs,"Voici les pages d'un document scanné. Recopie tout le texte lisible dans l'ordre, puis résume le document en 3 lignes.");
+  return `[PDF scanné « ${f.name} », ${N} page${N>1?'s':''}] Ce que MOUNS lit :\n${d||'(illisible)'}`;
 }
 
 let mReply=null;
