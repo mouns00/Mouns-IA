@@ -1,5 +1,12 @@
 # Journal des versions de MOUNS
 
+## 2.26 (bêta, 9 décembre 2026 : MOUNS pense et agit comme Claude)
+- 🌐 Nouvel outil « chercher_web » : vraie recherche internet (titres, liens, extraits), puis lecture des meilleures pages pour vérifier.
+- 🧮 Nouvel outil « executer_code » : MOUNS calcule juste (maths, dates, pourcentages, conversions, stats) dans un bac à sable isolé, coupé après 5 s.
+- 🗂️ Nouvel outil « chercher_conversations » : « tu te souviens de… » → MOUNS relit vos anciennes conversations.
+- 📄 MOUNS lit les PDF (texte dans le téléphone ; les PDF scannés passent par la vision).
+- 🧠 Façon de penser de Claude : il cherche le vrai besoin, agit au lieu de renvoyer le travail, vérifie ce qui peut avoir changé, ne flatte pas, dit son niveau de certitude et se relit avant d'envoyer. Jusqu'à 8 étapes de recherche (au lieu de 5).
+
 ## 2.25 (bêta, 9 décembre 2026 : PDF et agenda)
 - 📄 Bouton « PDF » sous chaque réponse de MOUNS (avec les sources) et dans le Plan de vie (étapes, cases cochées et liens) : à garder, envoyer ou imprimer.
 - 📅 Alarmes : bouton « Ajouter à l'agenda » pour les alarmes à plus de 10 minutes (fichier agenda avec alerte à l'heure pile).
