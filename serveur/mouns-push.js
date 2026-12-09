@@ -190,7 +190,7 @@ export default {
         if (!q) return out({ items: [] });
         const UA = { 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36', 'Accept-Language': 'fr-FR,fr;q=0.9' };
         const get = async (u, o = {}) => { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), o.ms || 4000); try { const r = await fetch(u, { ...o, headers: { ...UA, ...(o.headers || {}) }, signal: ac.signal }); dbg.push(r.status); return r.ok ? await r.text() : ''; } catch (e) { dbg.push(e.name); return ''; } finally { clearTimeout(tm); } };
-        const strip = t => unx(String(t || '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+        const strip = t => unx(String(t || '').replace(/<[^>]+>/g, ' ').replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))).replace(/\s+/g, ' ').trim();
         const words = q.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter(w => w.length > 2 && !/^(les|des|une|est|pour|dans|avec|sur|qui|que|quoi|aux|the|and|du|de)$/.test(w));
         const score = i => words.filter(w => (i.titre + ' ' + i.extrait).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(w)).length, fits = i => !words.length || score(i) >= Math.ceil(words.length / 2);
         if (env.TAVILY_KEY) {
