@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Boby App — Boby Fight Club (démo)</title><meta name="theme-color" content="#04050c">
+<title>Boby App — Boby Fight Club (démo)</title><meta name="theme-color" content="#04050c"><meta name="color-scheme" content="light dark"><meta name="darkreader-lock">
 <style>
 :root{--bg:#ffffff;--card:#fff;--line:#e8e9ef;--txt:#101017;--mut:#6b7081;--red:#e3242b;--red2:#9e1118;--blue:#2343c4;--blue2:#0e1d66;--ok:#16a34a;--warn:#d97706;--bad:#dc2626}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{color-scheme:light}html.dk{color-scheme:dark}
 body{font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);padding-bottom:108px}
 button{font:inherit;color:inherit}
 .flag{height:5px;background:linear-gradient(90deg,var(--red) 0 16.6%,#fff 16.6% 33.3%,var(--blue) 33.3% 66.6%,#fff 66.6% 83.3%,var(--red) 83.3%)}
@@ -554,7 +555,7 @@ document.addEventListener('click',ev=>{
   case 'tee':{const s=sel('tee');if(!s)return toast('Choisis ta taille');ME().tee={t:s,n:+$('#tq').textContent,st:'demande'};save();render();return payF()}
   case 'payF':return payF();
   case 'notifs':return notifSheet();
-  case 'theme':D.theme=document.body.classList.toggle('dark')?'dark':'light';save();return render();
+  case 'theme':D.theme=document.body.classList.toggle('dark')?'dark':'light';document.documentElement.classList.toggle('dk',D.theme==='dark');save();return render();
   case 'banGo':b.classList.remove('show');if(b.dataset.id){const[t2,s2]=b.dataset.id.split('|');tab=t2;if(s2)UI[t2]=s2;scrollTo(0,0);render()}return;
   case 'nsT':{D.ns=D.ns||{...NS};D.ns[id]=D.ns[id]?0:1;b.classList.toggle('on',!!D.ns[id]);save();return}
   case 'nTest':{close();const l=notifs();setTimeout(()=>banner(l[0]||{i:'🥊',t:'Boby App',s:'Les notifications marchent !',go:''}),500);
@@ -572,7 +573,7 @@ document.addEventListener('click',ev=>{
 document.addEventListener('change',ev=>{if(ev.target.id==='appelSel'){appelK=ev.target.value;appelSheet()}});
 document.addEventListener('input',ev=>{if(ev.target.hasAttribute('data-q')){const q=ev.target.value.toLowerCase(),scope=ev.target.closest('#sheetBody')||$('main');scope.querySelectorAll('.lic').forEach(x=>x.style.display=x.dataset.n.includes(q)?'':'none')}});
 document.addEventListener('keydown',ev=>{if(ev.key==='Enter'&&ev.target.id==='mT'){ev.preventDefault();document.querySelector('[data-a=send]').click()}});
-document.body.classList.toggle('dark',D.theme?D.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches);
+document.documentElement.classList.toggle('dk',document.body.classList.toggle('dark',D.theme?D.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches));
 // Ouverture : orage, éclairs et étincelles
 (()=>{const s=$('#splash');$('#spl').src=LOGO;const sp=s.querySelector('.sparks');
   for(let i=0;i<28;i++){const x=document.createElement('i');x.className='spark';x.style.left=Math.random()*100+'%';x.style.animationDuration=2+Math.random()*2.5+'s';x.style.animationDelay=Math.random()*2+'s';x.style.color=['#fff','#ff4b5a','#7b9bff','#ffd166'][i%4];sp.appendChild(x)}
