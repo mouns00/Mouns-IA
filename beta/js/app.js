@@ -791,7 +791,7 @@ async function respond(opts={}){
     else{
       a.wait=S.deep?'Je réfléchis en profondeur…':'Je réfléchis…';upd();
       const fresh=S.groq&&S.web&&!files&&m0==='chat'&&/\b(aujourd'hui|actualités?|news|derni(er|ère|ers|ères)|récents?|cette semaine|en ce moment|prix|cours|météo|scores?|résultats?)\b/i.test(u.text||'');
-      const usePol=!!S.pol&&S.brainOn!=='local'&&!fresh&&(S.brainOn==='pol'||m0==='app'||S.deep||(files&&!S.key));
+      const usePol=!!S.pol&&S.brainOn!=='local'&&!fresh&&(m0==='app'||S.deep||(files&&!S.key)||HARD(u.text));
       const off=!navigator.onLine;let researched=false;
       const research=async()=>{
         researched=true;const base=[{role:'system',content:sys()+RSYS},...contents(12).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))];
@@ -823,7 +823,7 @@ async function respond(opts={}){
       else if(false)await askLocal(a,upd);
       else{
         // Chaîne de secours : si un cerveau est surchargé ou en panne, MOUNS passe tout seul au suivant.
-        const first=usePol?'pol':(S.brainOn==='groq'||fresh||!S.key)&&!files&&S.brainOn!=='oll'?'groq':S.brainOn==='cloud'&&!S.key?'free':S.brainOn;
+        const first=usePol?'pol':(S.brainOn==='groq'||S.brainOn==='pol'||fresh||!S.key)&&!files&&S.brainOn!=='oll'?'groq':S.brainOn==='cloud'&&!S.key?'free':S.brainOn;
         const can={oll:!!S.oll&&!!S.ollModel&&!files,pol:!!S.pol,cloud:!!S.key,groq:!files,free:true},ASK={oll:askOll,pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
         const chain=[first,'pol','cloud','groq','free'].filter((b,k,l)=>l.indexOf(b)===k&&can[b]);
         for(let k=0;k<chain.length;k++){
@@ -982,6 +982,8 @@ function openSettings(msg){
   ($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)('#setSheet');
 }
 function brains(){const b=[S.pol&&'pol',S.oll&&S.ollModel&&'oll','groq',S.key&&'cloud'].filter(Boolean);if(!b.length)b.push('free');return b}
+// Génie pour les demandes difficiles, Turbo pour le reste (automatique)
+const HARD=t=>(t||'').length>280||/\b(code|coder|programme|script|bug|html|css|python|javascript|sql|excel|formule|appli|application|site web|analyse|analyser|compare|comparer|comparatif|stratégie|business ?plan|étude de marché|rédige|rédiger|lettre de motivation|contrat|dissertation|démontre|démonstration|équation|en détail|étape par étape|plan détaillé)\b/i.test(t);
 function syncBrain(){
   const l=brains();if(l.length&&!l.includes(S.brainOn))S.brainOn=l[0];
   $('#modeTxt').textContent=BN[S.brainOn]||'En ligne';$('#bMode').dataset.b=S.brainOn;$('#bWeb').hidden=S.brainOn==='local'||S.brainOn==='free';
@@ -1038,7 +1040,7 @@ $('#bVoiceTest').onclick=()=>speak("Salut, moi c'est MOUNS. Voici ma voix. Elle 
 $('#bSend').onclick=()=>send();
 $('#bSet').onclick=()=>openSettings();
 $('#bMenu').onclick=()=>{$('#navTabs [data-v=hist]').click();showHist();openL('#histSheet')};
-$('#bMode').onclick=toggleBrain;
+$('#bMode').onclick=()=>{}; // le cerveau se choisit tout seul
 $('#bPlus').onclick=()=>openL('#plusSheet');
 $('#plusSheet').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;

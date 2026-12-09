@@ -5,6 +5,10 @@ const LS={get(k,d){try{const v=localStorage.getItem('mouns.'+k);return v?JSON.pa
   set(k,v){try{localStorage.setItem('mouns.'+k,JSON.stringify(v));return true}catch(e){return false}}};
 const S=Object.assign({key:'',groq:'',oll:'',ollKey:'',ollModel:'',pol:'',lang:'fr-FR',read:false,about:'',web:true,deep:false,brainOn:'cloud',localReady:false,theme:'auto',voice:'fr-FR-Soleil'},LS.get('settings',{}));
 if(S.brainOn==='local')S.brainOn='groq'; // mode hors ligne retiré
+// Langue : celle du téléphone par défaut (S.ui vide = automatique)
+const NAVL=(navigator.language||'fr-FR'),UIL=(S.ui||NAVL).slice(0,2).toLowerCase();
+const LNAME={fr:'français',en:'English',ar:'arabe (العربية)',es:'español',de:'Deutsch',it:'italiano',pt:'português',tr:'Türkçe',nl:'Nederlands',ru:'русский',zh:'中文',ja:'日本語',ko:'한국어',hi:'हिन्दी',pl:'polski',ro:'română',uk:'українська',fa:'فارسی',ur:'اردو',he:'עברית',id:'Bahasa Indonesia',sw:'Kiswahili'};
+if(!LS.get('settings',{}).lang){const v={fr:'fr-FR',ar:'ar-DZ',en:'en-US',es:'es-ES',de:'de-DE',it:'it-IT',pt:'pt-PT',tr:'tr-TR'}[NAVL.slice(0,2)];if(v)S.lang=v}
 const saveS=()=>LS.set('settings',S),today=()=>new Date().toDateString();
 let MEM=LS.get('mem',[]);
 let chats=LS.get('chats',[]).filter(c=>c&&Array.isArray(c.msgs));
@@ -38,7 +42,7 @@ Ta méthode :
 - Termine, quand c'est utile, par la prochaine action concrète.
 
 Ton style :
-- Droit au but, sans blabla ni morale. Tu tutoies en français et tu réponds dans la langue de l'utilisateur (français, arabe, darija, anglais, espagnol…).
+- Droit au but, sans blabla ni morale. Tu tutoies en français et tu réponds dans la langue de l'utilisateur (français, arabe, darija, anglais, espagnol…).${UIL!=='fr'?` La langue de son téléphone est : ${LNAME[UIL]||NAVL}. Réponds dans la langue de son message ; si elle n'est pas claire, réponds dans cette langue.`:''}
 - On te lit sur un téléphone : phrases courtes, listes seulement quand elles aident, titres seulement pour les longues réponses.
 
 Ton honnêteté :
@@ -787,7 +791,7 @@ async function respond(opts={}){
     else{
       a.wait=S.deep?'Je réfléchis en profondeur…':'Je réfléchis…';upd();
       const fresh=S.groq&&S.web&&!files&&m0==='chat'&&/\b(aujourd'hui|actualités?|news|derni(er|ère|ers|ères)|récents?|cette semaine|en ce moment|prix|cours|météo|scores?|résultats?)\b/i.test(u.text||'');
-      const usePol=!!S.pol&&S.brainOn!=='local'&&!fresh&&(S.brainOn==='pol'||m0==='app'||S.deep||(files&&!S.key));
+      const usePol=!!S.pol&&S.brainOn!=='local'&&!fresh&&(m0==='app'||S.deep||(files&&!S.key)||HARD(u.text));
       const off=!navigator.onLine;let researched=false;
       const research=async()=>{
         researched=true;const base=[{role:'system',content:sys()+RSYS},...contents(12).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))];
@@ -819,7 +823,7 @@ async function respond(opts={}){
       else if(false)await askLocal(a,upd);
       else{
         // Chaîne de secours : si un cerveau est surchargé ou en panne, MOUNS passe tout seul au suivant.
-        const first=usePol?'pol':(S.brainOn==='groq'||fresh||!S.key)&&!files&&S.brainOn!=='oll'?'groq':S.brainOn==='cloud'&&!S.key?'free':S.brainOn;
+        const first=usePol?'pol':(S.brainOn==='groq'||S.brainOn==='pol'||fresh||!S.key)&&!files&&S.brainOn!=='oll'?'groq':S.brainOn==='cloud'&&!S.key?'free':S.brainOn;
         const can={oll:!!S.oll&&!!S.ollModel&&!files,pol:!!S.pol,cloud:!!S.key,groq:!files,free:true},ASK={oll:askOll,pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
         const chain=[first,'pol','cloud','groq','free'].filter((b,k,l)=>l.indexOf(b)===k&&can[b]);
         for(let k=0;k<chain.length;k++){
@@ -972,12 +976,14 @@ function browserSpeak(clean,after){
 
 // --- Réglages et cerveaux ---
 function openSettings(msg){
-  pushInfo();$('#sTheme').value=S.theme||'auto';$('#sNotif').checked=!!S.notif;$('#sMem').checked=S.memOn!==false;memDraw();veilleDraw();$('#sVoice').value=S.voice||'fr-FR-Soleil';polInfo();$('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sOll').value=S.oll||'';$('#sOllKey').value=S.ollKey||'';$('#sOllModel').value=S.ollModel||'';$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sRead').checked=S.read;$('#sAbout').value=S.about;
+  pushInfo();$('#sTheme').value=S.theme||'auto';$('#sNotif').checked=!!S.notif;$('#sMem').checked=S.memOn!==false;memDraw();veilleDraw();$('#sVoice').value=S.voice||'fr-FR-Soleil';polInfo();$('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sOll').value=S.oll||'';$('#sOllKey').value=S.ollKey||'';$('#sOllModel').value=S.ollModel||'';$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sUi').value=S.ui||'';$('#sRead').checked=S.read;$('#sAbout').value=S.about;
   $('#setMsg').className='hint err';$('#setMsg').textContent=msg||'';$('#setMsg').hidden=!msg;
   $('#localInfo').textContent=engine?'Cerveau hors ligne prêt.':S.localReady?'Déjà téléchargé : il se recharge en quelques secondes.':'';
   ($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)('#setSheet');
 }
 function brains(){const b=[S.pol&&'pol',S.oll&&S.ollModel&&'oll','groq',S.key&&'cloud'].filter(Boolean);if(!b.length)b.push('free');return b}
+// Génie pour les demandes difficiles, Turbo pour le reste (automatique)
+const HARD=t=>(t||'').length>280||/\b(code|coder|programme|script|bug|html|css|python|javascript|sql|excel|formule|appli|application|site web|analyse|analyser|compare|comparer|comparatif|stratégie|business ?plan|étude de marché|rédige|rédiger|lettre de motivation|contrat|dissertation|démontre|démonstration|équation|en détail|étape par étape|plan détaillé)\b/i.test(t);
 function syncBrain(){
   const l=brains();if(l.length&&!l.includes(S.brainOn))S.brainOn=l[0];
   $('#modeTxt').textContent=BN[S.brainOn]||'En ligne';$('#bMode').dataset.b=S.brainOn;$('#bWeb').hidden=S.brainOn==='local'||S.brainOn==='free';
@@ -1007,6 +1013,7 @@ function showCrea(){
 }
 
 
+$('#sUi').onchange=()=>{S.ui=$('#sUi').value;saveS();location.reload()};
 for(const id of ['sKey','sGroq','sOll','sOllKey','sOllModel','sPol','sLang','sRead','sAbout','sTheme','sVoice','sMem','sNotif'])$('#'+id).addEventListener('input',()=>{
   const had=!!S.groq;
   S.key=$('#sKey').value.trim();S.groq=$('#sGroq').value.trim();S.oll=$('#sOll').value.trim();S.ollKey=$('#sOllKey').value.trim();S.ollModel=$('#sOllModel').value.trim();S.pol=$('#sPol').value.trim();S.lang=$('#sLang').value;S.read=$('#sRead').checked;S.about=$('#sAbout').value.trim();S.theme=$('#sTheme').value;S.notif=$('#sNotif').checked;S.memOn=$('#sMem').checked;S.voice=$('#sVoice').value;applyTheme();
@@ -1033,7 +1040,7 @@ $('#bVoiceTest').onclick=()=>speak("Salut, moi c'est MOUNS. Voici ma voix. Elle 
 $('#bSend').onclick=()=>send();
 $('#bSet').onclick=()=>openSettings();
 $('#bMenu').onclick=()=>{$('#navTabs [data-v=hist]').click();showHist();openL('#histSheet')};
-$('#bMode').onclick=toggleBrain;
+$('#bMode').onclick=()=>{}; // le cerveau se choisit tout seul
 $('#bPlus').onclick=()=>openL('#plusSheet');
 $('#plusSheet').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
@@ -2306,5 +2313,32 @@ async function aiEdit(blob,instr){
   const pr=encodeURIComponent(instr.slice(0,800)),tries=[...(S.pol?['kontext','nanobanana','gptimage','seedream'].map(m=>[`https://gen.pollinations.ai/image/${pr}?model=${m}&image=${encodeURIComponent(url)}&nologo=true`,polH()]):[]),...['kontext','nanobanana','gptimage'].map(m=>[`https://image.pollinations.ai/prompt/${pr}?model=${m}&image=${encodeURIComponent(url)}&nologo=true&seed=${Math.floor(Math.random()*1e9)}`,{}])];
   for(const[u,h]of tries){try{const r=await fetchT(u,{headers:h},120000);if(r.ok&&/^image\//.test(r.headers.get('content-type')||''))return await toDataURL(await r.blob())}catch(e){}}
   return '';
+}
+
+// --- Traduction automatique de l'interface dans la langue du téléphone (gardée dans le téléphone) ---
+if(UIL!=='fr'){
+  const H=document.documentElement;H.lang=UIL;if(/^(ar|fa|ur|he)$/.test(UIL))H.dir='rtl';
+  const TR=LS.get('tr.'+UIL,{}),outs=new Set(Object.values(TR)),wait=new Set(),fail=new Set(),ATTR=['placeholder','title','aria-label'];
+  const SKIP='.bub,.msg .body,.mm,pre,code,textarea,script,style,[data-notr]';
+  const tr=t=>{const k=(t||'').trim();if(k.length<2||k.length>600||!/\p{L}{2}/u.test(k)||/^https?:/.test(k)||outs.has(k))return t;if(TR[k])return t.replace(k,TR[k]);if(!fail.has(k))wait.add(k);return t};
+  const filt={acceptNode:n=>n.nodeType===3?1:(n.matches(SKIP)?2:3)};
+  let pend=0,busy=0;
+  const scan=()=>{pend=0;const w=document.createTreeWalker(document.body,5,filt);let n;
+    while(n=w.nextNode()){if(n.nodeType===3){const v=tr(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}}
+    document.body.querySelectorAll('[placeholder],[title],[aria-label]').forEach(e=>{if(e.closest(SKIP))return;for(const a of ATTR){const v=e.getAttribute(a);if(v){const t=tr(v);if(t!==v)e.setAttribute(a,t)}}});
+    if(wait.size&&!busy)fetchTr()};
+  async function fetchTr(){busy=1;const all=[...wait],parts=[];let cur=[],len=0;
+    for(const k of all){if(len+k.length>1500&&cur.length){parts.push(cur);cur=[];len=0}cur.push(k);len+=k.length}if(cur.length)parts.push(cur);
+    all.forEach(k=>wait.delete(k));
+    await Promise.all(parts.slice(0,8).map(async list=>{try{
+      const o=await quickAI(`Tu traduis l'interface de l'appli mobile MOUNS AI du français vers : ${LNAME[UIL]||NAVL}. Traduction naturelle et courte, comme une vraie appli. Garde les emojis, chiffres, symboles et noms propres (MOUNS, Papio, Pollinations, Groq, Google, Nostr, Doctolib, CAF…). Réponds uniquement avec un tableau JSON de ${list.length} chaînes, dans le même ordre.`,JSON.stringify(list));
+      const r=JSON.parse(o.slice(o.indexOf('['),o.lastIndexOf(']')+1));
+      if(r.length!==list.length)throw 0;list.forEach((k,i)=>{const v=typeof r[i]==='string'&&r[i].trim();if(v){TR[k]=v;outs.add(v)}else fail.add(k)});
+    }catch(e){list.forEach(k=>fail.add(k))}}));
+    parts.slice(8).flat().forEach(k=>wait.add(k));
+    LS.set('tr.'+UIL,TR);busy=0;scan()}
+  for(const f of ['alert','confirm','prompt']){const o=window[f].bind(window);window[f]=(m,...a)=>o(typeof m==='string'?tr(m):m,...a)}
+  new MutationObserver(()=>{if(!pend)pend=setTimeout(scan,250)}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATTR});
+  scan();
 }
 }
