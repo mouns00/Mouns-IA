@@ -1,5 +1,10 @@
 # Journal des versions de MOUNS
 
+## 2.23 (bêta, 9 décembre 2026)
+- 🌍 MOUNS parle la langue de chacun : l'interface se traduit toute seule dans la langue du téléphone (anglais, arabe, espagnol, allemand, turc…), une seule fois, puis la traduction reste dans le téléphone. En arabe, l'écran passe de droite à gauche.
+- Les réponses de MOUNS suivent la langue du message, sinon celle du téléphone ; la langue de la voix se règle aussi toute seule au premier lancement.
+- Réglages : « Langue de l'appli » (Automatique ou au choix). Les messages des discussions ne sont jamais traduits.
+
 ## 2.22 (8 décembre 2026, validée par Mouns : photo directe et vraie vision des photos)
 - Photos en mode Gratuit : MOUNS voit vraiment la photo (vision du serveur MOUNS) au lieu de seulement lire son texte ; la lecture de texte reste en secours.
 
