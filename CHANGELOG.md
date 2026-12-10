@@ -1,6 +1,6 @@
 # Journal des versions de MOUNS
 
-## 2.32 (11 décembre 2026, en bêta : le grand cerveau gardé pour les vraies questions)
+## 2.32 (11 décembre 2026, validée par Mouns : le grand cerveau gardé pour les vraies questions)
 - 🧠 « Salut », « merci », « bonne nuit » ou un emoji seul (dans les langues courantes) passent par le petit modèle : le quota du grand modèle est gardé pour les vraies questions. « Ok » et « oui » restent sur le grand modèle, car ils demandent souvent une vraie réponse.
 
 ## 2.31 (11 décembre 2026, validée par Mouns : plus de réponses avec le grand cerveau)

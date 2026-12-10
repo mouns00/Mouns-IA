@@ -373,12 +373,15 @@ async function groqErr(r){
 }
 // Relais Turbo (Cloudflare) : Groq gratuit pour tout le monde, sans clé.
 const TURBO='https://mouns-turbo.tupacshadow01.workers.dev';
+const LIGHT=/^(salut|slt|bonjour|bjr|bonsoir|coucou|cc|hello|hi|hey|yo|wesh|merci|merci beaucoup|thanks|thank you|thx|ty|gracias|hola|buenas|danke|hallo|grazie|ciao|obrigad[oa]|ol[áa]|merhaba|selam|selamün aleyküm|te[şs]ekk[üu]rler|sa[ğg] ?ol|شكرا|شكراً|السلام عليكم|سلام|مرحبا|привет|спасибо|bonne nuit|good night|buenas noches)( (beaucoup|à toi|a toi|mouns|so much|a lot|mucho|çok))?[\s!.,😊🙏❤️👍😁😂]*$/iu;
 async function askGroq(a,upd,signal,m0){
   // Relais Turbo partagé : historique court et messages raccourcis pour économiser le quota gratuit.
   const relay=!S.groq,hist=contents(relay?8:24);
   const msgs=[{role:'system',content:sys()},...hist.map((c,i)=>{const t=c.parts.map(p=>p.text||'').join('\n');return{role:c.role==='model'?'assistant':'user',content:relay&&i<hist.length-1&&t.length>1500?t.slice(0,1500)+' […]':t}})];
   let web=S.web,last;
-  for(const model of ['openai/gpt-oss-120b','openai/gpt-oss-20b','qwen/qwen3.8-27b']){
+  // Salut / merci / emoji seuls : le petit modèle suffit, le grand reste libre pour les vraies questions.
+  const ut=((cur.msgs[cur.msgs.length-2]||{}).text||'').trim(),light=m0!=='app'&&!S.deep&&(LIGHT.test(ut)||/^[\p{Extended_Pictographic}\s\u200d\ufe0f]{1,12}$/u.test(ut));
+  for(const model of light?['openai/gpt-oss-20b','openai/gpt-oss-120b','qwen/qwen3.8-27b']:['openai/gpt-oss-120b','openai/gpt-oss-20b','qwen/qwen3.8-27b']){
     let waited=0;
     for(;;){
       const oss=model.startsWith('openai/'),body={model,messages:msgs,stream:true,...(relay?{max_tokens:m0==='app'?6000:1500}:{})};
