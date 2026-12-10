@@ -56,6 +56,23 @@ async function send(env, sub, data, ttl) {
 
 // Veille auto : toutes les 6 h, MOUNS lit l'actu (Google News) et en garde un résumé daté.
 const FEEDS = { 'À la une': '', 'Tech & IA': '/headlines/section/topic/TECHNOLOGY', 'Économie': '/headlines/section/topic/BUSINESS', 'Sport': '/headlines/section/topic/SPORTS', 'Divertissement': '/headlines/section/topic/ENTERTAINMENT', 'Science': '/headlines/section/topic/SCIENCE', 'Jeux vidéo': '/search?q=jeux%20vid%C3%A9o' };
+// Appels natifs (appli Android) : envoi Firebase Cloud Messaging avec le compte de service GOOGLE_SA.
+let fcmTok = null;
+async function fcm(env, token, data) {
+  const sa = JSON.parse(env.GOOGLE_SA);
+  if (!fcmTok || fcmTok.exp < Date.now()) {
+    const te = new TextEncoder(), now = Math.floor(Date.now() / 1000);
+    const head = b64u(te.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
+    const claim = b64u(te.encode(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 })));
+    const key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(sa.private_key.replace(/-----[^-]+-----|\s/g, '')), c => c.charCodeAt(0)), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+    const sig = b64u(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, te.encode(head + '.' + claim)));
+    const r = await (await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=' + head + '.' + claim + '.' + sig })).json();
+    fcmTok = { at: r.access_token, exp: Date.now() + 50 * 60e3 };
+  }
+  const d = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)]));
+  return fetch(`https://fcm.googleapis.com/v1/projects/${sa.project_id}/messages:send`, { method: 'POST', headers: { Authorization: 'Bearer ' + fcmTok.at, 'Content-Type': 'application/json' }, body: JSON.stringify({ message: { token, data: d, android: { priority: 'HIGH', ttl: '30s' } } }) });
+}
+
 const unx = t => t.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).trim();
 async function veille(env) {
   const parts = await Promise.all(Object.entries(FEEDS).map(async ([cat, q]) => {
@@ -255,7 +272,8 @@ export default {
         const prefs = x.prefs ? { msg: x.prefs.msg !== false, call: x.prefs.call !== false, mute: [].concat(x.prefs.mute || []).slice(0, 50).map(m => String(m).slice(0, 2000)) } : undefined;
         // un même compte peut avoir plusieurs appareils ou versions (appli, bêta, iPhone…) : on les garde tous (5 max)
         const old = [].concat((await env.KV.get('sub:' + x.pk, 'json')) || []).filter(o => o && o.endpoint !== x.sub.endpoint);
-        await env.KV.put('sub:' + x.pk, JSON.stringify([{ ...x.sub, prefs }, ...old].slice(0, 5)), { expirationTtl: 60 * 86400 });
+        const fcmId = /^[\w:-]{20,400}$/.test(x.fcm || '') ? x.fcm : undefined;
+        await env.KV.put('sub:' + x.pk, JSON.stringify([{ ...x.sub, prefs, fcmId }, ...old].slice(0, 5)), { expirationTtl: 60 * 86400 });
         return out({ ok: 1 });
       }
       if (path === '/notify') {
@@ -268,6 +286,7 @@ export default {
           const dead = new Set();
           await Promise.all(subs.map(async s => {
             if (s.prefs && ((data.type === 'msg' && (!s.prefs.msg || (s.prefs.mute || []).includes(data.room))) || (data.type === 'missed' && !s.prefs.call))) return;
+            if (s.fcmId && env.GOOGLE_SA && data.type !== 'msg') { await fcm(env, s.fcmId, data).catch(() => null); return; }
             const r = await send(env, s, data, call || data.type === 'end' ? 30 : 86400).catch(() => null);
             if (r && (r.status === 404 || r.status === 410)) dead.add(s.endpoint);
           }));

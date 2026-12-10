@@ -3,6 +3,7 @@
 ## 2.29 (bêta, 10 décembre 2026)
 - 👤 Réglages → « Mon compte » : connexion avec Google (Supabase). Affiche l'e-mail et le statut Gratuit / ⭐ Premium, bouton Se déconnecter. Base de l'abonnement à 5 €/mois.
 - ⭐ Bouton « Passer Premium · 5 €/mois » (paiement Google Play, vérifié par le serveur MOUNS). Actif seulement dans l'appli Play Store, une fois l'abonnement créé dans la Play Console.
+- 📞 Préparation des appels façon WhatsApp : le site transmet au serveur le jeton Firebase de l'appli Android, et le serveur MOUNS Push sonne les appels par Firebase (grand écran d'appel même téléphone verrouillé). Actif avec la nouvelle appli Android.
 
 ## 2.28 (10 décembre 2026, demandée par Mouns en production directe)
 - 🎨 Images directement dans la discussion : « génère / fais-moi / dessine une image de… » suffit, et MOUNS comprend « ça », « la même » grâce à la discussion juste avant.

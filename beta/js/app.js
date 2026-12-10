@@ -1,5 +1,6 @@
 {
 const $=s=>document.querySelector(s);
+{const f=new URLSearchParams(location.search).get('fcm');if(f)try{localStorage.setItem('mouns.fcm',f)}catch(e){}}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TWA=(()=>{try{if((document.referrer||'').startsWith('android-app://io.github.mouns00.mouns'))sessionStorage.setItem('mouns.twa','1');return sessionStorage.getItem('mouns.twa')==='1'}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mouns.'+k);return v?JSON.parse(v):d}catch(e){return d}},
@@ -1997,7 +1998,7 @@ async function pushSetup(){
     const reg=await navigator.serviceWorker.ready;
     let sub=await reg.pushManager.getSubscription();
     if(!sub){const k=(await (await fetchT(PUSH+'/key',{},8000)).json()).key,b=atob(k.replace(/-/g,'+').replace(/_/g,'/'));sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(b,c=>c.charCodeAt(0))})}
-    const r=await fetchT(PUSH+'/sub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pk:myPk,sub,prefs:{msg:S.nMsg!==false,call:S.nCall!==false,mute:Object.values(M.rooms||{}).filter(r=>r.mute).map(r=>r.id).slice(0,50)}})},8000);
+    const r=await fetchT(PUSH+'/sub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pk:myPk,sub,fcm:localStorage.getItem('mouns.fcm')||undefined,prefs:{msg:S.nMsg!==false,call:S.nCall!==false,mute:Object.values(M.rooms||{}).filter(r=>r.mute).map(r=>r.id).slice(0,50)}})},8000);
     S.pushOn=r.ok?1:0;S.pushWhy=r.ok?'':'Le serveur de notifications ne répond pas.';saveS();pushInfo();
   }catch(e){S.pushOn=0;S.pushWhy='Inscription aux notifications impossible ('+(e.message||e)+').';saveS();pushInfo()}
 }
