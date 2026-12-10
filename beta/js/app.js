@@ -1,6 +1,7 @@
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TWA=(()=>{try{if((document.referrer||'').startsWith('android-app://io.github.mouns00.mouns'))sessionStorage.setItem('mouns.twa','1');return sessionStorage.getItem('mouns.twa')==='1'}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mouns.'+k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){try{localStorage.setItem('mouns.'+k,JSON.stringify(v));return true}catch(e){return false}}};
 const S=Object.assign({key:'',groq:'',oll:'',ollKey:'',ollModel:'',pol:'',lang:'fr-FR',read:false,about:'',web:true,deep:false,brainOn:'cloud',localReady:false,theme:'auto',voice:'fr-FR-Soleil'},LS.get('settings',{}));
@@ -1655,6 +1656,7 @@ const VNEED=[
  ['🎓 Études',[['etudes','Études, orientation, Parcoursup'],['crous','Bourse et logement étudiant']]],
  ['⚖️ Droits et quotidien',[['justice','Aide juridique gratuite'],['telecom','Forfait mobile et box pas chers'],['loisirs',"Sport et culture (Pass'Sport, pass Culture)"]]]
 ];
+if(TWA){const i=VNEED.findIndex(g=>/Santé/.test(g[0]));if(i>=0)VNEED.splice(i,1)}
 const VLAB=Object.fromEntries(VNEED.flatMap(g=>g[1]));
 const VPRO={sans:'Sans emploi',salarie:'Salarié(e) en CDI',cdd:'CDD ou intérim',etudiant:'Étudiant(e)',formation:'En formation',indep:'Indépendant(e)',foyer:'Au foyer',retraite:'Retraité(e)'};
 const VLOG={heberge:"Hébergé(e) chez quelqu'un",locataire:'Locataire',proprio:'Propriétaire',foyer:'Foyer ou résidence',rue:'Sans logement'};
@@ -1792,7 +1794,7 @@ const PB=[
 const sanCity=()=>VIE.p.ville||LS.get('sanCity','');
 function specLinks(k,city){const[n,s]=SPEC[k],c=city||'';return`<div class="vstep"><div><b>${esc(n)}</b><a class="tb" href="${esc(s&&c?'https://www.doctolib.fr/'+s+'/'+slug(c):gsearch('Doctolib '+n+' '+c))}" target="_blank" rel="noopener">Rendez-vous Doctolib ↗</a> <a class="tb" href="${esc(gmap(n+(c?' '+c:' près de moi')))}" target="_blank" rel="noopener">Sur la carte ↗</a></div></div>`}
 const SOS=`<div class="card sos"><b>🚨 En cas d'urgence</b><p><a href="tel:15">15</a> SAMU · <a href="tel:112">112</a> urgences · <a href="tel:3114">3114</a> idées suicidaires · <a href="tel:116117">116 117</a> médecin de garde le soir et le week-end · <a href="tel:3237">3237</a> pharmacie de garde · SMS <a href="sms:114">114</a> si tu ne peux pas parler</p></div>`;
-function santeDraw(){
+function santeDraw(){if(TWA)return;
   const b=$('#modBody');$('#modTitle').textContent='🩺 Santé';b.onclick=null;
   const tabs=`<div class="tabs" role="tablist">${[['rdv','Mes rendez-vous'],['aide',"J'ai un souci"],['find','Trouver']].map(([k,l])=>`<button class="tab${santeTab===k?' on':''}" data-t="${k}" role="tab" aria-selected="${santeTab===k}">${l}</button>`).join('')}</div>`;
   if(santeTab==='rdv'&&sanEdit){
@@ -1960,7 +1962,7 @@ if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=
 {const el=$('#sNRap');el.checked=S.nRap!==false;el.onchange=()=>{S.nRap=el.checked;saveS();if(el.checked)rapAsk();rapLater()}}
 setTimeout(rapSync,4000);
 $('#bVie').onclick=()=>{vieEdit=false;vieDraw();goL('#mod')};
-$('#bSante').onclick=()=>{sanEdit=null;santeDraw();goL('#mod')};
+if(TWA)$('#bSante').remove();else $('#bSante').onclick=()=>{sanEdit=null;santeDraw();goL('#mod')};
 {const td=dayOf(new Date()),tm=new Date();tm.setDate(tm.getDate()+1);const soon=SAN.rdv.filter(r=>r.date===td||r.date===dayOf(tm)).sort((a,c)=>(a.date+a.time)<(c.date+c.time)?-1:1);
  if(soon.length&&LS.get('sanSeen','')!==td){LS.set('sanSeen',td);const r=soon[0];setTimeout(()=>toast(`🩺 Rendez-vous ${r.date===td?"aujourd'hui":'demain'} à ${r.time} : ${r.who}.`),2600)}}
 {const soon=PAP.filter(p=>{const n=daysLeft(p.date);return n!==null&&n<=30}).sort((a,c)=>a.date<c.date?-1:1),td=dayOf(new Date());
