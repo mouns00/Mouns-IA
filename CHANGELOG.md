@@ -1,5 +1,10 @@
 # Journal des versions de MOUNS
 
+## 2.28 (10 décembre 2026, demandée par Mouns en production directe)
+- 🎨 Images directement dans la discussion : « génère / fais-moi / dessine une image de… » suffit, et MOUNS comprend « ça », « la même » grâce à la discussion juste avant.
+- 🖼️ Plein écran : flèches et glisser du doigt pour passer à l'image suivante ou précédente, compteur, bouton Partager à côté de Télécharger.
+- 📜 Quand MOUNS répond, l'écran reste sur ta question : tu descends toi-même pour lire.
+
 ## 2.27 (10 décembre 2026, validée par Mouns : bloquer et signaler)
 - 🚫 Bloquer un utilisateur depuis « Infos de la discussion » : plus de messages ni d'appels de sa part, ses anciens messages sont retirés.
 - ⚠️ Signaler un utilisateur : MOUNS prépare un e-mail à l'équipe avec la raison et ses 5 derniers messages, puis propose de le bloquer.

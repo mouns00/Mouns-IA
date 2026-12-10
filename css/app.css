@@ -442,3 +442,5 @@ footer{border-top:0;background:transparent}
 #almRing img{width:76px;height:76px;border-radius:50%;animation:almP 1s infinite}
 #almRing b{display:block;font-size:22px;margin:12px 0 4px}#almRing span{color:var(--mute)}
 @keyframes almP{50%{transform:scale(1.12) rotate(-6deg)}}
+
+#viewer{position:fixed}.vwnav{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:44px;height:64px;border:0;border-radius:12px;background:rgba(0,0,0,.45);color:#fff;font-size:34px;line-height:1}#vwPrev{left:6px}#vwNext{right:6px}.vwnav[hidden]{display:none}

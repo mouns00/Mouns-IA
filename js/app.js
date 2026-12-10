@@ -88,7 +88,8 @@ function saveChats(){
 }
 function status(t){const s=$('#status');s.textContent=t||'';s.hidden=!t;const k=$('#kMsg');if(k){k.textContent=t||'';k.hidden=!t}}
 function toast(t){status(t);clearTimeout(tt);tt=setTimeout(()=>status(''),4000)}
-function scrollEnd(force){if(force||sc.scrollHeight-sc.scrollTop-sc.clientHeight<200)sc.scrollTop=sc.scrollHeight}
+function scrollEnd(force){if(force)sc.scrollTop=sc.scrollHeight}
+function toQuestion(){const u=[...$('#chat').querySelectorAll('.msg.u')].pop();if(u)sc.scrollTop=Math.max(0,u.offsetTop-12)}
 function throttle(f,ms){let t=0,q=0;return()=>{const n=Date.now();if(n-t>=ms){t=n;f()}else if(!q)q=setTimeout(()=>{q=0;t=Date.now();f()},ms-(n-t))}}
 
 function md(t){
@@ -127,7 +128,7 @@ function render(){
   });
   [...box.children].slice(-2).forEach(x=>x.classList.add('new'));
   showHist();
-  scrollEnd(true);
+  if(busy||cur.msgs[cur.msgs.length-1]?.live)toQuestion();else scrollEnd(true);
 }
 function fill(b,m,i){
   let h='';
@@ -220,7 +221,10 @@ function run(code){
   frame(doc);
   if(!$('#runner').classList.contains('open'))openL('#runner');
 }
-function view(src){$('#vwImg').src=src;openL('#viewer')}
+let vwList=[],vwI=0;
+function view(src){vwList=[...$('#chat').querySelectorAll('.pics img,.media img')].map(x=>x.src);vwI=Math.max(0,vwList.indexOf(src));if(!vwList.length)vwList=[src];vwShow();openL('#viewer')}
+function vwShow(){$('#vwImg').src=vwList[vwI];const n=vwList.length>1;$('#vwPrev').hidden=$('#vwNext').hidden=!n;$('#vwN').textContent=n?(vwI+1)+' / '+vwList.length:''}
+function vwGo(d){if(vwList.length<2)return;vwI=(vwI+d+vwList.length)%vwList.length;vwShow()}
 
 const LAYERS=['#plusSheet','#setSheet','#histSheet','#msgView','#papio','#mod','#runner','#voice','#viewer'];
 let lastFocus=null;
@@ -672,8 +676,8 @@ async function betterPrompt(p){
   return '';
 }
 // Avant de dessiner, MOUNS décide : vraie photo (personne réelle, lieu ou objet qui existe) ou création ?
-async function imagePlan(p){
-  const ask=`Demande d'image : « ${p} »\n\nRéponds uniquement avec un objet JSON :\n{"reel": true si la personne veut voir une vraie personne qui existe ou a existé (célébrité, artiste, sportif, personnage historique…) sans demander de dessin ni de style artistique, OU une vraie photo d'un lieu, monument, animal, objet ou œuvre réels (« vraie photo », « photo réelle », « trouve », « montre-moi ») ; false pour une création : scène imaginée, dessin, cartoon, manga, peinture, logo, affiche, montage, sujet général (« un fennec », « une voiture rouge »),\n"sujet": nom exact et complet du sujet réel à chercher dans Wikipédia (ex. « Tupac Shakur » pour 2pac), sinon "",\n"personne": true si le sujet est une personne réelle,\n"prompt": un prompt anglais très détaillé pour un générateur d'images (sujet précis, style, composition, cadrage, lumière, couleurs, ambiance, qualité), qui garde exactement l'idée et recopie tel quel tout texte à écrire dans l'image}`;
+async function imagePlan(p,ctx){
+  const ask=`${ctx?`Discussion juste avant (pour comprendre « ça », « lui », « la même »… ; le prompt doit décrire précisément ce qui est demandé) :\n${ctx}\n\n`:''}Demande d'image : « ${p} »\n\nRéponds uniquement avec un objet JSON :\n{"reel": true si la personne veut voir une vraie personne qui existe ou a existé (célébrité, artiste, sportif, personnage historique…) sans demander de dessin ni de style artistique, OU une vraie photo d'un lieu, monument, animal, objet ou œuvre réels (« vraie photo », « photo réelle », « trouve », « montre-moi ») ; false pour une création : scène imaginée, dessin, cartoon, manga, peinture, logo, affiche, montage, sujet général (« un fennec », « une voiture rouge »),\n"sujet": nom exact et complet du sujet réel à chercher dans Wikipédia (ex. « Tupac Shakur » pour 2pac), sinon "",\n"personne": true si le sujet est une personne réelle,\n"prompt": un prompt anglais très détaillé pour un générateur d'images (sujet précis, style, composition, cadrage, lumière, couleurs, ambiance, qualité), qui garde exactement l'idée et recopie tel quel tout texte à écrire dans l'image}`;
   const hint=/(vraies? photos?|photos? r[ée]elles?|images? r[ée]elles?|le vrai|la vraie|en vrai|trouve|cherche|montre)/i.test(p);
   try{
     const v=jsonOf(await quickAI('Tu réponds uniquement avec un objet JSON valide, sans texte autour.',ask));
@@ -784,11 +788,12 @@ const GARB=t=>{const n=(t.match(/[\p{Script=Han}\p{Script=Hangul}\p{Script=Hirag
 // --- Envoi ---
 // « Génère / trouve / montre-moi une image ou une photo de… » : MOUNS passe tout seul en mode Image pour ce message.
 const IMGASK=/^\s*(peux-tu |tu peux |stp |svp )?(g[ée]n[èe]re|cr[ée]e|dessine|fais|fait|imagine|trouve|cherche|montre|donne|envoie)(-moi| moi)? (une?|des|la|les|l'|l’|deux|trois|quelques) ?(vraies? |belles? |petites? )?(images?|photos?|dessins?|illustrations?|portraits?|logos?|affiches?|fonds? d.[ée]cran|wallpapers?)(?![\p{L}\d])/iu;
+const IMGASK2=/^\s*(dessine|imagine)\b|\b(g[ée]n[èe]rer?|cr[ée]er?|cr[ée]e|dessiner?|imaginer?|fais|fait|faire|refais|refaire|montrer?)[-\s]?(moi|nous)?\s.{0,40}?\b(images?|photos?|dessins?|illustrations?|logos?|affiches?|wallpapers?|fonds? d.[ée]cran|en image)(?![\p{L}\d])/iu;
 async function send(text,opts={}){LIVE="";
   if(busy){if(Date.now()-sentAt>900)stop();return}
   text=(text??inp.value).trim();
   if(!text&&!pending.length)return;
-  const m0=opts.voice?'voice':mode==='chat'&&!pending.length&&IMGASK.test(text)?'image':mode;
+  const m0=opts.voice?'voice':mode==='chat'&&!pending.length&&(IMGASK.test(text)||IMGASK2.test(text)&&!/^\s*(comment|pourquoi|explique|c.est quoi|qu.est|quels?|quelles?|est-ce|combien)\b/i.test(text))?'image':mode;
   if(S.brainOn==='local'&&(m0==='image'||m0==='video'||pending.length)){toast('Hors ligne, MOUNS fait seulement la discussion texte.');return}
   if(!opts.voice)inp.value='';
   const u={role:'user',text:text||'Regarde ce fichier.',mode:m0,files:pending};pending=[];renderFiles();autosize();
@@ -814,7 +819,7 @@ async function respond(opts={}){
     if(done){}
     else if(m0==='image'){
       a.wait='Je prépare ton image…';upd();
-      const plan=await imagePlan(u.text);
+      const ctx=cur.msgs.slice(0,-2).filter(x=>x.text&&!x.img).slice(-6).map(x=>(x.role==='user'?'Moi : ':'MOUNS : ')+x.text.slice(0,400)).join('\n'),plan=await imagePlan(u.text,ctx);
       if(plan.real){
         a.wait='📷 Je cherche de vraies photos…';upd();
         const sj=plan.subject,pics=await realPhotos(sj),more=`[Voir plus de vraies photos sur Google Images](${gimg(sj)})`,create=`Si tu veux plutôt une création, précise le style (ex. « dessin de ${sj} style manga »).`;
@@ -1110,6 +1115,9 @@ $('#rReload').onclick=()=>run(lastApp);
 $('#rSave').onclick=()=>dl(lastApp,'mouns-appli.html','text/html');
 $('#vwClose').onclick=closeL;
 $('#vwSave').onclick=()=>dl($('#vwImg').src,'mouns-image.png');
+$('#vwPrev').onclick=()=>vwGo(-1);$('#vwNext').onclick=()=>vwGo(1);
+{let x0=null;const v=$('#viewer');v.addEventListener('touchstart',e=>{x0=e.touches.length===1?e.touches[0].clientX:null},{passive:true});v.addEventListener('touchend',e=>{if(x0===null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>50)vwGo(dx<0?1:-1)},{passive:true});addEventListener('keydown',e=>{if(v.classList.contains('open')&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))vwGo(e.key==='ArrowLeft'?-1:1)})}
+$('#vwShare').onclick=async()=>{const src=$('#vwImg').src;try{const b=await (await fetch(src)).blob(),f=new File([b],'mouns-image.'+((b.type.split('/')[1]||'png').replace('jpeg','jpg')),{type:b.type||'image/png'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Image MOUNS'});return}}catch(e){if(e&&e.name==='AbortError')return}try{if(navigator.share&&/^https?:/.test(src)){await navigator.share({url:src,title:'Image MOUNS'});return}}catch(e){if(e&&e.name==='AbortError')return}try{await navigator.clipboard.writeText(src);toast('Lien de l’image copié.')}catch(e){toast('Partage impossible ici : utilise Télécharger.')}};
 $('#bLocal').onclick=()=>{$('#localInfo').textContent="Téléchargement… garde l'appli ouverte.";loadLocal().then(()=>{$('#localInfo').textContent='Cerveau hors ligne prêt. Touche le bouton du cerveau en haut pour basculer.'}).catch(e=>{$('#localInfo').textContent=e.message})};
 $('#bExport').onclick=()=>{
   const{key,groq,pol,...rest}=S;

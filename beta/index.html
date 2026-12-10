@@ -125,7 +125,7 @@
   <p class="hint">Un fichier avec tes conversations, ta mémoire et tes réglages, sans tes clés API. Garde-le en sécurité.</p>
   <button class="big red" id="bWipe">Effacer toutes les conversations</button>
   <p class="hint">Tes clés et tes conversations restent dans ce téléphone. Chaque message part seulement vers le service qui y répond : le serveur MOUNS (relais vers Pollinations), ou Google et Groq si tu les choisis. Ta clé personnelle ne quitte jamais le téléphone, sauf vers son propre service.</p>
-  <p class="hint">MOUNS AI v2.27 bêta · © 2026 Mounir Ouali</p>
+  <p class="hint">MOUNS AI v2.28 bêta · © 2026 Mounir Ouali</p>
 </div></div>
 
 <div id="callView" hidden><div id="kGrid"></div><video id="kLocal" autoplay playsinline muted></video><div class="cInfo"><img id="kAv" alt="" hidden><b id="kName"></b><span id="kState"></span><em id="kMsg" hidden></em></div><div class="cBtns"><button id="kMic" aria-label="Micro">🎤</button><button id="kSpk" aria-label="Haut-parleur">🔊</button><button id="kCam" aria-label="Caméra">📷</button><button id="kFlip" aria-label="Changer de caméra">🔄</button><button id="kChat" aria-label="Écrire">💬</button><button id="kAi" aria-label="Activer MOUNS dans l'appel"><img src="icon-192.png" alt=""></button><button id="kHang" class="no">Raccrocher</button><button id="kAcc" class="yes">Accepter</button></div></div>
@@ -149,7 +149,7 @@
   <div class="bar"><button class="tb" id="rClose">Fermer</button><span style="flex:1"></span><button class="tb" id="rReload">Relancer</button><button class="tb" id="rSave">Télécharger</button></div>
   <iframe id="frame" title="Appli créée par MOUNS" sandbox="allow-scripts allow-forms allow-modals allow-pointer-lock allow-popups allow-downloads" allow="fullscreen; autoplay; gamepad"></iframe>
 </div>
-<div id="viewer" role="dialog" aria-modal="true" aria-label="Image en grand"><img id="vwImg" alt="Image en grand"><div class="bar"><button class="tb" id="vwClose">Fermer</button><span style="flex:1"></span><button class="tb" id="vwSave">Télécharger</button></div></div>
+<div id="viewer" role="dialog" aria-modal="true" aria-label="Image en grand"><img id="vwImg" alt="Image en grand"><button class="vwnav" id="vwPrev" aria-label="Image précédente">‹</button><button class="vwnav" id="vwNext" aria-label="Image suivante">›</button><div class="bar"><button class="tb" id="vwClose">Fermer</button><span style="flex:1;text-align:center;color:#fff" id="vwN"></span><button class="tb" id="vwShare">Partager</button><button class="tb" id="vwSave">Télécharger</button></div></div>
 <div id="voice" role="dialog" aria-modal="true" aria-label="Mode vocal">
   <button id="vImg" aria-label="Reprendre ou couper la parole"><img src="icon-512.png" alt=""></button>
   <div id="vstate">Je t'écoute…</div>
