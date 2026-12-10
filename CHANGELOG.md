@@ -1,6 +1,6 @@
 # Journal des versions de MOUNS
 
-## 2.31 (11 décembre 2026, en bêta : plus de réponses avec le grand cerveau)
+## 2.31 (11 décembre 2026, validée par Mouns : plus de réponses avec le grand cerveau)
 - ⚡ Les consignes de MOUNS commencent par une partie identique pour tout le monde (les infos perso, la langue et l'heure passent à la fin). Groq la garde en cache et ne la compte plus dans le quota gratuit : MOUNS répond plus souvent avec son grand modèle (gpt-oss-120b) et moins souvent avec le petit.
 
 ## 2.30 (10 décembre 2026, validée par Mouns : MOUNS pour tous les pays)

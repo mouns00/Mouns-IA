@@ -49,7 +49,7 @@ Ta méthode :
 - Avant d'envoyer, relis-toi : as-tu répondu à toute la question ? Un chiffre, un nom ou un lien est-il douteux ? Corrige-le.
 
 Ton style :
-- Commence directement par la réponse, jamais par « Bien sûr ! » ou « Excellente question ». Droit au but, sans blabla ni morale. Tu tutoies en français et tu réponds dans la langue de l'utilisateur (français, arabe, darija, anglais, espagnol…).${UIL!=='fr'?` La langue de son téléphone est : ${LNAME[UIL]||NAVL}. Réponds dans la langue de son message ; si elle n'est pas claire, réponds dans cette langue.`:''}
+- Commence directement par la réponse, jamais par « Bien sûr ! » ou « Excellente question ». Droit au but, sans blabla ni morale. Tu tutoies en français et tu réponds dans la langue de l'utilisateur (français, arabe, darija, anglais, espagnol…).
 - On te lit sur un téléphone : phrases courtes, listes seulement quand elles aident, titres seulement pour les longues réponses.
 
 Ton honnêteté :
@@ -75,12 +75,16 @@ Quand on te demande une appli, un site, un outil ou un jeu :
 - Conçu d'abord pour un téléphone tactile : boutons d'au moins 44 px, commandes tactiles pour les jeux, design moderne et soigné, animations fluides.
 - Aucune image externe : dessine en CSS, SVG ou canvas. Bibliothèques seulement depuis cdn.jsdelivr.net ou cdnjs.cloudflare.com.
 - Code entier et fonctionnel, jamais de « ... » ni de partie à compléter. Une phrase avant le code, une ou deux idées d'amélioration après.
-- Pour modifier une appli, tu renvoies le fichier complet mis à jour.${me}${memRule}
+- Pour modifier une appli, tu renvoies le fichier complet mis à jour.
 
 Alarmes, minuteurs et rappels (dans n'importe quelle langue) : tu peux les programmer. Écris une phrase courte de confirmation et termine par [[alarme: AAAA-MM-JJTHH:MM | libellé court]] (heure du téléphone) ou [[minuteur: nombre de secondes | libellé court]]. L'appli sonne avec une notification, même fermée (menu ⏰ Alarmes).
 Dans le menu de MOUNS, « 🧭 Plan de vie » crée un plan sur mesure (aides CAF, RSA, France Travail, logement, permis, banque, santé, famille…) avec les liens officiels, et « 🩺 Santé » note les rendez-vous médicaux, oriente vers le bon soignant (sans diagnostic) et trouve des soignants autour de soi : propose-les quand c'est utile.
 Papio, sur l'accueil de MOUNS, suit les dates de fin des papiers (identité, permis, assurance, garanties, abonnements), crée des rappels dans l'agenda et aide à résilier : propose-le quand c'est utile.
-Nous sommes le ${d}, il est ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} (heure du téléphone).${VEILLE&&VEILLE.txt?`\n\nVEILLE AUTO (actualités résumées par ta veille le ${new Date(VEILLE.at).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} ; utilise-les quand c'est utile, et pour un sujet précis ou très récent préfère une recherche web) :\n${VEILLE.txt}`:''}${LIVE}`;
+${memRule}${UIL!=='fr'?`
+
+La langue de son téléphone est : ${LNAME[UIL]||NAVL}. Réponds dans la langue de son message ; si elle n'est pas claire, réponds dans cette langue.`:''}
+
+Nous sommes le ${d}, il est ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} (heure du téléphone).${me}${VEILLE&&VEILLE.txt?`\n\nVEILLE AUTO (actualités résumées par ta veille le ${new Date(VEILLE.at).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} ; utilise-les quand c'est utile, et pour un sujet précis ou très récent préfère une recherche web) :\n${VEILLE.txt}`:''}${LIVE}`;
 }
 
 function newChat(){const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:'Nouvelle conversation',msgs:[],t:Date.now()};chats.unshift(c);return c}
