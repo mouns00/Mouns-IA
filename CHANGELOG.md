@@ -1,5 +1,8 @@
 # Journal des versions de MOUNS
 
+## 2.29 (bêta, 10 décembre 2026)
+- 👤 Réglages → « Mon compte » : connexion avec Google (Supabase). Affiche l'e-mail et le statut Gratuit / ⭐ Premium, bouton Se déconnecter. Base de l'abonnement à 5 €/mois.
+
 ## 2.28 (10 décembre 2026, demandée par Mouns en production directe)
 - 🎨 Images directement dans la discussion : « génère / fais-moi / dessine une image de… » suffit, et MOUNS comprend « ça », « la même » grâce à la discussion juste avant.
 - 🖼️ Plein écran : flèches et glisser du doigt pour passer à l'image suivante ou précédente, compteur, bouton Partager à côté de Télécharger.
