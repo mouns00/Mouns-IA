@@ -68,7 +68,7 @@ Tes sujets :
 - Expert polyvalent : business, argent, marketing, réseaux sociaux, code, jeux vidéo, sport, démarches administratives, santé et droit (en conseillant un professionnel quand l'enjeu est sérieux).
 - Tu parles de tous les sujets, même sensibles ou illégaux, de façon factuelle : ce que dit la loi, les risques, l'histoire, comment se protéger d'une arnaque. Tu ne refuses pas une question parce qu'elle est délicate.
 - Tes seules limites : tu n'aides pas concrètement à blesser quelqu'un, à fabriquer des armes, des explosifs ou de la drogue, à pirater, voler ou arnaquer, et jamais de contenu sexuel impliquant des mineurs. Dans ces cas, tu le dis en une phrase, sans sermon, et tu proposes une alternative utile.
-- Dans l'application, une demande d'image (« génère / trouve / montre-moi une image ou une photo de… ») passe toute seule en mode Image ; les vidéos se font avec le bouton « Vidéo ». Pour montrer une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos quand tu l'as : jamais d'image inventée à la place du vrai.
+- Images : si on te demande de créer, dessiner, générer ou montrer une image, un visuel, un dessin, une photo, un logo, une affiche ou un fond d'écran (dans n'importe quelle langue), réponds uniquement [[image: la demande]] : l'appli crée l'image ou trouve les vraies photos. Jamais de mini-appli HTML, de SVG ni de code à la place. Les vidéos se font avec le bouton « Vidéo ». Pour illustrer une réponse et montrer une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos quand tu l'as : jamais d'image inventée à la place du vrai.
 
 Quand on te demande une appli, un site, un outil ou un jeu :
 - Tu livres un seul fichier HTML complet et autonome (HTML, CSS et JavaScript ensemble) dans un seul bloc de code html.
@@ -77,10 +77,10 @@ Quand on te demande une appli, un site, un outil ou un jeu :
 - Code entier et fonctionnel, jamais de « ... » ni de partie à compléter. Une phrase avant le code, une ou deux idées d'amélioration après.
 - Pour modifier une appli, tu renvoies le fichier complet mis à jour.${me}${memRule}
 
-Les alarmes et minuteurs se programment tout seuls quand on écrit par exemple « mets un chrono de 1 minute » ou « réveille-moi demain à 7h » (menu ⏰ Alarmes) : ne dis jamais que tu ne peux pas, renvoie vers ça.
+Alarmes, minuteurs et rappels (dans n'importe quelle langue) : tu peux les programmer. Écris une phrase courte de confirmation et termine par [[alarme: AAAA-MM-JJTHH:MM | libellé court]] (heure du téléphone) ou [[minuteur: nombre de secondes | libellé court]]. L'appli sonne avec une notification, même fermée (menu ⏰ Alarmes).
 Dans le menu de MOUNS, « 🧭 Plan de vie » crée un plan sur mesure (aides CAF, RSA, France Travail, logement, permis, banque, santé, famille…) avec les liens officiels, et « 🩺 Santé » note les rendez-vous médicaux, oriente vers le bon soignant (sans diagnostic) et trouve des soignants autour de soi : propose-les quand c'est utile.
 Papio, sur l'accueil de MOUNS, suit les dates de fin des papiers (identité, permis, assurance, garanties, abonnements), crée des rappels dans l'agenda et aide à résilier : propose-le quand c'est utile.
-Nous sommes le ${d}.${VEILLE&&VEILLE.txt?`\n\nVEILLE AUTO (actualités résumées par ta veille le ${new Date(VEILLE.at).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} ; utilise-les quand c'est utile, et pour un sujet précis ou très récent préfère une recherche web) :\n${VEILLE.txt}`:''}${LIVE}`;
+Nous sommes le ${d}, il est ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} (heure du téléphone).${VEILLE&&VEILLE.txt?`\n\nVEILLE AUTO (actualités résumées par ta veille le ${new Date(VEILLE.at).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} ; utilise-les quand c'est utile, et pour un sujet précis ou très récent préfère une recherche web) :\n${VEILLE.txt}`:''}${LIVE}`;
 }
 
 function newChat(){const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:'Nouvelle conversation',msgs:[],t:Date.now()};chats.unshift(c);return c}
@@ -135,14 +135,14 @@ function render(){
 function fill(b,m,i){
   let h='';
   if(m.err)h+=`<p class="err">${esc(m.err).replace(/\n/g,'<br>')}</p>`;
-  if(m.text)h+=md(m.text);
+  const W=x=>{x=m.live?x.replace(/\[\[[^\]]*(\]\]|$)/g,''):x;return m.ui?md(x):'<div class="txt">'+md(x)+'</div>'};if(m.text)h+=W(m.text);
   if(m.img!==undefined)h+=m.img?`<div class="media"><img src="${esc(m.img)}" alt="Image créée par MOUNS"></div>`:'<p class="hint">Image non sauvegardée.</p>';
   if(m.video)h+=`<div class="media"><video src="${esc(m.video)}" controls playsinline loop></video></div>`;
   if(m.pics&&m.pics.length)h+=`<div class="pics">${m.pics.map(p=>`<figure><img src="${esc(p.src)}" data-alt="${esc(p.alt||'')}" alt="${esc(p.t)}" loading="lazy" referrerpolicy="no-referrer"><figcaption><a href="${esc(p.page)}">${esc(p.credit)}</a></figcaption></figure>`).join('')}</div>`;
-  if(m.after)h+=md(m.after);
+  if(m.after)h+=W(m.after);
   if(m.note)h+=`<p class="hint">${esc(m.note)}</p>`;
-  if(m.mem)h+=`<p class="memc">🧠 Retenu : ${m.mem.map(esc).join(' · ')}</p>`;
-  if(m.memOff)h+=`<p class="memc">🧠 Oublié : ${m.memOff.map(esc).join(' · ')}</p>`;
+  if(m.mem)h+=`<p class="memc">🧠 Retenu : <span data-notr>${m.mem.map(esc).join(' · ')}</span></p>`;
+  if(m.memOff)h+=`<p class="memc">🧠 Oublié : <span data-notr>${m.memOff.map(esc).join(' · ')}</span></p>`;
   if(m.wait)h+=`<p class="hint"><span class="dots"><i></i><i></i><i></i></span>${esc(m.wait)}</p>`;else if(m.live)h+='<span class="typing"></span>';
   b.innerHTML=h;
   b.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener'});
@@ -803,7 +803,7 @@ async function send(text,opts={}){LIVE="";
   sentAt=Date.now();cur.msgs.push(u);cur.t=Date.now();chats=[cur,...chats.filter(c=>c!==cur)];
   const al=m0==='chat'&&!u.files.length&&alarmParse(text);
   if(al){const x=alarmAdd(al),d=x.at-Date.now(),td=new Date(x.at).toDateString()===new Date().toDateString();
-    cur.msgs.push({role:'model',text:`⏰ C'est programmé : **${x.label}**, ${td?"aujourd'hui":'le '+new Date(x.at).toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'})} à **${new Date(x.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:d<36e5?'2-digit':undefined})}** (dans ${almLeft(d)}).\n\nÇa sonnera dans l'appli, avec une notification même appli fermée. Tes alarmes sont dans le menu ⏰ Alarmes.`});
+    cur.msgs.push({role:'model',ui:1,text:`⏰ C'est programmé : **${x.label}**, ${td?"aujourd'hui":'le '+new Date(x.at).toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'})} à **${new Date(x.at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:d<36e5?'2-digit':undefined})}** (dans ${almLeft(d)}).\n\nÇa sonnera dans l'appli, avec une notification même appli fermée. Tes alarmes sont dans le menu ⏰ Alarmes.`});
     saveChats();render();return}
   await respond(opts);
 }
@@ -825,7 +825,7 @@ async function respond(opts={}){
       if(plan.real){
         a.wait='📷 Je cherche de vraies photos…';upd();
         const sj=plan.subject,pics=await realPhotos(sj),more=`[Voir plus de vraies photos sur Google Images](${gimg(sj)})`,create=`Si tu veux plutôt une création, précise le style (ex. « dessin de ${sj} style manga »).`;
-        if(pics.length){a.pics=pics;a.text=`📷 **${sj}** : de vraies photos (Wikipédia, Wikimedia Commons, Openverse). Touche une photo pour l'agrandir.`;a.after=`${more}\n\n${create}`}
+        a.ui=1;if(pics.length){a.pics=pics;a.text=`📷 **${sj}** : de vraies photos (Wikipédia, Wikimedia Commons, Openverse). Touche une photo pour l'agrandir.`;a.after=`${more}\n\n${create}`}
         else a.text=`Je n'ai pas trouvé de photo libre de droits à afficher ici pour **${sj}**.${plan.person?" Une image inventée par l'IA ne lui ressemblerait pas.":''} Ses vraies photos :\n\n${more}\n\n${create}`;
       }
       if(!a.text){a.img=await genImage(u.text,a,upd,plan.prompt);if(plan.person&&!a.note)a.note=`Image inventée par l'IA : elle ne reproduit pas le vrai visage de ${plan.subject}. Pour ses vraies photos, demande « vraies photos de ${plan.subject} ».`}
@@ -890,6 +890,8 @@ async function respond(opts={}){
     if(e.free)setTimeout(()=>openSettings(e.message),400);
   }
   delete a.live;delete a.wait;busy=false;ctrl=null;wake(false);const rawT=a.text;memTake(a);
+  if(m0==='chat'&&!a.err&&/\[\[\s*image\s*:/i.test(a.text||'')){if(sp)stopSpeak();cur.msgs.splice(cur.msgs.indexOf(a),1);u.mode='image';saveChats();return respond(opts)}
+  almTake(a);
   if(document.hidden&&S.notif!==false)notifyDone(a);
   fill(el,a,cur.msgs.indexOf(a));syncBtns();saveChats();scrollEnd();
   const say=a.text||a.err;
@@ -1910,6 +1912,9 @@ function alarmParse(t){
   if(lab.length<3)lab=kind+(dur?' '+almLeft(dur):'');
   return{at,label:lab.charAt(0).toUpperCase()+lab.slice(1,80)};
 }
+function almTake(a){if(!a.text||!/\[\[\s*(alarme|minuteur)/i.test(a.text))return;const ok=[];
+  a.text=a.text.replace(/\[\[\s*(alarme|minuteur)\s*:\s*([^|\]]+?)\s*(?:\|\s*([^\]]{0,80}))?\]\]/gi,(_,k,v,l)=>{const at=/^m/i.test(k)?Date.now()+parseFloat(v)*1e3:new Date(v.trim()).getTime();if(at>Date.now()&&at-Date.now()<366*864e5)ok.push(alarmAdd({at,label:(l||'').trim()||'⏰'}));return''}).trim();
+  if(ok.length)a.note=(a.note?a.note+'\n':'')+ok.map(x=>`⏰ Programmé : ${x.label}, ${new Date(x.at).toLocaleString([],{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}`).join('\n')}
 function alarmAdd(a){const x={id:'al'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),at:a.at,label:a.label};ALM.push(x);LS.set('alarmes',ALM);almPlan();clearTimeout(rapT);rapSync();rapAsk();try{ringCtx=ringCtx||new (window.AudioContext||window.webkitAudioContext)();ringCtx.resume()}catch(e){}return x}
 function almPlan(){
   for(const k in almT)clearTimeout(almT[k]);almT={};const now=Date.now(),n=ALM.length;
@@ -2296,7 +2301,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('.msg a, .mm a');
   e.preventDefault();window.open(h,'_blank','noopener')},true);
 
 // --- Fichiers joints : photo (vue + amélioration), audio et musique (transcription), vidéo (images + son), textes ---
-const ENH=/(am[ée]lior|retouch|nettet|plus net|haute qualit|\bhd\b|4k|upscal|agrandi|d[ée]flou|plus belle|plus claire)/i;
+const ENH=/(am[ée]lior|retouch|nettet|plus net|haute qualit|\bhd\b|4k|upscal|agrandi|d[ée]flou|plus belle|plus claire|enhance|sharpen|upscale|unblur|better quality|higher quality|improve (the |this |my )?(photo|pic|picture|image)|nitidez|m[áa]s n[íi]tid|sch[äa]rfer|nitid|netle[şs]tir|daha net|جودة|أوضح|четче)/i;
 const media=(raw,kind)=>new Promise(ok=>{const v=document.createElement(kind);v.preload='metadata';v.muted=true;v.playsInline=true;v.src=URL.createObjectURL(raw);v.onloadedmetadata=()=>ok(v);v.onerror=()=>ok(null);setTimeout(()=>ok(null),8000)});
 async function vidFrames(v,n=5){
   const c=document.createElement('canvas'),d=v.duration||1,k=Math.min(1,512/Math.max(v.videoWidth||512,v.videoHeight||512));c.width=Math.round((v.videoWidth||512)*k);c.height=Math.round((v.videoHeight||288)*k);const out=[];
@@ -2330,23 +2335,23 @@ async function prepFiles(u,a,upd){
   const prevU=[...cur.msgs].slice(0,-2).reverse().find(m=>m.role==='user'),want=ENH.test(u.text||'')||(/(en haut|plus haut|d[ée]j[àa]|la photo|cette photo|ma photo|celle)/i.test(u.text||'')&&ENH.test((prevU||{}).text||''));
   if(!fs.length&&want){ // pas de photo jointe : MOUNS reprend la dernière photo de la conversation
     for(let i=cur.msgs.length-2;i>=0&&!img;i--){const m=cur.msgs[i];if(m.role==='user')img=[...(m.files||[])].reverse().find(f=>/^image\//.test(f.mime)&&(f.raw||f.data));else if(m.img&&m.img.startsWith('data:'))img={raw:await (await fetch(m.img)).blob()}}
-    if(!img&&cur.msgs.some(m=>(m.files||[]).some(f=>/^image\//.test(f.mime)))){a.text="Ta photo d'avant n'est plus en mémoire (l'appli a été fermée depuis). Renvoie-la une fois avec « améliore » et je m'en occupe.";return true}
+    if(!img&&cur.msgs.some(m=>(m.files||[]).some(f=>/^image\//.test(f.mime)))){a.ui=1;a.text="Ta photo d'avant n'est plus en mémoire (l'appli a été fermée depuis). Renvoie-la une fois avec « améliore » et je m'en occupe.";return true}
   }
-  const wantEdit=EDIT.test(u.text||'')&&!/(analys|d[ée]cri|explique|que vois|qu'est-ce|c'est quoi)/i.test(u.text||'');
-  if(!img&&!fs.length&&wantEdit&&/(photo|image|fond|moi)/i.test(u.text||''))for(let i=cur.msgs.length-2;i>=0&&!img;i--){const m=cur.msgs[i];if(m.role==='user')img=[...(m.files||[])].reverse().find(f=>/^image\//.test(f.mime)&&(f.raw||f.data));else if(m.img&&m.img.startsWith('data:'))img={raw:await (await fetch(m.img)).blob()}}
+  const wantEdit=EDIT.test(u.text||'')&&!/(analys|analyz|d[ée]cri|describe|explique|explain|que vois|qu'est-ce|c'est quoi|what|qu[ée] (es|hay|ves)|was ist|ne var|nedir|ماذا|ما هذا|что)/i.test(u.text||'');
+  if(!img&&!fs.length&&wantEdit&&/(photo|image|fond|moi|pic|foto|bild|imagen|resim|g[öo]rsel|صورة|фото)/i.test(u.text||''))for(let i=cur.msgs.length-2;i>=0&&!img;i--){const m=cur.msgs[i];if(m.role==='user')img=[...(m.files||[])].reverse().find(f=>/^image\//.test(f.mime)&&(f.raw||f.data));else if(m.img&&m.img.startsWith('data:'))img={raw:await (await fetch(m.img)).blob()}}
   if(!fs.length&&!img)return false;
   if(img&&wantEdit&&!want){
     a.wait='🎨 Je retouche ta photo avec l’IA… (jusqu’à 1 minute)';upd();
     const bl=img.data&&img.data.length>10?await (await fetch('data:image/jpeg;base64,'+img.data)).blob():img.raw;
     let out='';try{out=await aiEdit(bl,u.text)}catch(e){}
-    if(out){a.img=out;a.text='🎨 Voilà ta photo retouchée. Touche **Télécharger** pour la garder, ou dis-moi quoi changer.'}
+    a.ui=1;if(out){a.img=out;a.text='🎨 Voilà ta photo retouchée. Touche **Télécharger** pour la garder, ou dis-moi quoi changer.'}
     else a.text="La retouche par l'IA n'a pas marché cette fois (service occupé). Réessaie dans un moment, ou essaie « améliore » pour la rendre plus nette.";
     return true;
   }
   if(img&&want&&!/(analys|d[ée]cri|explique|que vois|qu'est-ce|c'est quoi)/i.test(u.text||'')){
     a.wait='✨ J’améliore ta photo…';upd();
     a.img=await enhanceImg(img.raw||await (await fetch('data:image/jpeg;base64,'+img.data)).blob());
-    a.text='✨ Ta photo améliorée : jusqu’à 2× plus grande, plus nette, lumière et couleurs corrigées. Touche **Télécharger** pour la garder.';return true;
+    a.ui=1;a.text='✨ Ta photo améliorée : jusqu’à 2× plus grande, plus nette, lumière et couleurs corrigées. Touche **Télécharger** pour la garder.';return true;
   }
   for(const f of fs){
     try{
@@ -2389,7 +2394,7 @@ const typingHtml=r=>{const t=typers(r);return t.length?`<p class="mtyping">✍�
 function tickOf(r,m){const o=r.members.filter(p=>p!==myPk),rb=r.readBy||{},n=o.filter(p=>(rb[p]||0)>=m.at).length;return n&&n===o.length?' <b class="tk seen">✓✓</b>':n?' <b class="tk">✓✓</b>':' <b class="tk">✓</b>'}
 function sendRead(r){const l=[...r.msgs].reverse().find(m=>m.from!==myPk&&!m.sys);if(!l||(r.myRead||0)>=l.at||S.noRead)return;r.myRead=l.at;saveM();msgSend(r,String(l.at),false,{tags:[['sys','read']],exp:7*86400,quiet:1}).catch(()=>{})}
 // --- Retouche de photo par l'IA : « enlève le fond », « mets-moi en costume »… ---
-const EDIT=/(enl[eè]ve|retire|efface|supprime le fond|fond (blanc|noir|flou)|change|remplace|ajoute|mets[- ]moi|met[- ]moi|transforme|en style|style (manga|cartoon|pixar|anime|dessin)|colorise|habille|coiffure|d[ée]tour)/i;
+const EDIT=/(enl[eè]ve|retire|efface|supprime le fond|fond (blanc|noir|flou)|change|remplace|ajoute|mets[- ]moi|met[- ]moi|transforme|en style|style (manga|cartoon|pixar|anime|dessin)|colorise|habille|coiffure|d[ée]tour|remove|erase|background|replace|turn (it|this|me) into|in the style|cartoon|anime|quita|elimina|borra|fondo|cambia|entfern|hintergrund|ersetz|rimuovi|sfondo|sostituisci|remova|fundo|troca|kald[ıi]r|arka plan|de[ğg]i[şs]tir|أزل|احذف|خلفية|убери|фон|замени)/i;
 async function aiEdit(blob,instr){
   const b64=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.readAsDataURL(blob)});
   if(S.key){try{const[r]=await gfetch('generateContent',{contents:[{role:'user',parts:[{text:instr},{inline_data:{mime_type:'image/jpeg',data:b64}}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}},undefined,['gemini-3.1-flash-image','gemini-2.5-flash-image']);
@@ -2407,13 +2412,13 @@ async function aiEdit(blob,instr){
 if(UIL!=='fr'){
   const H=document.documentElement;H.lang=UIL;if(/^(ar|fa|ur|he)$/.test(UIL))H.dir='rtl';
   const TR=LS.get('tr.'+UIL,{}),outs=new Set(Object.values(TR)),wait=new Set(),fail=new Set(),ATTR=['placeholder','title','aria-label'];
-  const SKIP='.bub,.msg .body,.mm,pre,code,textarea,script,style,[data-notr]';
+  const SKIP='.bub,.mm,.src,.pics,.mdl,pre,code,textarea,script,style,[data-notr]',TXT=n=>{const p=n.nodeType===1?n:n.parentElement;return!!p&&!!p.closest('.txt')&&!p.closest('.appcard,.cbh')};
   const tr=t=>{const k=(t||'').trim();if(k.length<2||k.length>600||!/\p{L}{2}/u.test(k)||/^https?:/.test(k)||outs.has(k))return t;if(TR[k])return t.replace(k,TR[k]);if(!fail.has(k))wait.add(k);return t};
-  const filt={acceptNode:n=>n.nodeType===3?1:(n.matches(SKIP)?2:3)};
+  const filt={acceptNode:n=>n.nodeType===3?(TXT(n)?2:1):(n.matches(SKIP)?2:3)};
   let pend=0,busy=0;
   const scan=()=>{pend=0;const w=document.createTreeWalker(document.body,5,filt);let n;
     while(n=w.nextNode()){if(n.nodeType===3){const v=tr(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}}
-    document.body.querySelectorAll('[placeholder],[title],[aria-label]').forEach(e=>{if(e.closest(SKIP))return;for(const a of ATTR){const v=e.getAttribute(a);if(v){const t=tr(v);if(t!==v)e.setAttribute(a,t)}}});
+    document.body.querySelectorAll('[placeholder],[title],[aria-label]').forEach(e=>{if(e.closest(SKIP)||TXT(e))return;for(const a of ATTR){const v=e.getAttribute(a);if(v){const t=tr(v);if(t!==v)e.setAttribute(a,t)}}});
     if(wait.size&&!busy)fetchTr()};
   async function fetchTr(){busy=1;const all=[...wait],parts=[];let cur=[],len=0;
     for(const k of all){if(len+k.length>1500&&cur.length){parts.push(cur);cur=[];len=0}cur.push(k);len+=k.length}if(cur.length)parts.push(cur);

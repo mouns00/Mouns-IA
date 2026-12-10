@@ -1,6 +1,6 @@
 # Journal des versions de MOUNS
 
-## 2.30 (10 décembre 2026, en bêta : MOUNS pour tous les pays)
+## 2.30 (10 décembre 2026, validée par Mouns : MOUNS pour tous les pays)
 - 🎨 Images dans toutes les langues : « görsel hazırla », « hazme una imagen », « draw me… » créent une vraie image (avant, MOUNS faisait parfois une mini-appli HTML à la place).
 - ⏰ Alarmes et minuteurs dans toutes les langues : MOUNS les programme vraiment (avant, seulement en français).
 - ✨ Retouche photo comprise en anglais, espagnol, allemand, italien, portugais, turc, arabe et russe (« enhance », « quita el fondo », « arka planı kaldır »…).
