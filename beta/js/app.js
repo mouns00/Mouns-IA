@@ -1991,16 +1991,19 @@ async function veilleGet(){
 function veilleDraw(){const el=$('#veilleBox');if(!el)return;el.innerHTML=VEILLE&&VEILLE.txt?`<summary>📰 Ce que MOUNS a appris (${esc(new Date(VEILLE.at).toLocaleString('fr-FR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))})</summary><div class="hint" style="white-space:pre-wrap">${esc(VEILLE.txt)}</div>`:'<summary>📰 Ce que MOUNS a appris</summary><p class="hint">La veille arrive bientôt.</p>'}
 setTimeout(veilleGet,2000);setInterval(veilleGet,3600e3);
 async function pushSetup(){
+  // Appli Android : le jeton Firebase s'inscrit seul, même si les notifications du navigateur ne marchent pas.
+  const fcm=localStorage.getItem('mouns.fcm')||undefined,prefs={msg:S.nMsg!==false,call:S.nCall!==false,mute:Object.values(M.rooms||{}).filter(r=>r.mute).map(r=>r.id).slice(0,50)};let fok=false;
+  if(myPk&&fcm){const r=await fetchT(PUSH+'/sub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pk:myPk,fcm,prefs})},8000).catch(()=>null);fok=!!(r&&r.ok)}
   try{
     const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),solo=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
     S.pushWhy=ios&&!solo?"Sur iPhone, les appels n'arrivent appli fermée que si MOUNS est sur l'écran d'accueil : dans Safari, touche Partager ⬆️ puis « Sur l'écran d'accueil », et ouvre MOUNS depuis cette icône.":!('PushManager' in window)?'Ce navigateur ne reçoit pas les notifications.':Notification.permission==='denied'?'Notifications bloquées : autorise-les dans les réglages du téléphone (Applis → Chrome → Notifications).':Notification.permission!=='granted'?'Notifications pas encore autorisées.':'';
-    if(!myPk||S.pushWhy){S.pushOn=0;saveS();pushInfo();return}
+    if(!myPk||S.pushWhy){S.pushOn=fok?1:0;if(fok)S.pushWhy='';saveS();pushInfo();return}
     const reg=await navigator.serviceWorker.ready;
     let sub=await reg.pushManager.getSubscription();
     if(!sub){const k=(await (await fetchT(PUSH+'/key',{},8000)).json()).key,b=atob(k.replace(/-/g,'+').replace(/_/g,'/'));sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(b,c=>c.charCodeAt(0))})}
-    const r=await fetchT(PUSH+'/sub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pk:myPk,sub,fcm:localStorage.getItem('mouns.fcm')||undefined,prefs:{msg:S.nMsg!==false,call:S.nCall!==false,mute:Object.values(M.rooms||{}).filter(r=>r.mute).map(r=>r.id).slice(0,50)}})},8000);
+    const r=await fetchT(PUSH+'/sub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pk:myPk,sub,fcm,prefs})},8000);
     S.pushOn=r.ok?1:0;S.pushWhy=r.ok?'':'Le serveur de notifications ne répond pas.';saveS();pushInfo();
-  }catch(e){S.pushOn=0;S.pushWhy='Inscription aux notifications impossible ('+(e.message||e)+').';saveS();pushInfo()}
+  }catch(e){S.pushOn=fok?1:0;S.pushWhy=fok?'':'Inscription aux notifications impossible ('+(e.message||e)+').';saveS();pushInfo()}
 }
 function pushInfo(){const el=$('#sPush');if(!el)return;el.innerHTML=S.pushOn?'✅ Appels et messages reçus même appli fermée.':'❌ '+esc(S.pushWhy||'Appels appli fermée pas encore activés.')+' <button type="button" class="tb" id="sPushFix">Activer</button>';const f=$('#sPushFix');if(f)f.onclick=async()=>{if(window.Notification&&Notification.permission==='default')await Notification.requestPermission();if(!myPk)try{await loadNT();await msgStart()}catch(e){}await pushSetup();toast(S.pushOn?'Notifications activées ✅':'Toujours bloqué : '+(S.pushWhy||''))}}
 function pushNotify(room,type,extra={}){

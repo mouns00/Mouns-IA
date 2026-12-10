@@ -268,12 +268,14 @@ export default {
         return out({ ok: 1 });
       }
       if (path === '/sub') {
-        if (!/^[0-9a-f]{64}$/.test(x.pk) || !x.sub || !/^https:\/\//.test(x.sub.endpoint) || !x.sub.keys) return out({ err: 'invalide' }, 400);
+        // appli Android : un jeton Firebase seul suffit (sans notifications du navigateur)
+        const fcmId = /^[\w:-]{20,400}$/.test(x.fcm || '') ? x.fcm : undefined, web = x.sub && /^https:\/\//.test(x.sub.endpoint || '') && x.sub.keys;
+        if (!/^[0-9a-f]{64}$/.test(x.pk) || (!web && !fcmId)) return out({ err: 'invalide' }, 400);
         const prefs = x.prefs ? { msg: x.prefs.msg !== false, call: x.prefs.call !== false, mute: [].concat(x.prefs.mute || []).slice(0, 50).map(m => String(m).slice(0, 2000)) } : undefined;
         // un même compte peut avoir plusieurs appareils ou versions (appli, bêta, iPhone…) : on les garde tous (5 max)
-        const old = [].concat((await env.KV.get('sub:' + x.pk, 'json')) || []).filter(o => o && o.endpoint !== x.sub.endpoint);
-        const fcmId = /^[\w:-]{20,400}$/.test(x.fcm || '') ? x.fcm : undefined;
-        await env.KV.put('sub:' + x.pk, JSON.stringify([{ ...x.sub, prefs, fcmId }, ...old].slice(0, 5)), { expirationTtl: 60 * 86400 });
+        const ent = web ? { ...x.sub, prefs, fcmId } : { endpoint: 'fcm:' + fcmId, prefs, fcmId };
+        const old = [].concat((await env.KV.get('sub:' + x.pk, 'json')) || []).filter(o => o && o.endpoint !== ent.endpoint && !(fcmId && o.fcmId === fcmId));
+        await env.KV.put('sub:' + x.pk, JSON.stringify([ent, ...old].slice(0, 5)), { expirationTtl: 60 * 86400 });
         return out({ ok: 1 });
       }
       if (path === '/notify') {
@@ -287,6 +289,7 @@ export default {
           await Promise.all(subs.map(async s => {
             if (s.prefs && ((data.type === 'msg' && (!s.prefs.msg || (s.prefs.mute || []).includes(data.room))) || (data.type === 'missed' && !s.prefs.call))) return;
             if (s.fcmId && env.GOOGLE_SA && data.type !== 'msg') { await fcm(env, s.fcmId, data).catch(() => null); return; }
+            if (!/^https:\/\//.test(s.endpoint || '')) return;
             const r = await send(env, s, data, call || data.type === 'end' ? 30 : 86400).catch(() => null);
             if (r && (r.status === 404 || r.status === 410)) dead.add(s.endpoint);
           }));
