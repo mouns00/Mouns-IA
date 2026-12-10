@@ -1,5 +1,11 @@
 # Journal des versions de MOUNS
 
+## 2.30 (10 décembre 2026, en bêta : MOUNS pour tous les pays)
+- 🎨 Images dans toutes les langues : « görsel hazırla », « hazme una imagen », « draw me… » créent une vraie image (avant, MOUNS faisait parfois une mini-appli HTML à la place).
+- ⏰ Alarmes et minuteurs dans toutes les langues : MOUNS les programme vraiment (avant, seulement en français).
+- ✨ Retouche photo comprise en anglais, espagnol, allemand, italien, portugais, turc, arabe et russe (« enhance », « quita el fondo », « arka planı kaldır »…).
+- 🌍 Boutons et cartes des réponses traduits (Copier, Écouter, Partager, Télécharger, « Ton appli est prête », messages photo et alarme) ; les réponses de MOUNS restent dans la langue de l'utilisateur.
+
 ## 2.29 (10 décembre 2026, validée par Mouns : compte Google, Premium, appels façon WhatsApp)
 - 👤 Réglages → « Mon compte » : connexion avec Google (Supabase). Affiche l'e-mail et le statut Gratuit / ⭐ Premium, bouton Se déconnecter. Base de l'abonnement à 5 €/mois.
 - ⭐ Bouton « Passer Premium · 5 €/mois » (paiement Google Play, vérifié par le serveur MOUNS). Actif seulement dans l'appli Play Store, une fois l'abonnement créé dans la Play Console.

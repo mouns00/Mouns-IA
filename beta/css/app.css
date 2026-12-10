@@ -60,7 +60,7 @@ main{flex:1;overflow-y:auto;overscroll-behavior:contain}
 .bub .tag{display:block;font-size:12px;opacity:.8}
 .bub .chip{display:inline-block;margin:0 6px 6px 0;background:#0003;border-radius:8px;padding:2px 8px;font-size:12.5px}
 .body{overflow-wrap:anywhere;font-size:16.5px;line-height:1.62}
-.body>:first-child{margin-top:0}
+.body>:first-child,.txt>:first-child{margin-top:0}
 .body p{margin:.55em 0}
 .body strong{color:var(--ink)}
 .body ul,.body ol{padding-left:1.3em;margin:.5em 0}
