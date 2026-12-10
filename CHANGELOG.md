@@ -1,5 +1,10 @@
 # Journal des versions de MOUNS
 
+## 2.27 (10 décembre 2026, en bêta : bloquer et signaler)
+- 🚫 Bloquer un utilisateur depuis « Infos de la discussion » : plus de messages ni d'appels de sa part, ses anciens messages sont retirés.
+- ⚠️ Signaler un utilisateur : MOUNS prépare un e-mail à l'équipe avec la raison et ses 5 derniers messages, puis propose de le bloquer.
+- 🔓 Liste « Personnes bloquées » dans Mon profil, avec un bouton Débloquer.
+
 ## 2.26 (9 décembre 2026, validée par Mouns : MOUNS pense et agit comme Claude)
 - 🌐 Nouvel outil « chercher_web » : vraie recherche internet (titres, liens, extraits), puis lecture des meilleures pages pour vérifier.
 - 🧮 Nouvel outil « executer_code » : MOUNS calcule juste (maths, dates, pourcentages, conversions, stats) dans un bac à sable isolé, coupé après 5 s.
