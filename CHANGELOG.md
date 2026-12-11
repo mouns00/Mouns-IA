@@ -1,5 +1,11 @@
 # Journal des versions de MOUNS
 
+## 2.33 (11 décembre 2026, en bêta : MOUNS plus humain et attachant)
+- 😄 MOUNS a maintenant une vraie personnalité : chaleureux, drôle, petit fennec rusé 🦊, avec 1 à 3 emojis par réponse et une petite blague quand l'ambiance s'y prête.
+- 🎉 Il se réjouit de tes réussites, t'encourage et utilise ton prénom ; sur les sujets graves, zéro blague, ton doux.
+- 🔊 À l'oral : ton de pote, chaleureux avec une touche d'humour ; les emojis ne sont plus lus à voix haute.
+- 👥 Dans les groupes et les appels : MOUNS est plus complice, avec une petite vanne gentille quand ça colle.
+
 ## 2.32 (11 décembre 2026, validée par Mouns : le grand cerveau gardé pour les vraies questions)
 - 🧠 « Salut », « merci », « bonne nuit » ou un emoji seul (dans les langues courantes) passent par le petit modèle : le quota du grand modèle est gardé pour les vraies questions. « Ok » et « oui » restent sur le grand modèle, car ils demandent souvent une vraie réponse.
 

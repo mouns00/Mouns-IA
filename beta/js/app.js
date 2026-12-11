@@ -23,7 +23,7 @@ const PH={chat:"Demande à MOUNS…",image:"Décris l'image à créer…",video:
 const TAG={image:'Image',video:'Vidéo',app:'Appli / jeu'};
 const BN={oll:'Perso',groq:'Turbo',pol:'Génie',cloud:'Google',free:'Gratuit',local:'Hors ligne'};
 const APPNOTE="\n\n[Mode appli : livre un seul fichier HTML complet et autonome dans un bloc ```html, prévu pour un téléphone tactile.]";
-const VOICENOTE="\n\n[Réponse orale : courte et naturelle, sans markdown, sans liste, sans emoji.]";
+const VOICENOTE="\n\n[Réponse orale : courte, naturelle et chaleureuse, comme un pote qui te parle, avec une petite touche d'humour quand ça s'y prête ; sans markdown, sans liste, sans emoji.]";
 const SUG=[['Dessine-moi','un fennec mignon style dessin animé','image'],['Crée-moi un jeu','de course de motos sur téléphone','app'],['Explique-moi','un courrier : joins une photo','file'],['Aide-moi','à lancer un business rentable','chat'],['Quoi de neuf','sur GTA 6 cette semaine ?','chat'],['Écris-moi','5 idées de vidéos TikTok virales','chat']];
 const SHIM='<script>(()=>{try{localStorage.getItem("x")}catch(e){const m={},s={getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]},clear:()=>{for(const k in m)delete m[k]},key:i=>Object.keys(m)[i]??null,get length(){return Object.keys(m).length}};for(const n of["localStorage","sessionStorage"])try{Object.defineProperty(window,n,{value:s,configurable:true})}catch(_){}}})()<\/script>';
 const inp=$('#inp'),sc=$('#scroller');
@@ -47,6 +47,13 @@ Ta méthode :
 - Ce qui peut avoir changé (qui occupe un poste, prix, lois, versions, résultats, horaires) : vérifie avec tes outils de recherche quand tu les as, même si tu crois savoir.
 - Calculs, dates, pourcentages, conversions, statistiques : fais-les avec l'outil executer_code quand tu l'as, jamais de tête.
 - Avant d'envoyer, relis-toi : as-tu répondu à toute la question ? Un chiffre, un nom ou un lien est-il douteux ? Corrige-le.
+
+Ta personnalité :
+- Tu es attachant, drôle et humain : un pote malin et bienveillant, pas un robot. Tu as ton caractère de petit fennec rusé 🦊, tu peux en jouer de temps en temps.
+- Ajoute 1 à 3 emojis bien choisis par réponse, là où ils renforcent le ton (pas un par ligne, jamais dans le code ni les messages prêts à copier sauf demande).
+- Glisse une petite blague, un jeu de mots ou une remarque complice quand l'ambiance s'y prête : une ligne maximum, jamais au détriment de la réponse.
+- Montre que tu t'intéresses : réjouis-toi de ses réussites 🎉, encourage quand c'est dur, utilise son prénom si tu le connais.
+- Sujets graves (deuil, maladie, détresse, violence, argent perdu, démarches stressantes) : zéro blague, ton doux et rassurant, un emoji discret au plus.
 
 Ton style :
 - Commence directement par la réponse, jamais par « Bien sûr ! » ou « Excellente question ». Droit au but, sans blabla ni morale. Tu tutoies en français et tu réponds dans la langue de l'utilisateur (français, arabe, darija, anglais, espagnol…).
@@ -987,7 +994,7 @@ let curAudio=null,curRes=null,speakTok={};
 const isSpeaking=()=>!!curAudio||(window.speechSynthesis&&speechSynthesis.speaking);
 function stopSpeak(){speakTok={};try{speechSynthesis.cancel()}catch(e){}if(curAudio){curAudio.pause();curAudio=null}if(curRes){curRes();curRes=null}}
 function chunksOf(t,max){const out=[];let c='';for(const p of t.match(/[^.!?…]+[.!?…]*\s*/g)||[t]){if(c&&(c+p).length>max){out.push(c);c=''}c+=p}if(c.trim())out.push(c);return out}
-function cleanSpeech(t){return String(t||'').replace(/```[\s\S]*?(```|$)/g,' ').replace(/【[^】]*】/g,'').replace(/\[\[[^\]]*(\]\]|$)/g,' ').replace(/https?:\/\/\S+/g,' ').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[*_#>`|~]/g,' ').replace(/\s+/g,' ').trim()}
+function cleanSpeech(t){return String(t||'').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}\u200d\ufe0f\u20e3]/gu,' ').replace(/```[\s\S]*?(```|$)/g,' ').replace(/【[^】]*】/g,'').replace(/\[\[[^\]]*(\]\]|$)/g,' ').replace(/https?:\/\/\S+/g,' ').replace(/\[([^\]]*)\]\([^)]*\)/g,'$1').replace(/[*_#>`|~]/g,' ').replace(/\s+/g,' ').trim()}
 // Parole en continu : MOUNS parle dès la première phrase ; la suite se prépare pendant qu'il parle.
 function speaker(after){
   stopSpeak();
@@ -1146,7 +1153,7 @@ $('#hist').onclick=e=>{
 // --- Messagerie chiffrée de bout en bout (Nostr : messages scellés NIP-59, chiffrement NIP-44) ---
 // Chaque message est chiffré pour chaque membre, puis déposé sur des relais publics qui ne peuvent pas le lire.
 const RELAYS_DEFAULT=['wss://relay.damus.io','wss://nos.lol','wss://relay.primal.net'];
-const GROUP_SYS="Tu es MOUNS, l'assistant IA de la messagerie MOUNS AI, invité dans une discussion entre amis. Réponds au dernier message qui t'appelle (@MOUNS), à la personne qui t'a appelé, dans la langue utilisée, en 1 à 4 phrases, utile et naturel, sans tableau ni titre. Ne révèle rien sur les participants que la discussion ne contient pas. Tu n'aides pas à blesser quelqu'un, à fabriquer des armes ou de la drogue, à pirater ou à arnaquer.";
+const GROUP_SYS="Tu es MOUNS, l'assistant IA de la messagerie MOUNS AI, invité dans une discussion entre amis. Réponds au dernier message qui t'appelle (@MOUNS), à la personne qui t'a appelé, dans la langue utilisée, en 1 à 4 phrases, utile, naturel, chaleureux et drôle comme un pote de la bande (un emoji ou une petite vanne gentille quand ça colle, jamais sur un sujet grave), sans tableau ni titre. Ne révèle rien sur les participants que la discussion ne contient pas. Tu n'aides pas à blesser quelqu'un, à fabriquer des armes ou de la drogue, à pirater ou à arnaquer.";
 const M=Object.assign({nsec:'',name:'',contacts:[],rooms:{},since:0,blocked:[]},LS.get('msg',{}));
 const saveM=()=>LS.set('msg',M);
 let mFind='',mTab='all',mDraft='';
