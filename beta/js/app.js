@@ -388,13 +388,15 @@ async function askGroq(a,upd,signal,m0){
   let web=S.web,last;
   // Salut / merci / emoji seuls : le petit modèle suffit, le grand reste libre pour les vraies questions.
   const ut=((cur.msgs[cur.msgs.length-2]||{}).text||'').trim(),light=m0!=='app'&&!S.deep&&(LIGHT.test(ut)||/^[\p{Extended_Pictographic}\s\u200d\ufe0f]{1,12}$/u.test(ut));
-  for(const model of light?['openai/gpt-oss-20b','openai/gpt-oss-120b','qwen/qwen3.8-27b']:['openai/gpt-oss-120b','openai/gpt-oss-20b','qwen/qwen3.8-27b']){
+  for(const model of light?['openai/gpt-oss-20b','openai/gpt-oss-120b','qwen/qwen3.8-27b','relais']:['openai/gpt-oss-120b','openai/gpt-oss-20b','qwen/qwen3.8-27b','relais']){
+    if(model==='relais'&&S.groq)break;
     let waited=0;
     for(;;){
       const oss=model.startsWith('openai/'),body={model,messages:msgs,stream:true,...(relay?{max_tokens:m0==='app'?6000:1500}:{})};
       if(oss)body.reasoning_effort=S.deep?'high':m0==='app'?'medium':'low';else if(model.startsWith('qwen/'))body.reasoning_format='hidden';
       if(web&&oss&&S.groq)body.tools=[{type:'browser_search'}];
-      const r=await fetchT(S.groq?GROQ:TURBO,{method:'POST',headers:{'Content-Type':'application/json',...(S.groq?{Authorization:'Bearer '+S.groq}:{})},body:JSON.stringify(body),signal});
+      if(model==='relais')body.model='openai/gpt-oss-120b';
+      const r=await fetchT(S.groq?GROQ:model==='relais'?PUSH+'/chat':TURBO,{method:'POST',headers:{'Content-Type':'application/json',...(S.groq?{Authorization:'Bearer '+S.groq}:{})},body:JSON.stringify(body),signal});
       if(r.ok){
         await readSSE(r,j=>{
           const d=j.choices&&j.choices[0]&&j.choices[0].delta;if(!d)return;
@@ -404,7 +406,7 @@ async function askGroq(a,upd,signal,m0){
         });
         if(a.src){const seen=new Set();a.src=a.src.filter(x=>!seen.has(x.u)&&seen.add(x.u)).slice(0,8)}
         if(!a.text)throw new Error('Pas de réponse. Réessaie.');
-        a.model=model;return;
+        a.model=model==='relais'?'MOUNS':model;return;
       }
       last=await groqErr(r);
       // Quota Turbo de la minute plein : on patiente quelques secondes au lieu de passer au mode lent.
