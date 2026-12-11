@@ -132,8 +132,8 @@ s.onclick=function(){try{ctx=ctx||new A();ctx.resume().then(function(){if(!playe
   <label for="sLang">Langue de la voix</label>
   <select id="sLang"><option value="fr-FR">Français</option><option value="ar-DZ">العربية (الجزائر)</option><option value="en-US">English</option><option value="es-ES">Español</option><option value="de-DE">Deutsch</option><option value="it-IT">Italiano</option><option value="pt-PT">Português</option><option value="tr-TR">Türkçe</option></select>
   <label for="sVoice">Voix de MOUNS</label>
-  <div class="row2"><select id="sVoice"><option value="fr-FR-Soleil">Soleil (femme, naturelle)</option><option value="fr-FR-Harper">Harper (femme, posée)</option><option value="fr-FR-Marc">Marc (homme, naturel)</option><option value="fr-FR-Grant">Grant (homme, grave)</option><option value="browser">Voix du téléphone</option></select><button class="tb" id="bVoiceTest" type="button">Écouter</button></div>
-  <p class="hint">Les voix naturelles demandent Pollinations connecté. En arabe, MOUNS utilise la voix du téléphone.</p>
+  <div class="row2"><select id="sVoice"><option value="google">Naturelle (recommandée)</option><option value="grave">Grave</option><option value="browser">Voix du téléphone</option></select><button class="tb" id="bVoiceTest" type="button">Écouter</button></div>
+  <p class="hint">Les 3 voix sont gratuites et marchent pour tout le monde, dans toutes les langues (arabe compris).</p>
   <label class="check"><input type="checkbox" id="sRead"> Lire toutes les réponses à voix haute</label>
   <p class="hint" id="sPush"></p>
   <label class="check"><input type="checkbox" id="sNMsg"> 💬 Notifications des messages</label>
@@ -157,7 +157,7 @@ s.onclick=function(){try{ctx=ctx||new A();ctx.resume().then(function(){if(!playe
   <p class="hint">Un fichier avec tes conversations, ta mémoire et tes réglages, sans tes clés API. Garde-le en sécurité.</p>
   <button class="big red" id="bWipe">Effacer toutes les conversations</button>
   <p class="hint">Tes clés et tes conversations restent dans ce téléphone. Chaque message part seulement vers le service qui y répond : le serveur MOUNS (relais vers Pollinations), ou Google et Groq si tu les choisis. Ta clé personnelle ne quitte jamais le téléphone, sauf vers son propre service.</p>
-  <p class="hint">MOUNS AI v2.33 bêta · © 2026 Mounir Ouali</p>
+  <p class="hint">MOUNS AI v2.34 bêta · © 2026 Mounir Ouali</p>
 </div></div>
 
 <div id="callView" hidden><div id="kGrid"></div><video id="kLocal" autoplay playsinline muted></video><div class="cInfo"><img id="kAv" alt="" hidden><b id="kName"></b><span id="kState"></span><em id="kMsg" hidden></em></div><div class="cBtns"><button id="kMic" aria-label="Micro">🎤</button><button id="kSpk" aria-label="Haut-parleur">🔊</button><button id="kCam" aria-label="Caméra">📷</button><button id="kFlip" aria-label="Changer de caméra">🔄</button><button id="kChat" aria-label="Écrire">💬</button><button id="kAi" aria-label="Activer MOUNS dans l'appel"><img src="icon-192.png" alt=""></button><button id="kHang" class="no">Raccrocher</button><button id="kAcc" class="yes">Accepter</button></div></div>

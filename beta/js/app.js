@@ -5,7 +5,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const TWA=(()=>{try{if((document.referrer||'').startsWith('android-app://io.github.mouns00.mouns'))sessionStorage.setItem('mouns.twa','1');return sessionStorage.getItem('mouns.twa')==='1'}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mouns.'+k);return v?JSON.parse(v):d}catch(e){return d}},
   set(k,v){try{localStorage.setItem('mouns.'+k,JSON.stringify(v));return true}catch(e){return false}}};
-const S=Object.assign({key:'',groq:'',oll:'',ollKey:'',ollModel:'',pol:'',lang:'fr-FR',read:false,about:'',web:true,deep:false,brainOn:'cloud',localReady:false,theme:'auto',voice:'fr-FR-Soleil'},LS.get('settings',{}));
+const S=Object.assign({key:'',groq:'',oll:'',ollKey:'',ollModel:'',pol:'',lang:'fr-FR',read:false,about:'',web:true,deep:false,brainOn:'cloud',localReady:false,theme:'auto',voice:'google'},LS.get('settings',{}));
 if(S.brainOn==='local')S.brainOn='groq'; // mode hors ligne retiré
 // Langue : celle du téléphone par défaut (S.ui vide = automatique)
 const NAVL=(navigator.language||'fr-FR'),UIL=(S.ui||NAVL).slice(0,2).toLowerCase();
@@ -29,7 +29,7 @@ const SHIM='<script>(()=>{try{localStorage.getItem("x")}catch(e){const m={},s={g
 const inp=$('#inp'),sc=$('#scroller');
 
 let LIVE='',VEILLE=LS.get('veille',null);
-function sys(local){
+function sys(local,noVeille){
   const d=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   const facts=S.memOn!==false&&MEM.length?`\n\nTu te souviens de ces faits sur l'utilisateur (notés lors de conversations précédentes ; utilise-les seulement quand c'est utile) :\n${MEM.slice(-60).map(m=>'- '+m.t).join('\n')}`:'';
   const me=(S.about?`\n\nCe que tu sais sur l'utilisateur :\n${S.about}`:'')+facts;
@@ -91,7 +91,7 @@ ${memRule}${UIL!=='fr'?`
 
 La langue de son téléphone est : ${LNAME[UIL]||NAVL}. Réponds dans la langue de son message ; si elle n'est pas claire, réponds dans cette langue.`:''}
 
-Nous sommes le ${d}, il est ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} (heure du téléphone).${me}${VEILLE&&VEILLE.txt?`\n\nVEILLE AUTO (actualités résumées par ta veille le ${new Date(VEILLE.at).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} ; utilise-les quand c'est utile, et pour un sujet précis ou très récent préfère une recherche web) :\n${VEILLE.txt}`:''}${LIVE}`;
+Nous sommes le ${d}, il est ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} (heure du téléphone).${me}${!noVeille&&VEILLE&&VEILLE.txt?`\n\nVEILLE AUTO (actualités résumées par ta veille le ${new Date(VEILLE.at).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})} ; utilise-les quand c'est utile, et pour un sujet précis ou très récent préfère une recherche web) :\n${VEILLE.txt}`:''}${LIVE}`;
 }
 
 function newChat(){const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:'Nouvelle conversation',msgs:[],t:Date.now()};chats.unshift(c);return c}
@@ -466,7 +466,7 @@ async function askFree(a,upd,signal){
   }
 }
 // --- Recherche faite par MOUNS lui-même : outils gratuits, sans clé (OpenStreetMap, sites web, Wikipédia, Open-Meteo, actualités) ---
-const RSYS="\n\nRECHERCHE : tu as des outils (chercher_web, lire_page, chercher_lieu, wikipedia, meteo, actualites, photos, executer_code, chercher_conversations). Pour une question précise ou récente : chercher_web, puis lire_page sur le ou les 2 meilleurs résultats pour vérifier dans la vraie page. Plusieurs sujets = une recherche par sujet. Calcul, date, pourcentage = executer_code. « Tu te souviens… », « on avait parlé de… » = chercher_conversations. Sans lieu précisé, l'utilisateur est en France : cherche l'actu et la météo de France (ou de sa ville si tu la connais). Fais les recherches nécessaires, pas plus, puis réponds. Pour toute info réelle ou récente (horaires, adresse, téléphone, prix, météo, actualité, vérification), utilise-les toi-même avant de répondre ; ne demande jamais à l'utilisateur de vérifier à ta place. Pour un lieu : chercher_lieu, puis lire_page sur son site s'il en a un. Donne toutes les infos trouvées (adresse, horaires, téléphone, site, prix), clairement. Si un détail reste introuvable, dis précisément ce que tu as vérifié et donne le moyen le plus direct de l'obtenir (le numéro trouvé, par exemple). Pour voir une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos : les photos trouvées sont montrées avec ta réponse, ne recopie pas leurs liens.";
+const RSYS="\n\nRECHERCHE : météo sans ville précisée = appelle meteo avec ville vide (position du téléphone), ne demande pas la ville. Tu as des outils (chercher_web, lire_page, chercher_lieu, wikipedia, meteo, actualites, photos, executer_code, chercher_conversations). Pour une question précise ou récente : chercher_web, puis lire_page sur le ou les 2 meilleurs résultats pour vérifier dans la vraie page. Plusieurs sujets = une recherche par sujet. Calcul, date, pourcentage = executer_code. « Tu te souviens… », « on avait parlé de… » = chercher_conversations. Sans lieu précisé, l'utilisateur est en France : cherche l'actu et la météo de France (ou de sa ville si tu la connais). Fais les recherches nécessaires, pas plus, puis réponds. Pour toute info réelle ou récente (horaires, adresse, téléphone, prix, météo, actualité, vérification), utilise-les toi-même avant de répondre ; ne demande jamais à l'utilisateur de vérifier à ta place. Pour un lieu : chercher_lieu, puis lire_page sur son site s'il en a un. Donne toutes les infos trouvées (adresse, horaires, téléphone, site, prix), clairement. Si un détail reste introuvable, dis précisément ce que tu as vérifié et donne le moyen le plus direct de l'obtenir (le numéro trouvé, par exemple). Pour voir une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos : les photos trouvées sont montrées avec ta réponse, ne recopie pas leurs liens.";
 const NEEDWEB=t=>t.trim().split(/\s+/).length>=3&&!/\b(blagues?|po[èe]mes?|chansons?|devinettes?|raconte|histoire dr[ôo]le|calcule|traduis|reformule)\b/i.test(t)&&!/^(salut|bonjour|bonsoir|coucou|merci|ok|d.accord|cool|super|mdr|lol)\b|^(écris|ecris|rédige|redige|invente|imagine|traduis|corrige|résume|resume|reformule|code|crée|cree|fais (moi )?(un|une) (poème|histoire|blague|chanson|appli|jeu|site))/i.test(t.trim());
 const ASKWEB=/(?<![\p{L}\d])(horaires?|ouvert|ouvre|ouverture|ferm[ée]e?s?|fermeture|adresse|t[ée]l[ée]phone|num[ée]ro|o[uù] (se trouve|est|sont|trouver|acheter|manger|dormir)|pr[eè]s d|autour d|[àa] c[ôo]t[ée] d|itin[ée]raire|trajet|m[ée]t[ée]o|quel temps|temps (qu.il fait|fait-il|va-t-il faire|pr[ée]vu)|pleuvoir|pleut|pluie|neige|temp[ée]ratures?|canicule|actualit[ée]s?|news|infos? du jour|aujourd.hui|ce soir|demain|hier|ce week-?end|cette semaine|ce mois|en ce moment|actuel(le)?s?|actuellement|en direct|en temps r[ée]el|derni[eè]re?s?|r[ée]cente?s?|nouveaut[ée]s?|sortie|prix|tarifs?|co[uû]tent?|promos?|promotions?|v[ée]rifie|cherche|trouve|recherche|renseigne|r[ée]sultats?|scores?|matchs?|classement|programme|[ée]v[èée]nements?|concerts?|spectacles?|festivals?|agenda|restaurants?|restos?|caf[ée]s?|bars?|h[ôo]tels?|fermes?|mus[ée]es?|magasins?|boutiques?|supermarch[ée]s?|pharmacies?|m[ée]decins?|dentistes?|h[ôo]pital|urgences?|garages?|coiffeurs?|boulangeries?|parcs?|zoo|piscines?|cin[ée]mas?|plages?|gare|a[ée]roport|bus|trains?|tgv|tram|vols?|trafic|bouchons?|gr[eè]ves?|qui est|c.est qui|[àa] quelle heure|quand (ouvre|ferme|commence|sort|a lieu|est|joue)|bourse|cours d|taux|bitcoin|euros?|dollars?|[ée]lections?|sondages?|pr[ée]sident|ministres?|loi|d[ée]cret|population|distance|wikip[ée]dia|photos?|images?|[àa] quoi (il |elle |ils |elles |[çc]a )?ressemblen?t?|visages? d[eu]s?|montre(-moi)?)(?![\p{L}\d])|https?:\/\//iu;
 // Calculs et souvenirs : passent aussi par les outils (executer_code, chercher_conversations).
@@ -474,7 +474,7 @@ const TOOLASK=/\bcalcul|combien (de|d'|font|fait|ça fait)|pourcentage|\d\s*[-+*
 // Filet de sécurité : si un cerveau répond qu'il ne peut pas chercher, MOUNS fait la recherche lui-même.
 const NOWEB=/(n.ai pas (d.)?acc[eè]s|pas acc[eè]s (à|a) (internet|la m[ée]t[ée]o|des donn[ée]es|aux? (infos|informations|donn[ée]es))|en temps r[ée]el|ne (peux|suis) pas (en mesure de )?(consulter|v[ée]rifier|naviguer|chercher|acc[ée]der|me connecter|voir)|ne dispose pas d|mes (connaissances|donn[ée]es) (s.arr[eê]tent|datent|ne sont pas)|date de (coupure|mise à jour)|v[ée]rifie[rz]? (toi-m[eê]me|sur|aupr[eè]s)|consulte[rz]? (le site|un site|une appli|google|m[ée]t[ée]o)|cherche[rz]? .{0,20}(sur google|dans ton appli))/i;
 const fn=(name,description,props)=>({type:'function',function:{name,description,parameters:{type:'object',properties:Object.fromEntries(Object.entries(props).map(([k,v])=>[k,{type:'string',description:v}])),required:[Object.keys(props)[0]]}}});
-const TOOLS=[fn('chercher_web',"Recherche sur internet (comme Google) : renvoie titres, liens et extraits. Pour toute question précise, récente ou qui peut avoir changé.",{recherche:'Ce qu’il faut chercher, en quelques mots'}),fn('executer_code',"Exécute du JavaScript pour calculer juste : maths, dates, pourcentages, conversions, statistiques, tri de données. Affiche le résultat avec console.log ou return.",{code:'Code JavaScript complet'}),fn('chercher_conversations',"Cherche dans les anciennes conversations de l'utilisateur avec MOUNS (ce qui a été dit, décidé, créé).",{recherche:'Mots-clés à chercher'}),fn('chercher_lieu',"Trouve un lieu, commerce, restaurant, ferme, musée, administration… : adresse, horaires d'ouverture, téléphone, site web (OpenStreetMap).",{nom:'Nom du lieu',ville:'Ville ou région'}),fn('lire_page',"Lit le texte d'une page web : site officiel trouvé, article, page d'horaires…",{url:'Adresse complète https://…'}),fn('wikipedia','Cherche dans Wikipédia : personnes, lieux, histoire, sciences, œuvres…',{recherche:'Sujet à chercher'}),fn('meteo','Météo actuelle et des prochains jours pour une ville.',{ville:'Ville'}),fn('actualites',"Articles de presse récents (7 jours) sur un sujet : actualité, sport, sorties, prix…",{sujet:'Sujet en quelques mots'}),fn('photos',"Trouve de VRAIES photos (Wikipédia et Wikimedia Commons) d'une personne réelle, d'un lieu, d'un monument, d'un animal ou d'un objet qui existe. Donne le nom exact et complet (ex. « Tupac Shakur » pour 2pac).",{sujet:'Nom exact du sujet'})];
+const TOOLS=[fn('chercher_web',"Recherche sur internet (comme Google) : renvoie titres, liens et extraits. Pour toute question précise, récente ou qui peut avoir changé.",{recherche:'Ce qu’il faut chercher, en quelques mots'}),fn('executer_code',"Exécute du JavaScript pour calculer juste : maths, dates, pourcentages, conversions, statistiques, tri de données. Affiche le résultat avec console.log ou return.",{code:'Code JavaScript complet'}),fn('chercher_conversations',"Cherche dans les anciennes conversations de l'utilisateur avec MOUNS (ce qui a été dit, décidé, créé).",{recherche:'Mots-clés à chercher'}),fn('chercher_lieu',"Trouve un lieu, commerce, restaurant, ferme, musée, administration… : adresse, horaires d'ouverture, téléphone, site web (OpenStreetMap).",{nom:'Nom du lieu',ville:'Ville ou région'}),fn('lire_page',"Lit le texte d'une page web : site officiel trouvé, article, page d'horaires…",{url:'Adresse complète https://…'}),fn('wikipedia','Cherche dans Wikipédia : personnes, lieux, histoire, sciences, œuvres…',{recherche:'Sujet à chercher'}),fn('meteo','Météo actuelle et des prochains jours. Ville vide = position du téléphone de l’utilisateur.',{ville:'Ville (vide = là où est l’utilisateur)'}),fn('actualites',"Articles de presse récents (7 jours) sur un sujet : actualité, sport, sorties, prix…",{sujet:'Sujet en quelques mots'}),fn('photos',"Trouve de VRAIES photos (Wikipédia et Wikimedia Commons) d'une personne réelle, d'un lieu, d'un monument, d'un animal ou d'un objet qui existe. Donne le nom exact et complet (ex. « Tupac Shakur » pour 2pac).",{sujet:'Nom exact du sujet'})];
 const STEP={chercher_web:'🌐 Je cherche sur internet…',executer_code:'🧮 Je calcule…',chercher_conversations:'🗂️ Je relis nos anciennes conversations…',chercher_lieu:'🔎 Je cherche le lieu…',lire_page:'📄 Je lis le site…',wikipedia:'📚 Je consulte Wikipédia…',meteo:'🌤️ Je regarde la météo…',actualites:'📰 Je lis les actualités…',photos:'📷 Je cherche de vraies photos…'};
 const WMO=c=>c===0?'ciel dégagé':c<=3?'partiellement nuageux':c<=48?'brouillard':c<=57?'bruine':c<=67?'pluie':c<=77?'neige':c<=82?'averses':c<=86?'averses de neige':'orages';
 // --- Vraies photos : photo principale de l'article Wikipédia, puis Wikimedia Commons et Openverse (libres de droits, auteur et licence affichés) ---
@@ -562,7 +562,9 @@ async function runTool(n,x,src){
       return `${pg.title} : ${pg.extract}`;
     }
     if(n==='meteo'){
-      const g=await j(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(x.ville||'')}&count=1&language=fr`),c=g.results&&g.results[0];
+      const vi=String(x.ville||'').replace(/\b(ici|chez moi|ma ville|demain|aujourd.hui|ce soir|maintenant)\b/gi,'').trim();
+      let c=vi&&((await j(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(vi)}&count=1&language=fr`)).results||[])[0];
+      if(!c){const p=await herePos();if(p)c={latitude:p.lat,longitude:p.lon,name:'ta position'};else if(!vi)c=((await j('https://geocoding-api.open-meteo.com/v1/search?name=Paris&count=1&language=fr')).results||[])[0]}
       if(!c)return 'Ville introuvable.';
       const w=await j(`https://api.open-meteo.com/v1/forecast?latitude=${c.latitude}&longitude=${c.longitude}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=4`);
       src.push({t:'Open-Meteo',u:'https://open-meteo.com/'});
@@ -586,12 +588,15 @@ async function runTool(n,x,src){
   return 'Outil inconnu.';
 }
 // Conversation avec outils (format OpenAI) : le modèle cherche lui-même, puis répond.
+// Position du téléphone (demandée une fois, gardée 3 h) : météo et lieux « autour de moi » sans demander la ville.
+let POS=null;
+const herePos=()=>POS&&Date.now()-POS.t<3*36e5?Promise.resolve(POS):new Promise(ok=>{if(!navigator.geolocation)return ok(null);navigator.geolocation.getCurrentPosition(p=>ok(POS={lat:+p.coords.latitude.toFixed(3),lon:+p.coords.longitude.toFixed(3),t:Date.now()}),()=>ok(null),{timeout:6000,maximumAge:3*36e5})});
 const race=(p,ms,v)=>Promise.race([p,new Promise(ok=>setTimeout(()=>ok(v),Math.max(0,ms)))]);
 async function toolChat([url,h,model],msgs,signal,onStep,src){
   // Sur le serveur MOUNS, si un modèle est saturé (quota Groq de la minute), on continue avec le suivant sans perdre la recherche faite.
   const alt=url===PUSH+'/chat'?['openai/gpt-oss-20b','qwen/qwen3.8-27b']:[];
-  for(let i=0;i<8;i++){
-    const r=await fetchT(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({model,messages:msgs,tools:TOOLS,tool_choice:i<7?'auto':'none',max_tokens:3000,...(url===FREE?{seed:Math.floor(Math.random()*1e9)}:{})}),signal});
+  for(let i=0;i<6;i++){
+    const r=await fetchT(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({model,messages:msgs,tools:TOOLS,tool_choice:i<5?'auto':'none',max_tokens:3000,...(url===FREE?{seed:Math.floor(Math.random()*1e9)}:{})}),signal});
     if(r.status===400&&!msgs.retry&&/tool_use_failed/.test(await r.clone().text().catch(()=>''))){msgs.retry=1;i--;continue}
     if((r.status===429||r.status>=500)&&alt.length){model=alt.shift();i--;continue}
     if(!r.ok){const e=new Error(`Recherche impossible (${r.status}).`);e.status=r.status;throw e}
@@ -602,21 +607,22 @@ async function toolChat([url,h,model],msgs,signal,onStep,src){
       const cs=m.tool_calls.slice(0,4);if(onStep)onStep(STEP[cs[0].function.name]||'🔎 Je cherche…');
       // Les outils tournent en même temps (avant : l'un après l'autre).
       const out=await Promise.all(cs.map(c=>{let x={};try{x=JSON.parse(c.function.arguments||'{}')}catch(e){}return race(runTool(c.function.name,x,src).catch(()=>'Outil indisponible.'),7000,'Outil trop lent, ignoré.')}));
-      cs.forEach((c,k)=>msgs.push({role:'tool',tool_call_id:c.id,content:String(out[k]).slice(0,6000)}));
+      cs.forEach((c,k)=>msgs.push({role:'tool',tool_call_id:c.id,content:String(out[k]).slice(0,3500)}));
       continue;
     }
     return String(m.content||'').trim();
   }
   return '';
 }
-const researchers=()=>[S.pol&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-6.2-sol'],S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],!S.groq&&[PUSH+'/chat',{},'openai/gpt-oss-120b'],[FREE,{},'openai-fast']].filter(Boolean);
+const researchers=()=>[S.groq&&[GROQ,{Authorization:'Bearer '+S.groq},'openai/gpt-oss-120b'],!S.groq&&[PUSH+'/chat',{},'openai/gpt-oss-120b'],[FREE,{},'openai-fast'],polOK()&&[polURL('/v1/chat/completions'),polH(),'openai/gpt-6.2-sol']].filter(Boolean);
 const uniqSrc=l=>l.filter((x,i)=>l.findIndex(y=>y.u===x.u)===i).slice(0,6);
 // --- Génie : les meilleurs modèles via Pollinations (OpenAI-compatible) ---
 const POLC='https://gen.pollinations.ai/v1/chat/completions';
 // Serveur MOUNS (Cloudflare) : s'il est configuré, tout le monde a le Génie, les belles images et la voix naturelle sans rien faire.
 const SERVER_DEFAULT=window.MOUNS_NO_SERVER?'':'https://mouns.tupacshadow01.workers.dev';
 const srv=()=>String(S.server||SERVER_DEFAULT).replace(/\/+$/,'');
-const hasPol=()=>!!S.pol; // tout gratuit : le serveur payant n'est plus utilisé
+const polOK=()=>!!S.pol&&!(S.polOff>Date.now());
+const hasPol=()=>polOK(); // tout gratuit : le serveur payant n'est plus utilisé
 const polURL=p=>(S.pol?'https://gen.pollinations.ai':srv())+p;
 const polH=()=>S.pol?{Authorization:'Bearer '+S.pol}:{};
 // Pollinations refuse une demande si le solde ne couvre pas la plus longue réponse possible : MOUNS borne toujours la longueur.
@@ -848,10 +854,10 @@ async function respond(opts={}){
     else{
       a.wait=S.deep?'Je réfléchis en profondeur…':'Je réfléchis…';upd();
       const fresh=S.groq&&S.web&&!files&&m0==='chat'&&/\b(aujourd'hui|actualités?|news|derni(er|ère|ers|ères)|récents?|cette semaine|en ce moment|prix|cours|météo|scores?|résultats?)\b/i.test(u.text||'');
-      const usePol=!!S.pol&&S.brainOn!=='local'&&!fresh&&(m0==='app'||S.deep||(files&&!S.key)||HARD(u.text));
+      const usePol=polOK()&&S.brainOn!=='local'&&!fresh&&(m0==='app'||S.deep||(files&&!S.key)||HARD(u.text));
       const off=!navigator.onLine;let researched=false;
       const research=async()=>{
-        researched=true;const base=[{role:'system',content:sys()+RSYS},...contents(12).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))];
+        researched=true;const base=[{role:'system',content:sys(0,1)+RSYS},...contents(10).map(c=>({role:c.role==='model'?'assistant':'user',content:c.parts.map(p=>p.text||'').join('\n')||'…'}))];
         a.wait='🔎 Je cherche…';upd();
         const end=Date.now()+(S.deep?50000:30000); // recherche limitée (30 s, 50 s en profondeur), sinon réponse normale
         for(const pr of researchers()){
@@ -861,8 +867,8 @@ async function respond(opts={}){
         // Secours : MOUNS va chercher lui-même météo / actualités et les donne au cerveau.
         const q=u.text||'',src=[];let f='';
         try{
-          if(/m[ée]t[ée]o|quel temps|temps (qu.il fait|fait-il|va-t-il faire)|pleu|pluie|neige|temp[ée]rature|canicule/i.test(q)){
-            const v=(q.match(/(?:^|\s)(?:[àa]|sur|pour|de|du)\s+([A-Za-zÀ-ÿ' -]{2,40}?)(?:\s+(?:en direct|maintenant|aujourd.hui|demain|ce soir|cette semaine)|[?!.,]|$)/i)||[])[1]||S.city||'Paris';
+          if(/m[ée]t[ée]o|quel temps|temps (qu.il fait|fait-il|va-t-il faire)|fai(t|re) (beau|chaud|froid|moche)|soleil|parapluie|orage|vent|pleu|pluie|neige|temp[ée]rature|canicule/i.test(q)){
+            const v=((q.match(/(?:^|\s)(?:[àa]|sur|pour)\s+([A-Za-zÀ-ÿ' -]{2,40}?)(?:\s+(?:en direct|maintenant|aujourd.hui|demain|ce soir|cette semaine)|[?!.,]|$)/i)||[])[1]||S.city||'').replace(/^(demain|aujourd.hui|ce soir|maintenant)$/i,'');
             f+='\nMÉTÉO EN DIRECT : '+await runTool('meteo',{ville:v.trim()},src);
           }
           if(/actualit|news|infos? du jour|quoi de neuf|derni[eè]res? nouvelles/i.test(q))f+='\nACTUALITÉS RÉCENTES : '+await runTool('actualites',{sujet:q.replace(/donne|moi|les|des|actualit[ée]s?|news|infos?|du jour|en direct|stp|svp/gi,' ').trim()||'France'},src);
@@ -881,12 +887,12 @@ async function respond(opts={}){
       else{
         // Chaîne de secours : si un cerveau est surchargé ou en panne, MOUNS passe tout seul au suivant.
         const first=usePol?'pol':(S.brainOn==='groq'||S.brainOn==='pol'||fresh||!S.key)&&!files&&S.brainOn!=='oll'?'groq':S.brainOn==='cloud'&&!S.key?'free':S.brainOn;
-        const can={oll:!!S.oll&&!!S.ollModel&&!files,pol:!!S.pol,cloud:!!S.key,groq:!files,free:true},ASK={oll:askOll,pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
+        const can={oll:!!S.oll&&!!S.ollModel&&!files,pol:polOK(),cloud:!!S.key,groq:!files,free:true},ASK={oll:askOll,pol:askPol,cloud:askGemini,groq:askGroq,free:(x,y,z)=>askFree(x,y,z)};
         const chain=[first,'pol','cloud','groq','free'].filter((b,k,l)=>l.indexOf(b)===k&&can[b]);
         for(let k=0;k<chain.length;k++){
           try{await ASK[chain[k]](a,upd,ctrl.signal,m0);break}
           catch(e){
-            if(chain[k]==='pol'&&e.status===402&&!S.pol){S.polOff=Date.now()+30*60e3;saveS()}
+            if(chain[k]==='pol'&&(e.status===402||e.status===429||e.status===408)){S.polOff=Date.now()+30*60e3;saveS()}
             if(e.name==='AbortError'||a.text||k===chain.length-1)throw friendly(e);
             a.note=`${BN[chain[k]]} est occupé en ce moment : réponse via ${BN[chain[k+1]]}.`;a.wait='Je réfléchis…';upd();
           }
@@ -998,16 +1004,17 @@ function cleanSpeech(t){return String(t||'').replace(/[\p{Extended_Pictographic}
 // Parole en continu : MOUNS parle dès la première phrase ; la suite se prépare pendant qu'il parle.
 function speaker(after){
   stopSpeak();
-  const tok=speakTok,q=[],v=S.voice||'fr-FR-Soleil',nat=hasPol()&&v!=='browser',voice=S.lang==='fr-FR'?v:({'en-US':'en-US-Olivia','es-ES':'es-ES-Marta'})[S.lang]||v;
+  const tok=speakTok,q=[],v=VOICES.includes(S.voice)?S.voice:'google',gg=v==='google'&&navigator.onLine,nat=false,voice=v;
   let raw=0,done=false,run=false;
   const get=x=>fetch(polURL('/v1/audio/speech'),{method:'POST',headers:{'Content-Type':'application/json',...polH()},body:JSON.stringify({model:'microsoft/mai-voice-2.1',input:x,voice,response_format:'mp3'})}).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()});
-  const push=t=>{const it={t};if(nat&&!/[؀-ۿ]/.test(t)){it.p=get(t);it.p.catch(()=>{})}q.push(it)};
+  const push=t=>{const it={t};if(gg)it.u=gTTS(t);else if(nat&&!/[؀-ۿ]/.test(t)){it.p=get(t);it.p.catch(()=>{})}q.push(it)};
   async function pump(){
     if(run)return;run=true;
     while(tok===speakTok&&q.length){
       const it=q.shift();let blob=null;
       if(it.p)try{blob=await it.p}catch(e){}
       if(tok!==speakTok)break;
+      if(it.u){const au=new Audio(it.u);au.playbackRate=1.1;curAudio=au;const ok=await new Promise(res=>{curRes=()=>res(true);au.onended=()=>res(true);au.onerror=()=>res(false);au.play().catch(()=>res(false));setTimeout(()=>res(true),Math.max(15000,it.t.length*120))});curAudio=null;curRes=null;if(!ok&&tok===speakTok)await new Promise(res=>browserSpeak(it.t,res));continue}
       if(blob){const url=URL.createObjectURL(blob);curAudio=new Audio(url);if(callVoice)try{ringCtx=ringCtx||new AudioContext();const g=ringCtx.createGain();g.gain.value=2.2;ringCtx.createMediaElementSource(curAudio).connect(g).connect(ringCtx.destination)}catch(e){}await new Promise(res=>{curRes=res;curAudio.onended=curAudio.onerror=res;curAudio.play().catch(res);setTimeout(res,Math.max(15000,it.t.length*120))});URL.revokeObjectURL(url);curAudio=null;curRes=null}
       else await new Promise(res=>browserSpeak(it.t,res));
     }
@@ -1019,23 +1026,27 @@ function speaker(after){
     let s=String(text||'').slice(raw),take=0,n=0;
     if(end)take=s.length;
     else{const c=s.indexOf('[[');if(c>=0)s=s.slice(0,c);const min=raw?60:20,re=/[.!?…\n](?=\s)/g;let m;while((m=re.exec(s)))if(m.index+1>=min)take=m.index+1}
-    if(take){const t=cleanSpeech(s.slice(0,take));raw+=take;for(const c of chunksOf(t,380))if(c.trim()){push(c.trim());n++}}
+    if(take){const t=cleanSpeech(s.slice(0,take));raw+=take;for(const c of (gg?gChunks(t):chunksOf(t,380)))if(c.trim()){push(c.trim());n++}}
     if(end)done=true;pump();return n>0;
   }};
 }
 function speak(t,after){speaker(after).feed(t,true)}
+// Voix « Naturelle » : voix Google gratuite, toutes les langues, morceaux de 180 caractères max.
+const VOICES=['google','grave','browser'];
+const gTTS=t=>`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${/[؀-ۿ]/.test(t)?'ar':(UIL||(S.lang||'fr').slice(0,2))}&q=${encodeURIComponent(t)}`;
+function gChunks(t){const out=[];for(const c of chunksOf(t,180)){if(c.length<=180){out.push(c);continue}let b='';for(const w of c.split(/(?<=[,;:])\s+|\s+/)){if(b&&(b+' '+w).length>180){out.push(b);b=''}b=b?b+' '+w:w}if(b)out.push(b)}return out}
 function browserSpeak(clean,after){
   const syn=window.speechSynthesis;if(!syn){if(after)after();return}
   const lang=/[؀-ۿ]/.test(clean)?'ar':S.lang,l2=lang.slice(0,2),vs=syn.getVoices(),tok=speakTok;
   const v=vs.find(x=>x.lang.replace('_','-').startsWith(l2)&&/google/i.test(x.name))||vs.find(x=>x.lang.replace('_','-').startsWith(l2));
   const chunks=chunksOf(clean,220);let i=0;
-  let wd=0;const next=()=>{clearTimeout(wd);if(tok!==speakTok)return;if(i>=chunks.length){const f=after;after=null;if(f)f();return}const c=chunks[i++],u=new SpeechSynthesisUtterance(c);u.lang=v?v.lang:lang;if(v)u.voice=v;u.rate=1.05;let once=0;const go=()=>{if(once++)return;next()};u.onend=go;u.onerror=()=>{if(tok===speakTok){i=chunks.length;go()}};wd=setTimeout(()=>{try{syn.cancel()}catch(e){}go()},4000+c.length*110);syn.speak(u)};
+  let wd=0;const next=()=>{clearTimeout(wd);if(tok!==speakTok)return;if(i>=chunks.length){const f=after;after=null;if(f)f();return}const c=chunks[i++],u=new SpeechSynthesisUtterance(c);u.lang=v?v.lang:lang;if(v)u.voice=v;u.rate=1.05;if(S.voice==='grave'){u.pitch=0.6;u.rate=0.95}let once=0;const go=()=>{if(once++)return;next()};u.onend=go;u.onerror=()=>{if(tok===speakTok){i=chunks.length;go()}};wd=setTimeout(()=>{try{syn.cancel()}catch(e){}go()},4000+c.length*110);syn.speak(u)};
   next();
 }
 
 // --- Réglages et cerveaux ---
 function openSettings(msg){
-  pushInfo();$('#sTheme').value=S.theme||'auto';$('#sNotif').checked=!!S.notif;$('#sMem').checked=S.memOn!==false;memDraw();veilleDraw();$('#sVoice').value=S.voice||'fr-FR-Soleil';polInfo();$('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sOll').value=S.oll||'';$('#sOllKey').value=S.ollKey||'';$('#sOllModel').value=S.ollModel||'';$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sUi').value=S.ui||'';$('#sRead').checked=S.read;$('#sAbout').value=S.about;
+  pushInfo();$('#sTheme').value=S.theme||'auto';$('#sNotif').checked=!!S.notif;$('#sMem').checked=S.memOn!==false;memDraw();veilleDraw();$('#sVoice').value=VOICES.includes(S.voice)?S.voice:'google';polInfo();$('#sKey').value=S.key;$('#sGroq').value=S.groq;$('#sOll').value=S.oll||'';$('#sOllKey').value=S.ollKey||'';$('#sOllModel').value=S.ollModel||'';$('#sPol').value=S.pol;$('#sLang').value=S.lang;$('#sUi').value=S.ui||'';$('#sRead').checked=S.read;$('#sAbout').value=S.about;
   $('#setMsg').className='hint err';$('#setMsg').textContent=msg||'';$('#setMsg').hidden=!msg;
   $('#localInfo').textContent=engine?'Cerveau hors ligne prêt.':S.localReady?'Déjà téléchargé : il se recharge en quelques secondes.':'';
   ($('#histSheet').classList.contains('open')&&!wide()?switchL:openL)('#setSheet');
