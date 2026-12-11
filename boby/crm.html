@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Boby App espace coach</title>
+<meta name="claude:search" content="Exemple de module CRM pour l'appli d'un club de boxe thaï, côté coach : salle en 3D où les élèves badgés s'entraînent en direct au ring et aux sacs, fiches élèves avec cotisation, certificat médical, licence et grade, relances automatiques par message, et statistiques de présence et d'inscriptions. Style appli mobile sombre noir, rouge et or.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0e0e10;--ink:#f3f1ec;--mut:#a3a09a;--card:#1a1a1e;--line:#2a2a30;--r:#d7263d;--gold:#f2b134}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Barlow Condensed',Manrope,sans-serif;line-height:1.05;margin:0;letter-spacing:.01em}
+.w{max-width:1100px;margin:0 auto;padding:0 16px}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--r);padding:14px 0}header .w{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header h1{font-size:clamp(28px,6vw,40px)}header span{font-weight:700;font-size:14px;opacity:.9}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}nav .w{display:flex;gap:6px;overflow-x:auto;padding-block:8px}
+nav button{min-height:44px;flex:none;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:none;font-weight:700}
+nav button[aria-selected=true]{background:var(--gold);border-color:var(--gold);color:#111}
+.k{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin:14px 0}
+.k div{background:var(--card);border-radius:12px;padding:10px 12px}.k b{display:block;font-size:26px;line-height:1.1}.k span{font-size:13px;color:var(--mut)}.k .hot b{color:var(--gold)}
+.note{font-size:13px;color:var(--mut)}
+</style>
+<header><div class="w"><h1>BOBY APP · Espace coach</h1><a href="index.html" style="color:#fff;font-weight:700;min-height:44px;display:inline-flex;align-items:center">← Retour à Boby App</a></div></header>
+<nav><div class="w" role="tablist" id="tabs"><button role="tab" data-t="salle" aria-selected="true">Salle en direct</button><button role="tab" data-t="pointage">Pointage QR</button><button role="tab" data-t="eleves">Élèves</button><button role="tab" data-t="risque">Décrochage IA</button><button role="tab" data-t="relances">Relances auto</button><button role="tab" data-t="stats">Stats</button></div></nav>
+
+<style>
+#st{position:relative;height:min(60vh,520px);border-radius:14px;overflow:hidden;background:#1d1b1a;touch-action:none}#st canvas{display:block;width:100%;height:100%}
+.lb{position:absolute;left:0;top:0;background:#fff;color:#111;border-radius:7px;padding:2px 7px;font-size:11px;font-weight:700;white-space:nowrap;pointer-events:none}
+.lb.z{background:var(--gold)}
+.feed{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}.feed li{background:var(--card);border-radius:10px;padding:8px 12px;font-size:15px}.feed time{color:var(--mut);font-size:13px;margin-right:8px}
+</style>
+<main class="w">
+<section id="salle"><div class="k" id="k1"></div><div id="st"></div><p class="note">Touchez un élève pour ouvrir sa fiche. Élèves, chiffres et messages d'exemple.</p><h2 style="font-size:26px;margin-top:14px">Fil du club</h2><ul class="feed" id="feed"></ul></section>
+
+<style>
+.pq{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin:14px 0}
+.pc{background:var(--card);border-radius:16px;padding:18px;display:grid;gap:10px;justify-items:center;text-align:center}
+.pc h2{font-size:26px}.pc p{margin:0;color:var(--mut);font-size:15px}
+#qr{background:#fff;padding:14px;border-radius:12px;width:228px;height:228px;display:grid;place-items:center;color:#111;font-weight:800}
+#cd{font-weight:800;color:var(--gold)}
+.ph{width:min(260px,100%);min-height:330px;border:3px solid #333;border-radius:28px;padding:16px;background:#0b0b0c;display:grid;align-content:center;gap:10px}
+.ph .rs{border-radius:14px;padding:14px;display:grid;gap:4px}.ph .rs b{font-size:20px}.ph .ok{background:#24452f;color:#c6f2d2}.ph .wa{background:#4a3a14;color:#ffe1a1}.ph .er{background:#4a1d24;color:#ffc1ca}
+.big{min-height:48px;padding:0 20px;border-radius:24px;border:0;background:var(--gold);color:#111;font-weight:800}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0 20px}
+.cd{background:#fff;color:#111;border-radius:12px;padding:10px;display:grid;justify-items:center;gap:6px;border-top:6px solid var(--r)}.cd b{font-size:14px}.cd small{font-size:12px;color:#555}
+</style>
+<section id="pointage" hidden><div class="pq">
+<div class="pc"><h2>Écran à l'entrée</h2><p>Sur une vieille tablette ou un vieux téléphone posé à l'entrée.</p><div id="qr" aria-label="QR code de pointage du jour"></div><p>Nouveau code dans <span id="cd">30</span> s : une photo du code ne marche pas depuis chez soi.</p></div>
+<div class="pc"><h2>Ce que voit l'élève</h2><p>Il ouvre Boby App, touche « Pointer » et scanne l'écran.</p><div class="ph" id="ph"><p>En attente d'un scan…</p></div><button class="big" id="sim" type="button">Simuler un scan d'élève</button></div>
+</div><h2 style="font-size:26px">Cartes QR des enfants</h2><p class="note">Pour les petits sans téléphone : carte plastifiée scannée par le coach.</p><div class="cards" id="cards"></div></section>
+
+<style>
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.tools input,.tools select{min-height:44px;font:16px Manrope,sans-serif;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 12px;flex:1 1 160px}
+.list{display:grid;gap:8px}.row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:0;border-radius:12px;padding:10px 12px;text-align:left;width:100%}
+.av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#111}
+.row b{display:block}.row small{color:var(--mut)}
+.tg{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}.tg i{font-style:normal;font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;background:#24452f;color:#9be3b0}.tg i.r{background:#4a1d24;color:#ff9aa8}.tg i.o{background:#4a3a14;color:#ffd27a}
+</style>
+<section id="eleves" hidden><div class="k" id="k2"></div><div class="tools"><input id="q" type="search" placeholder="Rechercher un élève" aria-label="Rechercher un élève"><select id="f" aria-label="Filtrer"><option value="">Tous les élèves</option><option value="imp">Cotisation en retard</option><option value="cert">Certificat à renouveler</option><option value="abs">Absents depuis 2 semaines</option><option value="enf">Enfants et ados</option><option value="comp">Compétiteurs</option><option value="essai">Essais à convertir</option><option value="risk">Risque de départ</option></select></div><div class="list" id="list"></div></section>
+
+<style>
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;margin:14px 0}
+.rule{background:var(--card);border-radius:12px;padding:14px;display:grid;gap:6px}.rule b{font-size:17px}.rule p{margin:0;color:var(--mut);font-size:15px}.rule em{font-style:normal;background:#111;border-left:3px solid var(--gold);padding:8px 10px;font-size:14px;border-radius:6px}
+.sw{display:flex;align-items:center;justify-content:space-between;gap:10px}.sw button{min-height:44px;min-width:76px;border-radius:22px;border:0;font-weight:800;background:#24452f;color:#9be3b0}.sw button[aria-pressed=false]{background:#2a2a30;color:var(--mut)}
+</style>
+<style>
+.rk{display:grid;gap:10px;margin:14px 0}.rc{background:var(--card);border-radius:12px;padding:14px;display:grid;gap:8px;border-left:5px solid var(--gold)}.rc.h{border-left-color:var(--r)}
+.rc .top{display:flex;justify-content:space-between;align-items:center;gap:10px}.rc b{font-size:18px}.sc{font-weight:800;font-size:20px}
+.meter{height:8px;background:#2a2a30;border-radius:4px;overflow:hidden}.meter i{display:block;height:100%;background:var(--gold)}.rc.h .meter i{background:var(--r)}
+.rc p{margin:0;color:var(--mut);font-size:14px}.rc em{font-style:normal;background:#111;border-radius:8px;padding:8px 10px;font-size:14px}
+.rc button{justify-self:start;min-height:44px;padding:0 16px;border-radius:22px;border:0;font-weight:800;background:var(--gold);color:#111}.rc button:disabled{background:#24452f;color:#9be3b0}
+</style>
+<section id="risque" hidden><div class="k" id="k4"></div><p class="note">L'IA calcule chaque nuit un score de risque de départ à partir des absences, des présences du mois, des paiements, du certificat et des essais. Dans la salle 3D, un cercle orange ou rouge sous un élève signale un risque.</p><div class="rk" id="rk"></div></section>
+
+<section id="relances" hidden><div class="rules" id="rules"></div><h2 style="font-size:26px">Messages envoyés aujourd'hui</h2><ul class="feed" id="sent"></ul></section>
+
+<style>
+.bars{display:grid;gap:8px;margin:10px 0 22px}.bars div{display:grid;grid-template-columns:110px minmax(0,1fr) 54px;gap:10px;align-items:center;font-size:14px}.bars i{display:block;height:18px;border-radius:4px;background:var(--r)}.bars i.g{background:var(--gold)}.bars span:last-child{text-align:right;font-weight:700}
+</style>
+<section id="stats" hidden><div class="k" id="k3"></div><h2 style="font-size:26px">Présence par cours (moyenne)</h2><div class="bars" id="b1"></div><h2 style="font-size:26px">Inscriptions par mois</h2><div class="bars" id="b2"></div></section>
+</main>
+
+<style>
+#dlg{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:9;padding:8px}#dlg.on{display:flex}
+#sh{background:#17171a;border-radius:18px 18px 12px 12px;width:min(560px,100%);max-height:88vh;overflow:auto;padding:18px;position:relative}
+#sh h3{font-size:30px;padding-right:44px}#sh .t{color:var(--mut);margin-bottom:10px}
+#sh .g{display:grid;grid-template-columns:1fr 1fr;gap:8px}#sh .g div{background:var(--card);border-radius:10px;padding:8px 10px}#sh .g b{display:block}#sh .g span{font-size:12px;color:var(--mut)}
+#sh .act{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}#sh .act button{min-height:44px;padding:0 16px;border-radius:22px;border:0;font-weight:800;background:var(--gold);color:#111}#sh .act button.s{background:#2a2a30;color:var(--ink)}
+#sh .hist{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:4px;font-size:14px;color:var(--mut)}
+#cl{position:absolute;right:8px;top:8px;width:44px;height:44px;border:0;background:none;font-size:28px}
+</style>
+<div id="dlg"><div id="sh" role="dialog" aria-modal="true" aria-labelledby="sht"><button id="cl" aria-label="Fermer">×</button><div id="shc"></div></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.145.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.145.0/examples/js/controls/OrbitControls.js"></script>
+<script>{
+const $=i=>document.getElementById(i),R=a=>a[Math.floor(Math.random()*a.length)],rn=(a,b)=>a+Math.random()*(b-a),E=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const today=new Date(),fmt=d=>d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'}),add=n=>{const d=new Date(today);d.setDate(d.getDate()+n);return d};
+const FN=['Yanis','Inès','Karim','Sofia','Mehdi','Léa','Nassim','Clara','Rayan','Manon','Bilal','Emma','Adam','Lina','Hugo','Sarah','Ilyes','Chloé','Amine','Jade','Lucas','Nour','Théo','Maëlys','Samy','Louna','Walid','Anaïs','Ethan','Yasmine','Noah','Camille','Sami','Eva','Malik','Zoé','Liam','Rania','Enzo','Kenza'];
+const GR=['Blanc','Jaune','Orange','Vert','Bleu','Marron','Rouge','Noir'],GC=['#f3f1ec','#f2d33a','#f29c34','#4cc06b','#3d8bfd','#8b5a2b','#d7263d','#222'];
+const FO=[['Annuel',300],['Trimestre',100],['Mensuel',35]];
+const M=FN.map((n,i)=>{const kid=i%4==1,fo=R(FO),paid=Math.random()>.18,ce=Math.round(rn(-40,330)),ab=Math.random()<.15?Math.round(rn(15,40)):Math.round(rn(0,8)),essai=i%13==5,gi=kid?Math.floor(rn(0,3)):Math.floor(rn(0,8));
+ return{id:i,n:n+' '+String.fromCharCode(65+(i*7)%26)+'.',kid,age:kid?Math.round(rn(8,16)):Math.round(rn(17,42)),fo:essai?'Cours d\'essai':fo[0],px:fo[1],paid:essai||paid,late:paid?0:Math.round(rn(4,30)),cert:add(ce),lic:Math.random()>.08||essai,gi,ab,pres:Math.max(0,Math.round(rn(3,14)-ab/4)),comp:!kid&&Math.random()<.2,poids:kid?null:Math.round(rn(54,92)),essai,col:GC[gi],h:[]}});
+const flags=m=>{const t=[];if(m.essai)t.push(['o','Essai']);if(!m.paid)t.push(['r','Retard '+m.late+' j']);const d=(m.cert-today)/864e5;if(d<0)t.push(['r','Certif expiré']);else if(d<30)t.push(['o','Certif < 30 j']);if(!m.lic)t.push(['r','Licence manquante']);if(m.ab>=14)t.push(['o','Absent '+m.ab+' j']);if(m.comp)t.push(['','Compétiteur']);if(risk(m).s>=60)t.push(['r','Risque de départ']);if(!t.length)t.push(['','À jour']);return t};
+function risk(m){let s=0;const r=[];if(m.ab>=14){s+=Math.min(45,m.ab*1.5);r.push('absent depuis '+m.ab+' jours')}if(m.pres<6){s+=20;r.push('seulement '+m.pres+' cours ce mois')}if(!m.paid&&!m.essai){s+=20;r.push('cotisation en retard')}if((m.cert-today)/864e5<0){s+=10;r.push('certificat expiré')}if(m.essai){s+=25;r.push('essai pas encore transformé')}if(m.fo=='Mensuel')s+=5;return{s:Math.min(99,Math.round(s)),r}}
+const YV={Annuel:300,Trimestre:400,Mensuel:420};
+function advice(m){if(m.essai)return'Merci pour ton essai ! -20 % sur ton premier mois si tu t\'inscris cette semaine.';if(m.ab>=14)return'Salut '+m.n.split(' ')[0]+', on ne t\'a pas vu depuis '+m.ab+' jours. Viens jeudi 19h, on reprend en douceur 👊';if(!m.paid)return'On peut étaler ta cotisation en 3 fois si ça t\'aide, dis-nous.';return'Ton prochain objectif : le grade '+GR[Math.min(7,m.gi+1)]+'. Viens 2 fois par semaine et on y va ensemble.'}
+function riskView(){const L=M.map(m=>({m,...risk(m)})).filter(x=>x.s>=35).sort((a,b)=>b.s-a.s),hi=L.filter(x=>x.s>=60);
+ $('k4').innerHTML=card([[hi.length,'élèves à risque élevé',1],[L.length-hi.length,'à surveiller'],[hi.reduce((s,x)=>s+(YV[x.m.fo]||0),0)+' €','cotisations annuelles en jeu'],[M.filter(m=>m.saved).length,'élèves relancés']]);
+ $('rk').innerHTML=L.map(x=>'<div class="rc'+(x.s>=60?' h':'')+'"><div class="top"><b>'+E(x.m.n)+'</b><span class="sc">'+x.s+' %</span></div><div class="meter"><i style="width:'+x.s+'%"></i></div><p>Pourquoi : '+E(x.r.join(', '))+'</p><em>'+E(advice(x.m))+'</em><button data-id="'+x.m.id+'"'+(x.m.saved?' disabled>Message envoyé':'>Envoyer ce message')+'</button></div>').join('')||'<p class="note">Aucun élève à risque.</p>'}
+$('rk').onclick=e=>{const b=e.target.closest('button[data-id]');if(!b||b.disabled)return;const m=M[+b.dataset.id];m.saved=true;m.h.unshift('Message anti-départ envoyé · '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));sent('Anti-départ → '+m.n+' : « '+advice(m)+' »');riskView()};
+const feedEl=$('feed'),sentEl=$('sent');
+function log(el,t){const li=document.createElement('li'),tm=document.createElement('time');tm.textContent=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});li.append(tm,t);el.prepend(li);while(el.children.length>8)el.lastChild.remove()}
+const ev=t=>log(feedEl,t),sent=t=>log(sentEl,t);
+
+/* tabs */
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const x of $('tabs').children){const on=x==b;x.setAttribute('aria-selected',on);$(x.dataset.t).hidden=!on}if(b.dataset.t=='eleves')list();if(b.dataset.t=='stats')stats();if(b.dataset.t=='risque')riskView();size()};
+
+/* fiche */
+function fiche(id){const m=M[id],d=Math.round((m.cert-today)/864e5),c=$('shc');
+ c.innerHTML='<h3 id="sht"></h3><div class="t"></div><div class="tg" style="justify-content:flex-start;margin-bottom:10px">'+flags(m).map(([k,t])=>'<i class="'+k+'">'+E(t)+'</i>').join('')+'</div><div class="g">'+[
+ [m.fo+(m.essai?'':' · '+m.px+' €'),'formule'],[m.paid?'À jour':'En retard de '+m.late+' j','cotisation'],[fmt(m.cert)+(d<0?' (expiré)':''),'certificat médical'],[m.lic?'Validée':'Manquante','licence fédérale'],
+ [GR[m.gi],'grade (prajied)'],[m.pres+' cours','présences ce mois'],[m.ab?'Il y a '+m.ab+' j':'Aujourd\'hui','dernier passage'],[m.kid?'Parent : 06 •• •• •• ••':(m.poids+' kg'),m.kid?'contact':'poids']].map(([b,s])=>'<div><b>'+E(b)+'</b><span>'+E(s)+'</span></div>').join('')+'</div>'+
+ '<div class="act"><button data-a="msg">Envoyer un message</button>'+(m.paid?'':'<button data-a="pay">Marquer payé</button>')+(d<30?'<button data-a="cert" class="s">Demander le certificat</button>':'')+(m.essai?'<button data-a="ins">Inscrire</button>':'')+'<button data-a="pres" class="s">Pointer présent</button></div><ul class="hist"></ul>';
+ c.querySelector('h3').textContent=m.n;c.querySelector('.t').textContent=(m.kid?'Enfant / ado':'Adulte')+' · '+m.age+' ans'+(m.comp?' · compétiteur':'');
+ const h=c.querySelector('.hist');(m.h.length?m.h:['Inscrit au club · '+fmt(add(-Math.round(rn(30,700))))]).forEach(t=>{const li=document.createElement('li');li.textContent=t;h.append(li)});
+ c.querySelector('.act').onclick=e=>{const a=e.target.dataset.a;if(!a)return;const s=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  if(a=='pay'){m.paid=true;m.late=0;m.h.unshift('Paiement enregistré · '+s);ev(m.n+' : cotisation réglée')}
+  if(a=='msg'){m.h.unshift('Message envoyé · '+s);sent('Message à '+m.n+' : « Salut, on t\'attend au cours de ce soir ! »')}
+  if(a=='cert'){m.h.unshift('Demande de certificat envoyée · '+s);sent('À '+m.n+' : « Ton certificat médical arrive à échéance, envoie-le dans l\'appli. »')}
+  if(a=='ins'){m.essai=false;m.fo='Mensuel';m.px=35;m.paid=false;m.late=0;m.h.unshift('Inscrit après essai · '+s);ev(m.n+' s\'inscrit après son cours d\'essai')}
+  if(a=='pres'){m.ab=0;m.pres++;m.h.unshift('Présence pointée · '+s)}
+  fiche(id);list();kpis()};
+ $('dlg').classList.add('on');$('cl').focus()}
+$('cl').onclick=()=>$('dlg').classList.remove('on');$('dlg').onclick=e=>{if(e.target.id=='dlg')$('dlg').classList.remove('on')};
+addEventListener('keydown',e=>{if(e.key=='Escape')$('dlg').classList.remove('on')});
+
+/* liste */
+function match(m,f){const d=(m.cert-today)/864e5;return!f||(f=='imp'&&!m.paid)||(f=='cert'&&d<30)||(f=='abs'&&m.ab>=14)||(f=='enf'&&m.kid)||(f=='comp'&&m.comp)||(f=='essai'&&m.essai)||(f=='risk'&&risk(m).s>=60)}
+function list(){const q=$('q').value.toLowerCase(),f=$('f').value;$('list').innerHTML=M.filter(m=>m.n.toLowerCase().includes(q)&&match(m,f)).map(m=>'<button class="row" data-id="'+m.id+'"><span class="av" style="background:'+m.col+(m.gi==7?';color:#fff':'')+'">'+E(m.n[0])+'</span><span><b>'+E(m.n)+'</b><small>'+E(m.fo)+' · '+GR[m.gi]+'</small></span><span class="tg">'+flags(m).slice(0,2).map(([k,t])=>'<i class="'+k+'">'+E(t)+'</i>').join('')+'</span></button>').join('')||'<p class="note">Aucun élève ne correspond.</p>'}
+$('q').oninput=list;$('f').onchange=list;$('list').onclick=e=>{const b=e.target.closest('.row');if(b)fiche(+b.dataset.id)};
+
+/* kpis */
+const card=(a)=>a.map(([b,s,h])=>'<div'+(h?' class="hot"':'')+'><b>'+b+'</b><span>'+s+'</span></div>').join('');
+let here=0;
+function kpis(){const imp=M.filter(m=>!m.paid),ce=M.filter(m=>(m.cert-today)/864e5<30).length;
+ $('k1').innerHTML=card([[here,'élèves dans la salle',1],['19h00','prochain cours : adultes'],[14+'/20','places réservées'],[imp.length,'cotisations en retard']]);
+ $('k2').innerHTML=card([[152,'licenciés (exemple : 40 affichés)'],[imp.length,'cotisations en retard',1],[ce,'certificats à renouveler'],[M.filter(m=>m.essai).length,'essais à convertir']]);
+ $('k3').innerHTML=card([['4 380 €','cotisations encaissées ce trimestre',1],['86 %','élèves fidèles sur 1 an'],['11','présences moyennes / élève / mois'],[imp.reduce((s,m)=>s+m.px,0)+' €','montant en retard']])}
+
+/* relances */
+const RU=[['Cotisation en retard','3 jours après l\'échéance, puis tous les 7 jours.','Salut {prénom}, ta cotisation est en attente. Tu peux régler directement dans Boby App 👊'],
+ ['Certificat médical','30 jours avant expiration, rappel à J-7.','Ton certificat médical expire bientôt : envoie la photo dans l\'appli pour continuer à t\'entraîner.'],
+ ['Élève absent','Après 14 jours sans venir.','On ne t\'a pas vu depuis un moment ! Le cours de jeudi 19h t\'attend.'],
+ ['Cours d\'essai','Le lendemain de l\'essai.','Merci d\'être venu ! -20 % sur ton premier mois si tu t\'inscris cette semaine.'],
+ ['Parents des enfants','Veille du cours ou changement de planning.','Rappel : cours enfants demain 17h30. Pensez aux protège-tibias.'],
+ ['Pesée avant combat','7 jours avant le gala pour les compétiteurs.','Gala samedi : pesée vendredi 18h. Ton poids déclaré : {poids} kg.']];
+$('rules').innerHTML=RU.map(([t,w,m],i)=>'<div class="rule"><div class="sw"><b>'+t+'</b><button aria-pressed="true" data-i="'+i+'" aria-label="'+t+' activée">Activé</button></div><p>'+w+'</p><em>'+E(m)+'</em></div>').join('');
+$('rules').onclick=e=>{const b=e.target.closest('button');if(!b)return;const on=b.getAttribute('aria-pressed')!='true';b.setAttribute('aria-pressed',on);b.textContent=on?'Activé':'Désactivé'};
+const auto=()=>{const on=[...$('rules').querySelectorAll('button')].map(b=>b.getAttribute('aria-pressed')=='true'),m=R(M);
+ if(on[0]&&!m.paid)return sent('Relance cotisation → '+m.n);if(on[1]&&(m.cert-today)/864e5<30)return sent('Rappel certificat médical → '+m.n);if(on[2]&&m.ab>=14)return sent('« On t\'attend ! » → '+m.n);if(on[3]&&m.essai)return sent('Offre après essai → '+m.n);if(on[4]&&m.kid)return sent('Rappel cours enfants → parent de '+m.n)};
+for(let i=0;i<5;i++)auto();
+
+/* stats */
+function stats(){const C=[['Enfants mer.',17],['Ados ven.',12],['Adultes lun.',22],['Adultes jeu.',24],['Compétition',9],['Cardio box',15]],mx=24;
+ $('b1').innerHTML=C.map(([n,v])=>'<div><span>'+n+'</span><i style="width:'+v/mx*100+'%"></i><span>'+v+'</span></div>').join('');
+ const I=[['Sept.',31],['Oct.',14],['Nov.',9],['Déc.',6]];$('b2').innerHTML=I.map(([n,v])=>'<div><span>'+n+'</span><i class="g" style="width:'+v/31*100+'%"></i><span>'+v+'</span></div>').join('')}
+
+/* 3D */
+const T=THREE,st=$('st'),sc=new T.Scene();sc.background=new T.Color('#1d1b1a');
+const cam=new T.PerspectiveCamera(42,1,.5,300);cam.position.set(26,30,34);
+const rd=new T.WebGLRenderer({antialias:true});rd.setPixelRatio(Math.min(devicePixelRatio,2));rd.shadowMap.enabled=true;st.prepend(rd.domElement);
+const oc=new T.OrbitControls(cam,rd.domElement);oc.enableDamping=true;oc.maxPolarAngle=1.35;oc.minDistance=12;oc.maxDistance=80;oc.target.set(0,0,0);
+sc.add(new T.HemisphereLight('#fff7ea','#3a332c',.7));const L=new T.DirectionalLight('#fff',.7);L.position.set(10,30,15);L.castShadow=true;L.shadow.mapSize.set(1024,1024);Object.assign(L.shadow.camera,{left:-25,right:25,top:25,bottom:-25});sc.add(L);
+const mc={},MT=c=>mc[c]||(mc[c]=new T.MeshLambertMaterial({color:c}));
+function bx(w,h,d,c,x,z,y=0,p=sc){const m=new T.Mesh(new T.BoxGeometry(w,h,d),MT(c));m.position.set(x,y+h/2,z);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+function cy(r,h,c,x,z,y=0,p=sc){const m=new T.Mesh(new T.CylinderGeometry(r,r,h,14),MT(c));m.position.set(x,y+h/2,z);m.castShadow=true;p.add(m);return m}
+bx(36,.2,26,'#b98b5e',0,0,-.2);bx(36,8,.4,'#3a3330',0,-13);bx(.4,8,26,'#4a403a',-18,0);bx(.2,5,10,'#9fb7c4',-17.7,0,1.5);
+bx(14,.3,12,'#2b5aa8',8,5);bx(15,.05,13,'#d7263d',8,5,0);
+/* ring */
+bx(12,1.2,12,'#26262b',-6,-3);bx(11,.15,11,'#2b5aa8',-6,-3,1.2);
+for(const[x,z]of[[-11.5,-8.5],[-.5,-8.5],[-11.5,2.5],[-.5,2.5]])cy(.25,3.4,'#e8e8e8',x,z,1.2);
+[['#d7263d',2.2],['#f3f1ec',3],['#2b5aa8',3.8]].forEach(([c,y])=>{bx(11,.1,.1,c,-6,-8.5,y+.4);bx(11,.1,.1,c,-6,2.5,y+.4);bx(.1,.1,11,c,-11.5,-3,y+.4);bx(.1,.1,11,c,-.5,-3,y+.4)});
+/* sacs */
+const BAGS=[[4,-9],[8,-9],[12,-9],[4,-5],[8,-5],[12,-5]];BAGS.forEach(([x,z])=>{cy(.7,3.4,'#7a1220',x,z,1.6);cy(.05,1.6,'#888',x,z,5)});
+bx(3,2.2,1.2,'#333',15,10);const badge=bx(.6,1,.3,'#f2b134',13.3,11.6,.8);
+const spots=[...BAGS.map(([x,z])=>[x,z+1.4,'sac']),[-8,-4,'ring',1.35],[-4,-2,'ring',1.35],[5,4,'tapis'],[8,7,'tapis'],[11,4,'tapis'],[6,8,'tapis'],[10,8,'tapis']],used=new Set();
+const S=[],LB=[],pick=[];const door=[15,12];
+function spawn(mm){const free=spots.map((s,i)=>i).filter(i=>!used.has(i));if(!free.length)return;const si=R(free),m=mm||R(M.filter(m=>!S.some(s=>s.m==m)));if(!m)return;used.add(si);m.pres++;
+ const g=new T.Group(),bd=new T.Mesh(new T.CylinderGeometry(.35,.4,1.4,8),MT(R(['#d7263d','#111','#2b5aa8','#f2b134']))),hd=new T.Mesh(new T.SphereGeometry(.32,10,8),MT('#c99a73'));bd.position.y=.7;hd.position.y=1.65;bd.castShadow=hd.castShadow=true;
+ const gl=new T.Mesh(new T.SphereGeometry(.2,8,6),MT('#d7263d'));gl.position.set(.35,1.2,.3);g.add(bd,hd,gl);const rs=risk(m).s;if(rs>=35){const ri=new T.Mesh(new T.RingGeometry(.6,.85,24),new T.MeshBasicMaterial({color:rs>=60?'#d7263d':'#f29c34',side:T.DoubleSide}));ri.rotation.x=-Math.PI/2;ri.position.y=.06;g.add(ri)}g.position.set(door[0],0,door[1]);g.traverse(o=>o.userData.id=m.id);sc.add(g);pick.push(g);
+ const e=document.createElement('div');e.className='lb';e.textContent=m.n;st.append(e);const s={m,g,gl,e,si,sp:spots[si],st:'in',t:rn(25,60)};S.push(s);m.ab=0;here++;ev(m.n+' a badgé à l\'entrée'+(m.paid?'':' — cotisation en retard, rappel envoyé'));if(!m.paid)sent('Relance cotisation → '+m.n);kpis()}
+function leave(s){s.st='out';used.delete(s.si);ev(s.m.n+' quitte la salle')}
+const ck=new T.Clock();let tt=0,a=0;const tv=new T.Vector3();
+function loop(){const dt=Math.min(ck.getDelta(),.05);tt+=dt;
+ for(let i=S.length-1;i>=0;i--){const s=S[i],p=s.g.position,tg=s.st=='out'?door:s.sp,dx=tg[0]-p.x,dz=tg[1]-p.z,d=Math.hypot(dx,dz),y=s.st!='out'&&d<.1&&s.sp[3]?s.sp[3]:0;
+  if(d>.1){p.x+=dx/d*Math.min(d,4*dt);p.z+=dz/d*Math.min(d,4*dt);s.g.lookAt(tg[0],p.y,tg[1]);p.y=s.sp[3]&&s.st!='out'&&Math.hypot(p.x+6,p.z+3)<5.5?1.35:0}
+  else if(s.st=='out'){sc.remove(s.g);pick.splice(pick.indexOf(s.g),1);s.e.remove();S.splice(i,1);here--;kpis();continue}
+  else{p.y=y;if(s.sp[2]=='sac')s.g.lookAt(s.sp[0],p.y,s.sp[1]-1.4);s.gl.position.z=.3+Math.max(0,Math.sin(tt*9+i))*.5;if(s.sp[2]=='ring'){s.g.rotation.y+=dt*.8;p.y=1.35+Math.abs(Math.sin(tt*5+i))*.15}if((s.t-=dt)<0)leave(s)}
+  tv.copy(p).setY(p.y+2.4).project(cam);s.e.style.display=tv.z>1?'none':'';s.e.style.transform='translate('+((tv.x+1)/2*st.clientWidth)+'px,'+((1-tv.y)/2*st.clientHeight)+'px) translate(-50%,-100%)'}
+ badge.material=MT(Math.floor(tt*2)%2&&S.some(s=>Math.hypot(s.g.position.x-door[0],s.g.position.z-door[1])<1.5)?'#4cc06b':'#f2b134');
+ oc.update();rd.render(sc,cam);if((a+=dt)>3.2){a=0;if(S.length<9||Math.random()<.4)spawn();if(Math.random()<.5)auto()}requestAnimationFrame(loop)}
+function size(){const w=st.clientWidth,h=st.clientHeight;if(!w)return;rd.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(st);size();
+const rc=new T.Raycaster(),pt=new T.Vector2();let dn=null;rd.domElement.addEventListener('pointerdown',e=>dn=[e.clientX,e.clientY]);
+rd.domElement.addEventListener('pointerup',e=>{if(!dn||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>6)return;const r=rd.domElement.getBoundingClientRect();pt.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);rc.setFromCamera(pt,cam);const h=rc.intersectObjects(pick,true)[0];if(h)fiche(h.object.userData.id)});
+for(let i=0;i<6;i++)spawn();kpis();list();loop();
+/* pointage QR */
+const QR=(el,text,w)=>{el.textContent='';if(window.QRCode)new QRCode(el,{text,width:w,height:w,colorDark:'#111111',colorLight:'#ffffff'});else el.textContent=text};
+let left=30;const tok=()=>Math.random().toString(36).slice(2,8).toUpperCase(),newQR=()=>{left=30;QR($('qr'),'BOBYAPP:POINTAGE:'+tok()+':'+Date.now(),200)};newQR();
+setInterval(()=>{left--;if(left<=0)newQR();$('cd').textContent=left},1000);
+$('sim').onclick=()=>{const m=R(M.filter(m=>!S.some(s=>s.m==m))),ph=$('ph');if(!m)return;const d=(m.cert-today)/864e5;
+ let k='ok',t='Bon entraînement !';if(d<0){k='er';t='Certificat médical expiré : envoie-le dans l\'appli avant le prochain cours.'}else if(!m.paid){k='wa';t='Cotisation en retard de '+m.late+' j. Tu peux régler dans l\'appli.'}else if(m.essai){t='Bienvenue pour ton cours d\'essai !'}
+ if(S.length<spots.length)spawn(m);
+ ph.innerHTML='<div class="rs '+k+'"><span>Pointé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'</span><b></b><span class="m"></span></div><p></p>';
+ ph.querySelector('b').textContent='Salut '+m.n.split(' ')[0]+' 👊';ph.querySelector('.m').textContent=t;ph.querySelector('p').textContent='Grade '+GR[m.gi]+' · '+m.pres+' cours ce mois';
+ if(k!='ok'){sent('Alerte coach : '+m.n+' — '+(k=='er'?'certificat expiré':'cotisation en retard'))}kpis()};
+$('cards').innerHTML=M.filter(m=>m.kid).map(m=>'<div class="cd"><b>'+E(m.n)+'</b><div id="qc'+m.id+'"></div><small>Boby App · membre n°'+(1000+m.id)+'</small></div>').join('');
+M.filter(m=>m.kid).forEach(m=>QR($('qc'+m.id),'BOBYAPP:MEMBRE:'+(1000+m.id),96));
+}</script>
+</body></html>

@@ -364,6 +364,7 @@ dash(){const me=ME(),el=EL(),wait=D.docs.filter(d=>d.st==='attente'),late=el.fil
   fc={};el.forEach(e=>e.faib.forEach(f=>fc[f]=(fc[f]||0)+1));const ft=Object.entries(fc).sort((a,b)=>b[1]-a[1]).slice(0,5),fmax=ft.length?ft[0][1]:1,up=upcoming(),gala=up.find(e=>e.type==='Gala'),nx=occ(1,7)[0];
   const box=(n,l,go,col)=>`<div class="card statc" data-a="go2" data-id="${go}"><div class="stat" style="color:${n?col:'var(--ok)'}">${n}</div><div class="mut">${l}</div></div>`;
   return`<h2>Bonjour ${esc(me.nom)} 👋</h2>
+  <a class="card row" href="crm.html" style="text-decoration:none;color:inherit;border:2px solid var(--red)"><b style="font-size:28px">🏟️</b><div class="grow"><b>Salle 3D & CRM IA</b><div class="mut">Salle en direct, pointage QR, décrochage IA, relances auto</div></div><b>›</b></a>
   <div class="card hero"><div class="row"><div class="logo-badge"><img src="${LOGO}" alt=""></div><div><div class="mut">Boby Fight Club · saison ${SEA}</div><div class="count" style="font-size:46px">${el.length}</div><div style="font-weight:800">licenciés</div></div></div>
   <div class="minis"><div><b>${occ(0,6).length}</b>cours / semaine</div><div><b>${pm}</b>présences en 30 j</div><div><b>${avg} %</b>assiduité moyenne</div></div></div>
   <div class="g3">${box(wait.length,'papiers à valider','lic|liste|docs','var(--warn)')}${box(late.length,'cotisations en retard','lic|liste|late','var(--bad)')}${box(cert.length,'certificats à revoir','lic|liste|cert','var(--bad)')}</div>
