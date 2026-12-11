@@ -13,6 +13,7 @@ jobs:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       GROQ_KEY: ${{ secrets.GROQ_KEY }}
       GOOGLE_SA: ${{ secrets.GOOGLE_SA }}
+      MISTRAL_KEY: ${{ secrets.MISTRAL_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,3 +28,4 @@ jobs:
           wrangler deploy --keep-vars
           if [ -n "$GROQ_KEY" ]; then echo "$GROQ_KEY" | wrangler secret put GROQ_KEY; fi
           if [ -n "$GOOGLE_SA" ]; then echo "$GOOGLE_SA" | wrangler secret put GOOGLE_SA; fi
+          if [ -n "$MISTRAL_KEY" ]; then echo "$MISTRAL_KEY" | wrangler secret put MISTRAL_KEY; fi

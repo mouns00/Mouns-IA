@@ -4,6 +4,7 @@
 - 🧠 Quand le Génie (Pollinations) n'a plus de crédits, MOUNS le saute pendant 30 min au lieu de perdre du temps, et passe tout de suite au serveur MOUNS puis au mode gratuit avec recherche.
 - ⚡ Recherches plus légères (sans la veille, résultats plus courts, 6 étapes max) : le quota gratuit Groq tient bien plus longtemps, donc moins de réponses « bêtes ».
 - 🌤️ Météo : sans ville, MOUNS prend la position du téléphone au lieu de demander ; « il fait beau demain ? » est compris ; « météo de demain » ne cherche plus une ville appelée « demain ».
+- 🛟 Relais de secours : quand le quota gratuit Groq est plein, le serveur MOUNS passe à Mistral (gratuit, s'active dès que la clé MISTRAL_KEY est ajoutée dans GitHub).
 - 🔊 3 voix gratuites qui marchent pour tout le monde, dans toutes les langues : Naturelle (voix Google), Grave et Voix du téléphone.
 
 ## 2.33 (11 décembre 2026, en bêta : MOUNS plus humain et attachant)

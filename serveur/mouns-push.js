@@ -224,10 +224,20 @@ export default {
       const x = await req.json();
       if (path === '/chat') {
         // Recherche de MOUNS pour ceux qui n'ont pas de clé : Groq avec les outils (météo, lieux, Wikipédia, actu…).
-        if (!env.GROQ_KEY) return out({ err: 'pas de clé' }, 501);
+        if (!env.GROQ_KEY && !env.MISTRAL_KEY) return out({ err: 'pas de clé' }, 501);
         const body = { model: CHAT_MODELS.includes(x.model) ? x.model : CHAT_MODELS[0], messages: [].concat(x.messages || []).slice(-40), max_tokens: Math.min(+x.max_tokens || 3000, 6000) };
         for (const k of ['tools', 'tool_choice', 'stream', 'reasoning_effort', 'reasoning_format', 'temperature', 'seed']) if (x[k] !== undefined) body[k] = x[k];
-        const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        let r = env.GROQ_KEY ? await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) : null;
+        // Groq saturé (quota gratuit) : relais Mistral gratuit (clé MISTRAL_KEY), pour que MOUNS réponde toujours.
+        if ((!r || r.status === 429 || r.status >= 500) && env.MISTRAL_KEY) {
+          const id9 = i => (String(i || '').replace(/[^a-zA-Z0-9]/g, '') + '000000000').slice(-9);
+          const mb = { messages: body.messages.map(m => ({ role: m.role, content: m.content ?? '', ...(m.tool_calls ? { tool_calls: m.tool_calls.map(c => ({ ...c, id: id9(c.id) })) } : {}), ...(m.tool_call_id ? { tool_call_id: id9(m.tool_call_id) } : {}) })), max_tokens: body.max_tokens };
+          for (const k of ['tools', 'tool_choice', 'stream', 'temperature']) if (body[k] !== undefined) mb[k] = body[k];
+          for (const model of ['mistral-medium-latest', 'mistral-small-latest']) {
+            const r2 = await fetch('https://api.mistral.ai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.MISTRAL_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ ...mb, model }) });
+            if (r2.ok || !r) { r = r2; if (r2.ok) break; }
+          }
+        }
         return new Response(r.body, { status: r.status, headers: { ...cors, 'Content-Type': r.headers.get('Content-Type') || 'application/json' } });
       }
       if (path === '/vision') {
