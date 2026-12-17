@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 2.32.1 / 2.34.1 (17 décembre 2026, correctif Google Play)
+- 🚫 Images : MOUNS refuse toute demande de nudité ou de contenu sexuel, et le filtre « safe » de Pollinations est activé partout.
+- ⚠️ Nouveau bouton « Signaler » sous chaque réponse de MOUNS : l'image est masquée et le signalement part par e-mail.
+
 ## 2.34 (11 décembre 2026, en bêta : MOUNS plus fiable et 3 voix qui marchent)
 - 🧠 Quand le Génie (Pollinations) n'a plus de crédits, MOUNS le saute pendant 30 min au lieu de perdre du temps, et passe tout de suite au serveur MOUNS puis au mode gratuit avec recherche.
 - ⚡ Recherches plus légères (sans la veille, résultats plus courts, 6 étapes max) : le quota gratuit Groq tient bien plus longtemps, donc moins de réponses « bêtes ».

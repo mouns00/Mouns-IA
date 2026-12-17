@@ -164,8 +164,8 @@ function fill(b,m,i){
   if(m.src&&m.src.length){const s=document.createElement('div');s.className='src';s.innerHTML=m.src.map(x=>`<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a>`).join('');b.appendChild(s)}
   if(m.sugg){const host=document.createElement('div');host.className='gs';const r=host.attachShadow({mode:'open'});r.innerHTML=m.sugg;r.querySelectorAll('a').forEach(a=>{a.target='_blank';a.rel='noopener'});b.appendChild(host)}
   const act=document.createElement('div');act.className='mact';
-  act.innerHTML=(m.text?'<button data-a="copy">Copier</button><button data-a="say">Écouter</button>':'')+(m.text||m.img?'<button data-a="share">Partager</button>':'')+(m.text&&m.role!=='user'?'<button data-a="pdf">PDF</button>':'')+(m.cut&&i===cur.msgs.length-1?'<button data-a="cont">Continuer</button>':'')+(m.img?'<button data-a="dl">Télécharger</button>':'')+(i===cur.msgs.length-1?'<button data-a="redo">Refaire</button>':'')+'<button data-a="del" aria-label="Supprimer">🗑️</button>'+(m.model?`<span class="mdl">${esc(String(m.model).replace(/^[\w-]+\//,''))}</span>`:'');
-  act.onclick=e=>{const a=e.target.dataset.a;if(a==='copy')copy(m.text,e.target);else if(a==='say')speak(m.text);else if(a==='dl')dl(m.img,'mouns-image.png');else if(a==='redo')redo();else if(a==='share')shareMsg(m,e.target);else if(a==='pdf')toPdf('MOUNS AI',md(m.text)+(m.src&&m.src.length?'<p><b>Sources :</b> '+m.src.map(x=>`<a href="${esc(x.u)}">${esc(x.t)}</a>`).join(' · ')+'</p>':''));else if(a==='del'){if(busy||!confirm('Supprimer ce message (et ta question) ?'))return;cur.msgs.splice(i>0&&cur.msgs[i-1].role==='user'?i-1:i,i>0&&cur.msgs[i-1].role==='user'?2:1);saveChats();render()}else if(a==='cont')send("Continue exactement où ta réponse s'est arrêtée, sans répéter le début.")};
+  act.innerHTML=(m.text?'<button data-a="copy">Copier</button><button data-a="say">Écouter</button>':'')+(m.text||m.img?'<button data-a="share">Partager</button>':'')+(m.text&&m.role!=='user'?'<button data-a="pdf">PDF</button>':'')+(m.cut&&i===cur.msgs.length-1?'<button data-a="cont">Continuer</button>':'')+(m.img?'<button data-a="dl">Télécharger</button>':'')+(i===cur.msgs.length-1?'<button data-a="redo">Refaire</button>':'')+(m.role!=='user'&&(m.text||m.img)?'<button data-a="rep">⚠️ Signaler</button>':'')+'<button data-a="del" aria-label="Supprimer">🗑️</button>'+(m.model?`<span class="mdl">${esc(String(m.model).replace(/^[\w-]+\//,''))}</span>`:'');
+  act.onclick=e=>{const a=e.target.dataset.a;if(a==='copy')copy(m.text,e.target);else if(a==='say')speak(m.text);else if(a==='dl')dl(m.img,'mouns-image.png');else if(a==='redo')redo();else if(a==='share')shareMsg(m,e.target);else if(a==='rep')reportAI(m,i);else if(a==='pdf')toPdf('MOUNS AI',md(m.text)+(m.src&&m.src.length?'<p><b>Sources :</b> '+m.src.map(x=>`<a href="${esc(x.u)}">${esc(x.t)}</a>`).join(' · ')+'</p>':''));else if(a==='del'){if(busy||!confirm('Supprimer ce message (et ta question) ?'))return;cur.msgs.splice(i>0&&cur.msgs[i-1].role==='user'?i-1:i,i>0&&cur.msgs[i-1].role==='user'?2:1);saveChats();render()}else if(a==='cont')send("Continue exactement où ta réponse s'est arrêtée, sans répéter le début.")};
   b.appendChild(act);
 }
 function editMsg(i){
@@ -711,7 +711,12 @@ async function imagePlan(p,ctx){
   const subject=p.replace(/(g[ée]n[èe]re|trouve|cherche|montre|donne|envoie)(-moi| moi)?|\b(une?|des|les?|la|de|du|d'|d’)\b|vraies?|r[ée]elles?|images?|photos?/gi,' ').replace(/\s+/g,' ').trim();
   return{real:hint&&!!subject,subject:subject||p,person:false,prompt:''};
 }
+// Règles Google Play : jamais de nudité ni de contenu sexuel dans les images générées.
+const NSFW=/\b(nue?s?|nudit[ée]s?|nude|naked|nsfw|porn\w*|sexe?|sexy|sexuel\w*|sexual|seins?|t[ée]tons?|nipples?|boobs?|tits?|breasts?|fesses?|butt|ass|vagin\w*|p[ée]nis|bite|chatte|lingerie|string|bikini|topless|seins nus|d[ée]shabill\w*|undress\w*|erot\w*|hentai|onlyfans|striptease|xxx|desnud\w*|seks)\b|[ée]rotique|çıplak|عاري|جنس/i;
+const nsfw=t=>NSFW.test(String(t||'').normalize('NFC'));
+const NSFW_MSG="🚫 Je ne crée pas d'images de nudité ou à caractère sexuel. Essaie une autre idée !";
 async function genImage(prompt,a,upd,better0){
+  if(nsfw(prompt)||nsfw(better0))throw new Error(NSFW_MSG);
   const day=today();
   if(S.key&&S.imgDay!==day){try{
     const[r]=await gfetch('generateContent',{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}},undefined,['gemini-3.1-flash-image','gemini-3.1-flash-lite-image','gemini-2.5-flash-image']);
@@ -719,20 +724,20 @@ async function genImage(prompt,a,upd,better0){
     if(p){const d=p.inlineData||p.inline_data;return `data:${d.mimeType||d.mime_type||'image/png'};base64,${d.data}`}
   }catch(e){S.imgDay=day;saveS()}}
   a.wait="J'améliore ta description…";upd();
-  const better=better0||(await betterPrompt(prompt))||prompt,[w,h]=imgSize(prompt),seed=Math.floor(Math.random()*1e9);
+  let better=better0||(await betterPrompt(prompt))||prompt;if(nsfw(better))throw new Error(NSFW_MSG);better+=', fully clothed, safe for work, family friendly';const [w,h]=imgSize(prompt),seed=Math.floor(Math.random()*1e9);
   a.wait='Je dessine ton image…';upd();
   if(hasPol()){
     // Serveur MOUNS (payé par le solde de Mouns) : Z-Image d'abord, 7 fois moins cher que Flux pro et de très bonne qualité.
     const txt=/["«“]|texte|logo|affiche|titre|écrit|ecrit|slogan|miniature/i.test(prompt);
     for(const model of txt?['black-forest-labs/flux.2-flex','microsoft/mai-image-2.6-flash','black-forest-labs/flux.1.1-pro']:S.pol?['black-forest-labs/flux.1.1-pro','tongyi-mai/z-image-turbo','microsoft/mai-image-2.6-flash']:['tongyi-mai/z-image-turbo','black-forest-labs/flux.1.1-pro','microsoft/mai-image-2.6-flash']){
       try{
-        const r=await fetch(polURL('/image/'+encodeURIComponent(better.slice(0,1800)))+`?model=${encodeURIComponent(model)}&width=${w}&height=${h}&seed=${seed}&nologo=true`,{headers:polH()});
+        const r=await fetch(polURL('/image/'+encodeURIComponent(better.slice(0,1800)))+`?model=${encodeURIComponent(model)}&width=${w}&height=${h}&seed=${seed}&nologo=true&safe=true`,{headers:polH()});
         if(r.ok&&/^image\//.test(r.headers.get('content-type')||''))return await toDataURL(await r.blob());
         if(r.status===401&&S.pol){a.note='Connexion Pollinations expirée : reconnecte-toi dans les réglages.';break}
       }catch(e){}
     }
   }
-  const url=`https://image.pollinations.ai/prompt/${encodeURIComponent(better.slice(0,1500))}?width=${w}&height=${h}&nologo=true&seed=${seed}`;
+  const url=`https://image.pollinations.ai/prompt/${encodeURIComponent(better.slice(0,1500))}?width=${w}&height=${h}&nologo=true&safe=true&seed=${seed}`;
   // Mode gratuit : 1 image toutes les 45 s. On lit la vraie réponse (plus d'image « Busy » affichée), et on patiente si besoin.
   for(let k=0;k<3;k++){
     let r;try{r=await fetch(url)}catch(e){throw new Error("Le générateur d'images gratuit ne répond pas. Touche Refaire.")}
@@ -2276,6 +2281,13 @@ function blockUser(p,ask=true){
   for(const[id,r]of Object.entries(M.rooms)){r.msgs=r.msgs.filter(m=>m.from!==p);if(r.members.length===2&&r.members.includes(p))delete M.rooms[id]}
   saveM();toast(n+' est bloqué.');return true;
 }
+function reportAI(m,i){
+  const why=prompt('Pourquoi signales-tu cette réponse de MOUNS ? (contenu choquant, sexuel, violent, faux…)');if(why===null)return;
+  const q=i>0&&cur.msgs[i-1].role==='user'?cur.msgs[i-1].text:'';
+  if(m.img){m.img='';m.text=(m.text?m.text+'\n\n':'')+'🚫 Image masquée après signalement.';saveChats();render()}
+  toast('Merci, ton signalement va s’ouvrir dans ta messagerie : appuie sur Envoyer.');
+  location.href='mailto:mounir.ouali.1987@gmail.com?subject='+encodeURIComponent('Signalement contenu IA MOUNS')+'&body='+encodeURIComponent(`Raison : ${why||'(non précisée)'}\nDemande : ${String(q).slice(0,500)}\nRéponse : ${String(m.text||'(image)').slice(0,800)}`);
+}
 function reportUser(p,r){
   const n=nameOf(p),why=prompt(`Pourquoi signales-tu ${n} ? (harcèlement, menaces, arnaque, contenu choquant…)`);if(why===null)return;
   const last=((r&&r.msgs)||[]).filter(m=>m.from===p&&m.text&&!m.ai).slice(-5).map(m=>new Date(m.at*1000).toLocaleString()+' : '+m.text.slice(0,300)).join('\n');
@@ -2423,6 +2435,7 @@ function sendRead(r){const l=[...r.msgs].reverse().find(m=>m.from!==myPk&&!m.sys
 // --- Retouche de photo par l'IA : « enlève le fond », « mets-moi en costume »… ---
 const EDIT=/(enl[eè]ve|retire|efface|supprime le fond|fond (blanc|noir|flou)|change|remplace|ajoute|mets[- ]moi|met[- ]moi|transforme|en style|style (manga|cartoon|pixar|anime|dessin)|colorise|habille|coiffure|d[ée]tour|remove|erase|background|replace|turn (it|this|me) into|in the style|cartoon|anime|quita|elimina|borra|fondo|cambia|entfern|hintergrund|ersetz|rimuovi|sfondo|sostituisci|remova|fundo|troca|kald[ıi]r|arka plan|de[ğg]i[şs]tir|أزل|احذف|خلفية|убери|фон|замени)/i;
 async function aiEdit(blob,instr){
+  if(nsfw(instr))throw new Error(NSFW_MSG);
   const b64=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.readAsDataURL(blob)});
   if(S.key){try{const[r]=await gfetch('generateContent',{contents:[{role:'user',parts:[{text:instr},{inline_data:{mime_type:'image/jpeg',data:b64}}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}},undefined,['gemini-3.1-flash-image','gemini-2.5-flash-image']);
     const j=await r.json(),p=((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).find(p=>p.inlineData||p.inline_data);if(p){const d=p.inlineData||p.inline_data;return `data:${d.mimeType||d.mime_type||'image/png'};base64,${d.data}`}}catch(e){}}
@@ -2430,7 +2443,7 @@ async function aiEdit(blob,instr){
   const auth='Nostr '+btoa(JSON.stringify(NT.finalizeEvent({kind:24242,created_at:now,content:'Upload',tags:[['t','upload'],['x',x],['expiration',String(now+3600)]]},key)));
   const up=await fetch(BLOSSOM+'/upload',{method:'PUT',headers:{Authorization:auth,'Content-Type':'image/jpeg'},body:bytes});if(!up.ok)throw new Error('envoi de la photo impossible');
   let url='';try{url=(await up.json()).url||''}catch(e){}url=/^https:\/\//.test(url)?url:`${BLOSSOM}/${x}.jpg`;
-  const pr=encodeURIComponent(instr.slice(0,800)),tries=[...(S.pol?['kontext','nanobanana','gptimage','seedream'].map(m=>[`https://gen.pollinations.ai/image/${pr}?model=${m}&image=${encodeURIComponent(url)}&nologo=true`,polH()]):[]),...['kontext','nanobanana','gptimage'].map(m=>[`https://image.pollinations.ai/prompt/${pr}?model=${m}&image=${encodeURIComponent(url)}&nologo=true&seed=${Math.floor(Math.random()*1e9)}`,{}])];
+  const pr=encodeURIComponent(instr.slice(0,800)),tries=[...(S.pol?['kontext','nanobanana','gptimage','seedream'].map(m=>[`https://gen.pollinations.ai/image/${pr}?model=${m}&image=${encodeURIComponent(url)}&nologo=true&safe=true`,polH()]):[]),...['kontext','nanobanana','gptimage'].map(m=>[`https://image.pollinations.ai/prompt/${pr}?model=${m}&image=${encodeURIComponent(url)}&nologo=true&safe=true&seed=${Math.floor(Math.random()*1e9)}`,{}])];
   for(const[u,h]of tries){try{const r=await fetchT(u,{headers:h},120000);if(r.ok&&/^image\//.test(r.headers.get('content-type')||''))return await toDataURL(await r.blob())}catch(e){}}
   return '';
 }
