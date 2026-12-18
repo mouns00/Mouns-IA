@@ -1447,7 +1447,7 @@ function msgDraw(){
     const row=r=>{const l=r.msgs.at(-1),o=r.members.filter(p=>p!==myPk),g=o.length>1,st=streak(r),hg=st&&!sentToday(r);
       const ty=typers(r),sub=ty.length?'✍️ '+ty.join(', ')+' écrit…':g?o.map(nameOf).join(', '):l?(l.from===myPk&&!l.sys?'Toi : ':'')+(l.ai?'MOUNS : ':'')+(l.file?(l.file.voice?'🎤 Message vocal':'📎 '+(l.file.name||'Fichier')):l.text):'Dis-lui bonjour 👋';
       return `<div class="room${r.unread?' new':''}" data-r="${esc(r.id)}" data-hold="room:${esc(r.id)}">${!g&&okPhoto(photoOf(o[0]))?`<span class="av2${r.unread?' ring':''}"${avStyle(o[0])}></span>`:`<span class="av2${r.unread?' ring':''}" style="background:${g?'linear-gradient(135deg,#1f9d55,#0e7490)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span>`}<div class="rinfo"><b>${r.pin?'📌 ':''}${esc(roomName(r))}${r.mute?' 🔕':''}${st>1?` <i class="fire">🔥${st}${hg?'⏳':''}</i>`:''}</b><span>${esc(sub)}</span><small>${l?timeOf(l.at):''}${r.unread?` · <em>${r.unread} nouveau${r.unread>1?'x':''}</em>`:''}${r.missed?` · <i class="miss">📵 ${r.missed}</i>`:''}</small></div><div class="qas">${ico('w','💬','Écrire')}${o.length<=4?ico('a','📞','Appeler')+ico('v','📹','Appel vidéo'):''}${ico('f','📎','Envoyer un fichier')}${ico('d','🗑️','Supprimer')}</div></div>`};
-    b.innerHTML=`<div class="dcard"><div class="dtop"><b>🦊 Défi du jour</b><span class="dstreak" title="Jours d'affilée sur MOUNS">🔥 ${cs.n||1} jour${(cs.n||1)>1?'s':''}</span></div><p>${esc(ch)}</p><div class="tools"><button class="tb run" id="dGo">Lancer le défi à un ami</button><button class="tb" id="dAi">Demander à MOUNS</button></div>${hourglass(all)}</div>
+    b.innerHTML=`<div class="dcard"><div class="dtop"><b>🦊 Défi du jour</b><span class="dstreak" title="Jours d'affilée sur MOUNS">🔥 ${cs.n||1} jour${(cs.n||1)>1?'s':''}</span></div><p>${esc(ch)}</p><div class="tools">${cs.done===dd?'<p class="hint">✅ Défi relevé aujourd\'hui ! Reviens demain pour un nouveau défi.</p>':''}<button class="tb run" id="dGo">Lancer le défi à un ami</button><button class="tb" id="dAi">Demander à MOUNS</button></div><div id="dPick" hidden>${all.filter(r=>r.members.length===2).map(r=>`<button type="button" class="tb" data-dr="${esc(r.id)}">${esc(roomName(r))}</button>`).join('')||'<p class="hint">Aucun ami pour l\'instant.</p>'}<button type="button" class="tb" id="dInv">📤 Inviter un ami</button></div>${hourglass(all)}</div>
 <input id="mFind" class="mfind" placeholder="🔎 Chercher un ami ou un groupe" value="${esc(mFind||'')}" autocomplete="off">
 <div class="mtabs">${[['all','Tout'],['f','Amis'],['g','Groupes']].map(([k,t])=>`<button type="button" data-t="${k}" class="${tab===k?'on':''}">${t}</button>`).join('')}<button type="button" id="mGrp">＋ Groupe</button></div>
 <div class="room mouns" id="mAiRow"><span class="av2"><img src="icon-192.png" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover"></span><div class="rinfo"><b>MOUNS AI</b><span>Ton IA : pose une question, crée une image, une vidéo…</span></div><div class="qas"><button type="button" class="qa">💬</button></div></div>`
@@ -1457,8 +1457,12 @@ function msgDraw(){
     b.querySelectorAll('[data-t]').forEach(x=>x.onclick=()=>{mTab=x.dataset.t;msgDraw()});
     $('#mGrp').onclick=()=>{mScreen='new';msgDraw()};
     $('#mAiRow').onclick=()=>closeL();
-    $('#dGo').onclick=()=>{mDraft='🦊 Défi du jour : '+ch;toast('Choisis un ami 👇 le défi est prêt à envoyer.')};
-    $('#dAi').onclick=()=>{closeL();setTimeout(()=>{const i=$('#inp');if(i){i.value=ch;i.focus()}},300)};
+    const dDone=()=>{cs.done=dd;M.daily=cs;saveM()};
+    $('#dGo').onclick=()=>{const p=$('#dPick');p.hidden=!p.hidden};
+    $('#dInv').onclick=e=>{dDone();invite(e.target)};
+    b.querySelectorAll('[data-dr]').forEach(x=>x.onclick=()=>{const r=M.rooms[x.dataset.dr];if(!r)return;mRoom=r.id;mScreen='room';msgDraw();
+      msgSend(r,'🦊 Défi du jour : '+ch).then(()=>{dDone();toast('🦊 Défi envoyé !')}).catch(()=>{const i=$('#mInp');if(i){i.value='🦊 Défi du jour : '+ch;i.focus()}toast('Envoi impossible : touche Envoyer.')})});
+    $('#dAi').onclick=()=>{dDone();closeL();setTimeout(()=>send(ch),300)};
     b.querySelectorAll('.room[data-r]').forEach(x=>x.onclick=e=>{const a=(e.target.closest('[data-a]')||{}).dataset?.a||'w';if(a==='d'){onHold(x);return}mRoom=x.dataset.r;mScreen='room';msgDraw();
       if(a==='a')startCall(false);else if(a==='v')startCall(true);else if(a==='f')$('#mFile').click();
       else if(mDraft){$('#mInp').value=mDraft;mDraft='';$('#mInp').focus()}});

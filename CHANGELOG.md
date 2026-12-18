@@ -1,5 +1,10 @@
 # Journal des versions de MOUNS
 
+## 2.32.3 (18 décembre 2026, Défi du jour fonctionnel)
+- 🦊 « Lancer le défi à un ami » : la liste de tes amis s'ouvre, un appui et le défi part directement (ou « Inviter un ami » si tu n'en as pas encore).
+- 🤖 « Demander à MOUNS » : le défi est envoyé à MOUNS, qui répond tout de suite.
+- ✅ Le défi est marqué « relevé » pour la journée.
+
 ## 2.32.2 / 2.34.2 (18 décembre 2026, 2e correctif Google Play)
 - 🚫 Filtre anti-nudité renforcé : maillot, lingerie, poses sensuelles, « enlève ses vêtements »… refusés, en plusieurs langues.
 - 🖼️ Recherche de vraies photos : Wikimedia Commons retiré (il contient des nus), chaque résultat passe par le filtre.
