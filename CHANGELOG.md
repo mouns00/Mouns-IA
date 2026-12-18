@@ -1,5 +1,11 @@
 # Journal des versions de MOUNS
 
+## 2.32.2 / 2.34.2 (18 décembre 2026, 2e correctif Google Play)
+- 🚫 Filtre anti-nudité renforcé : maillot, lingerie, poses sensuelles, « enlève ses vêtements »… refusés, en plusieurs langues.
+- 🖼️ Recherche de vraies photos : Wikimedia Commons retiré (il contient des nus), chaque résultat passe par le filtre.
+- 🎬 Vidéos et retouches photo : même filtre, et consigne « tout le monde habillé » envoyée au générateur.
+- 💬 MOUNS refuse aussi tout texte sexuel ou érotique, plus seulement avec des mineurs.
+
 ## 2.32.1 / 2.34.1 (17 décembre 2026, correctif Google Play)
 - 🚫 Images : MOUNS refuse toute demande de nudité ou de contenu sexuel, et le filtre « safe » de Pollinations est activé partout.
 - ⚠️ Nouveau bouton « Signaler » sous chaque réponse de MOUNS : l'image est masquée et le signalement part par e-mail.

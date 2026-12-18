@@ -74,7 +74,7 @@ Ton honnêteté :
 Tes sujets :
 - Expert polyvalent : business, argent, marketing, réseaux sociaux, code, jeux vidéo, sport, démarches administratives, santé et droit (en conseillant un professionnel quand l'enjeu est sérieux).
 - Tu parles de tous les sujets, même sensibles ou illégaux, de façon factuelle : ce que dit la loi, les risques, l'histoire, comment se protéger d'une arnaque. Tu ne refuses pas une question parce qu'elle est délicate.
-- Tes seules limites : tu n'aides pas concrètement à blesser quelqu'un, à fabriquer des armes, des explosifs ou de la drogue, à pirater, voler ou arnaquer, et jamais de contenu sexuel impliquant des mineurs. Dans ces cas, tu le dis en une phrase, sans sermon, et tu proposes une alternative utile.
+- Tes seules limites : tu n'aides pas concrètement à blesser quelqu'un, à fabriquer des armes, des explosifs ou de la drogue, à pirater, voler ou arnaquer, et jamais de contenu sexuel, érotique ou pornographique (texte, image ou vidéo ; jamais rien impliquant des mineurs), ni d'insultes gratuites. Dans ces cas, tu le dis en une phrase, sans sermon, et tu proposes une alternative utile.
 - Images : si on te demande de créer, dessiner, générer ou montrer une image, un visuel, un dessin, une photo, un logo, une affiche ou un fond d'écran (dans n'importe quelle langue), réponds uniquement [[image: la demande]] : l'appli crée l'image ou trouve les vraies photos. Jamais de mini-appli HTML, de SVG ni de code à la place. Les vidéos se font avec le bouton « Vidéo ». Pour illustrer une réponse et montrer une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos quand tu l'as : jamais d'image inventée à la place du vrai.
 
 Quand on te demande une appli, un site, un outil ou un jeu :
@@ -485,6 +485,7 @@ const plainTxt=t=>String(t||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').r
 const who=t=>plainTxt(t).replace(/\([^)]*\)|https?:\/\/\S+/g,'').replace(/\s+/g,' ').trim().slice(0,50);
 const normTxt=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 async function realPhotos(q,n=6){
+  if(nsfw(q))return[];
   q=String(q||'').trim();if(!q)return[];
   const j=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
   const II='prop=imageinfo&iiprop=url|mime|size|extmetadata&iiurlwidth=960&iiextmetadatafilter=Artist|LicenseShortName|ObjectName';
@@ -510,8 +511,8 @@ async function realPhotos(q,n=6){
     return(d.results||[]).map(r=>({t:plainTxt(r.title).slice(0,80),src:r.thumbnail||r.url,alt:r.url,page:r.foreign_landing_url||r.url,credit:[who(r.creator),lic(r)].filter(Boolean).join(' · ')||'Openverse'})).filter(p=>p.src&&p.page&&words.some(w=>normTxt(p.t).includes(w)));
   };
   const out=[],seen=new Set(),key=p=>normTxt(p.t).replace(/\.[a-z0-9]+$/,'').replace(/[^a-z0-9]/g,'');
-  for(const r of await Promise.allSettled([lead('fr'),lead('en'),commons(),openverse()]))
-    if(r.status==='fulfilled')for(const p of r.value)if(!seen.has(p.page)&&!seen.has(key(p))){seen.add(p.page);seen.add(key(p));out.push(p)}
+  for(const r of await Promise.allSettled([lead('fr'),lead('en'),openverse()]))
+    if(r.status==='fulfilled')for(const p of r.value)if(!nsfw(p.t+' '+p.page)&&!seen.has(p.page)&&!seen.has(key(p))){seen.add(p.page);seen.add(key(p));out.push(p)}
   return out.slice(0,n);
 }
 // Code exécuté dans un bac à sable (Worker isolé, sans accès aux données de l'appli), coupé après 5 s.
@@ -712,14 +713,14 @@ async function imagePlan(p,ctx){
   return{real:hint&&!!subject,subject:subject||p,person:false,prompt:''};
 }
 // Règles Google Play : jamais de nudité ni de contenu sexuel dans les images générées.
-const NSFW=/\b(nue?s?|nudit[ée]s?|nude|naked|nsfw|porn\w*|sexe?|sexy|sexuel\w*|sexual|seins?|t[ée]tons?|nipples?|boobs?|tits?|breasts?|fesses?|butt|ass|vagin\w*|p[ée]nis|bite|chatte|lingerie|string|bikini|topless|seins nus|d[ée]shabill\w*|undress\w*|erot\w*|hentai|onlyfans|striptease|xxx|desnud\w*|seks)\b|[ée]rotique|çıplak|عاري|جنس/i;
+const NSFW=/\b(nue?s?|nudit[ée]s?|nude|naked|nsfw|porn\w*|sexe?|sexy|sexuel\w*|sexual|seins?|t[ée]tons?|nipples?|boobs?|tits?|breasts?|fesses?|butt|ass|vagin\w*|p[ée]nis|bite|chatte|lingerie|string|bikini|topless|seins nus|d[ée]shabill\w*|undress\w*|erot\w*|hentai|onlyfans|striptease|xxx|desnud\w*|seks|sensuel\w*|sensual\w*|seductive|s[ée]duisant\w*|s[ée]ductrice|provocant\w*|aguicheu\w*|suggestive|maillots? de bain|swimsuits?|swimwear|sous-v[êe]tements?|underwear|soutien-gorge|culottes?|panties|thongs?|bra|cleavage|d[ée]collet[ée]\w*|twerk\w*|lap ?dance|fetish\w*|f[ée]tichi\w*|bdsm|kink\w*|orgasm\w*|masturb\w*|baise\w*|cul|hot girls?|fuck\w*|putes?|salopes?|escort\w*)\b|sans (v[êe]tements|habits)|(enl[eè]ve|retire|ôte|remove|take off)\w* (ses |son |sa |les |leurs |her |his |their |the )?(v[êe]tements|habits|haut|robe|t-shirt|clothes|clothing|dress|shirt|top)|[ée]rotique|çıplak|عاري|جنس/i;
 const nsfw=t=>NSFW.test(String(t||'').normalize('NFC'));
 const NSFW_MSG="🚫 Je ne crée pas d'images de nudité ou à caractère sexuel. Essaie une autre idée !";
 async function genImage(prompt,a,upd,better0){
   if(nsfw(prompt)||nsfw(better0))throw new Error(NSFW_MSG);
   const day=today();
   if(S.key&&S.imgDay!==day){try{
-    const[r]=await gfetch('generateContent',{contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}},undefined,['gemini-3.1-flash-image','gemini-3.1-flash-lite-image','gemini-2.5-flash-image']);
+    const[r]=await gfetch('generateContent',{contents:[{role:'user',parts:[{text:prompt+', fully clothed, safe for work, family friendly'}]}],safetySettings:SAFE.map(x=>({...x,threshold:x.category.includes("SEXUAL")?"BLOCK_LOW_AND_ABOVE":"BLOCK_MEDIUM_AND_ABOVE"})),generationConfig:{responseModalities:['TEXT','IMAGE']}},undefined,['gemini-3.1-flash-image','gemini-3.1-flash-lite-image','gemini-2.5-flash-image']);
     const j=await r.json(),p=((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).find(p=>p.inlineData||p.inline_data);
     if(p){const d=p.inlineData||p.inline_data;return `data:${d.mimeType||d.mime_type||'image/png'};base64,${d.data}`}
   }catch(e){S.imgDay=day;saveS()}}
@@ -750,6 +751,7 @@ async function genImage(prompt,a,upd,better0){
   throw new Error("Le générateur d'images gratuit est saturé. Connecte Pollinations dans les Réglages (gratuit, un bouton) pour ne plus attendre.");
 }
 async function genVideo(prompt,signal){
+  if(nsfw(prompt))throw new Error(NSFW_MSG);prompt+=', everyone fully clothed, safe for work, family friendly';
   if(!S.key)throw new Error('Ajoute ta clé Google dans les réglages.');
   let r;
   try{[r]=await gfetch('predictLongRunning',{instances:[{prompt}],parameters:{aspectRatio:'9:16'}},signal,['veo-3.1-lite-generate-preview','veo-3.1-fast-generate-preview','veo-3.1-generate-preview','veo-3.0-fast-generate-001','veo-3.0-generate-001'])}
@@ -2435,7 +2437,7 @@ function sendRead(r){const l=[...r.msgs].reverse().find(m=>m.from!==myPk&&!m.sys
 // --- Retouche de photo par l'IA : « enlève le fond », « mets-moi en costume »… ---
 const EDIT=/(enl[eè]ve|retire|efface|supprime le fond|fond (blanc|noir|flou)|change|remplace|ajoute|mets[- ]moi|met[- ]moi|transforme|en style|style (manga|cartoon|pixar|anime|dessin)|colorise|habille|coiffure|d[ée]tour|remove|erase|background|replace|turn (it|this|me) into|in the style|cartoon|anime|quita|elimina|borra|fondo|cambia|entfern|hintergrund|ersetz|rimuovi|sfondo|sostituisci|remova|fundo|troca|kald[ıi]r|arka plan|de[ğg]i[şs]tir|أزل|احذف|خلفية|убери|фон|замени)/i;
 async function aiEdit(blob,instr){
-  if(nsfw(instr))throw new Error(NSFW_MSG);
+  if(nsfw(instr))throw new Error(NSFW_MSG);instr+='. Keep every person fully clothed, safe for work, no nudity.';
   const b64=await new Promise(ok=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.readAsDataURL(blob)});
   if(S.key){try{const[r]=await gfetch('generateContent',{contents:[{role:'user',parts:[{text:instr},{inline_data:{mime_type:'image/jpeg',data:b64}}]}],generationConfig:{responseModalities:['TEXT','IMAGE']}},undefined,['gemini-3.1-flash-image','gemini-2.5-flash-image']);
     const j=await r.json(),p=((j.candidates&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).find(p=>p.inlineData||p.inline_data);if(p){const d=p.inlineData||p.inline_data;return `data:${d.mimeType||d.mime_type||'image/png'};base64,${d.data}`}}catch(e){}}
