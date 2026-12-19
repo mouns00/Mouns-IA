@@ -2446,16 +2446,19 @@ if(UIL!=='fr'){
     while(n=w.nextNode()){if(n.nodeType===3){const v=tr(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}}
     document.body.querySelectorAll('[placeholder],[title],[aria-label]').forEach(e=>{if(e.closest(SKIP)||TXT(e))return;for(const a of ATTR){const v=e.getAttribute(a);if(v){const t=tr(v);if(t!==v)e.setAttribute(a,t)}}});
     if(wait.size&&!busy)fetchTr()};
+  // Petits paquets, 2 à la fois ; un paquet raté est coupé en deux et réessayé (avant : tout le paquet restait en français).
+  const again=new Set();
   async function fetchTr(){busy=1;const all=[...wait],parts=[];let cur=[],len=0;
-    for(const k of all){if(len+k.length>1500&&cur.length){parts.push(cur);cur=[];len=0}cur.push(k);len+=k.length}if(cur.length)parts.push(cur);
+    for(const k of all){if((len+k.length>500||cur.length>=20)&&cur.length){parts.push(cur);cur=[];len=0}cur.push(k);len+=k.length}if(cur.length)parts.push(cur);
     all.forEach(k=>wait.delete(k));
-    await Promise.all(parts.slice(0,8).map(async list=>{try{
+    const one=async list=>{try{
       const o=await quickAI(`Tu traduis l'interface de l'appli mobile MOUNS AI du français vers : ${LNAME[UIL]||NAVL}. Traduction naturelle et courte, comme une vraie appli. Garde les emojis, chiffres, symboles et noms propres (MOUNS, Papio, Pollinations, Groq, Google, Nostr, Doctolib, CAF…). Réponds uniquement avec un tableau JSON de ${list.length} chaînes, dans le même ordre.`,JSON.stringify(list));
       const r=JSON.parse(o.slice(o.indexOf('['),o.lastIndexOf(']')+1));
       if(r.length!==list.length)throw 0;list.forEach((k,i)=>{const v=typeof r[i]==='string'&&r[i].trim();if(v){TR[k]=v;outs.add(v)}else fail.add(k)});
-    }catch(e){list.forEach(k=>fail.add(k))}}));
-    parts.slice(8).flat().forEach(k=>wait.add(k));
-    LS.set('tr.'+UIL,TR);busy=0;scan()}
+    }catch(e){if(list.length>1){const h=Math.ceil(list.length/2);await one(list.slice(0,h));await one(list.slice(h))}
+      else{const k=list[0];fail.add(k);if(!again.has(k)){again.add(k);setTimeout(()=>{fail.delete(k);scan()},30000)}}}};
+    for(let i=0;i<parts.length;i+=2){await Promise.all(parts.slice(i,i+2).map(one));LS.set('tr.'+UIL,TR);scan()}
+    busy=0;scan()}
   for(const f of ['alert','confirm','prompt']){const o=window[f].bind(window);window[f]=(m,...a)=>o(typeof m==='string'?tr(m):m,...a)}
   new MutationObserver(()=>{if(!pend)pend=setTimeout(scan,250)}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:ATTR});
   scan();
