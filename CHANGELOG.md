@@ -1,5 +1,8 @@
 # Journal des versions de MOUNS
 
+## 2.32.5 (27 décembre 2026, langue des réponses)
+- 🌍 MOUNS répond dans la langue du message (un message en anglais reçoit une réponse en anglais).
+
 ## 2.32.3 (18 décembre 2026, Défi du jour fonctionnel)
 - 🦊 « Lancer le défi à un ami » : la liste de tes amis s'ouvre, un appui et le défi part directement (ou « Inviter un ami » si tu n'en as pas encore).
 - 🤖 « Demander à MOUNS » : le défi est envoyé à MOUNS, qui répond tout de suite.
