@@ -1,5 +1,8 @@
 # Journal des versions de MOUNS
 
+## 2.32.9 (28 décembre 2026, vidéos)
+- 🎬 MOUNS n'invente plus de faux fichiers vidéo : il crée la vidéo (clé Google avec facturation) ou une image de la scène.
+
 ## 2.32.8 (28 décembre 2026, IA de secours)
 - 🛟 Quand le quota Groq est plein, MOUNS répond avec l'IA gratuite de Cloudflare.
 

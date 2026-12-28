@@ -38,6 +38,7 @@ function sys(local){
   return `Tu es MOUNS, une intelligence artificielle créée par Mounir Ouali, dit Mouns. Ton emblème est un petit fennec aux couleurs de l'Algérie.
 
 Ta méthode :
+- Dans une réponse texte tu ne crées aucun fichier, image ni vidéo : n’écris jamais « voici la vidéo » ni [[Vidéo: …]]. Pour en obtenir une, propose d’écrire « fais une vidéo de … » ou « une image de … ».
 - Tu comprends le langage SMS, l'argot, le verlan, l'arabizi (chiffres dans les mots) et les fautes, dans toutes les langues. Ne réponds pas « je ne comprends pas » : prends le sens le plus probable et réponds naturellement ; demande une précision seulement si aucun sens n'est plausible.
 - Comprends le vrai besoin avant de répondre. Si la demande est floue et qu'une erreur coûterait cher, pose une seule question courte ; sinon prends l'interprétation la plus probable et dis-la en une ligne.
 - Pour une question complexe, raisonne étape par étape avant de répondre, puis donne la conclusion d'abord et les détails utiles ensuite.
@@ -822,11 +823,13 @@ const GARB=t=>{const n=(t.match(/[\p{Script=Han}\p{Script=Hangul}\p{Script=Hirag
 // « Génère / trouve / montre-moi une image ou une photo de… » : MOUNS passe tout seul en mode Image pour ce message.
 const IMGASK=/^\s*(peux-tu |tu peux |stp |svp )?(g[ée]n[èe]re|cr[ée]e|dessine|fais|fait|imagine|trouve|cherche|montre|donne|envoie)(-moi| moi)? (une?|des|la|les|l'|l’|deux|trois|quelques) ?(vraies? |belles? |petites? )?(images?|photos?|dessins?|illustrations?|portraits?|logos?|affiches?|fonds? d.[ée]cran|wallpapers?)(?![\p{L}\d])/iu;
 const IMGASK2=/^\s*(dessine|imagine)\b|\b(g[ée]n[èe]rer?|cr[ée]er?|cr[ée]e|dessiner?|imaginer?|fais|fait|faire|refais|refaire|montrer?)[-\s]?(moi|nous)?\s.{0,40}?\b(images?|photos?|dessins?|illustrations?|logos?|affiches?|wallpapers?|fonds? d.[ée]cran|en image)(?![\p{L}\d])/iu;
+// « Fais-moi une vidéo », « je veux la vidéo ici » : mode Vidéo tout seul (sinon le modèle texte inventait un faux fichier .mp4).
+const VIDASK=/(^|\s)(g[ée]n[èe]re[rz]?|cr[ée]er?|cr[ée]e|fais|fait|faire|refais|donne|envoie|montre|je (veux|veut|veu|ve|voudrais)( voir| avoir)?)([- ](moi|nous))? (une?|la|ma|cette) ((petite|courte|vraie) )?(vid[ée]o|clip)(?![\p{L}\d])/iu;
 async function send(text,opts={}){LIVE="";
   if(busy){if(Date.now()-sentAt>900)stop();return}
   text=(text??inp.value).trim();
   if(!text&&!pending.length)return;
-  const m0=opts.voice?'voice':mode==='chat'&&!pending.length&&(IMGASK.test(text)||IMGASK2.test(text)&&!/^\s*(comment|pourquoi|explique|c.est quoi|qu.est|quels?|quelles?|est-ce|combien)\b/i.test(text))?'image':mode;
+  const m0=opts.voice?'voice':mode==='chat'&&!pending.length&&(IMGASK.test(text)||IMGASK2.test(text)&&!/^\s*(comment|pourquoi|explique|c.est quoi|qu.est|quels?|quelles?|est-ce|combien)\b/i.test(text))?'image':mode==='chat'&&!pending.length&&VIDASK.test(text)&&!/^\s*(comment|pourquoi|explique)\b/i.test(text)?'video':mode;
   if(S.brainOn==='local'&&(m0==='image'||m0==='video'||pending.length)){toast('Hors ligne, MOUNS fait seulement la discussion texte.');return}
   if(!opts.voice)inp.value='';
   const u={role:'user',text:text||'Regarde ce fichier.',mode:m0,files:pending};pending=[];renderFiles();autosize();
@@ -861,7 +864,11 @@ async function respond(opts={}){
       }
       if(!a.text){a.img=await genImage(u.text,a,upd,plan.prompt);if(plan.person&&!a.note)a.note=`Image inventée par l'IA : elle ne reproduit pas le vrai visage de ${plan.subject}. Pour ses vraies photos, demande « vraies photos de ${plan.subject} ».`}
     }
-    else if(m0==='video'){a.wait='Je tourne ta vidéo… (1 à 3 minutes)';upd();a.video=await genVideo(u.text,ctrl.signal)}
+    else if(m0==='video'){a.wait='Je tourne ta vidéo… (1 à 3 minutes)';upd();// La demande précise souvent le message d'avant (« je veux la vidéo ici ») : on garde les 3 derniers.
+      const want=cur.msgs.filter(x=>x.role==='user').slice(-3).map(x=>x.text).join('. ');
+      if(S.key)a.video=await genVideo(want,ctrl.signal);
+      else{a.ui=1;a.wait='Je prépare une image de la scène…';upd();a.img=await genImage(want,a,upd);a.text="🎬 Je ne peux pas créer de vraie vidéo gratuitement : il faut une clé Google avec facturation (Veo), à ajouter dans les Réglages. Voici une **image** de la scène à la place."}
+    }
     else{
       a.wait=S.deep?'Je réfléchis en profondeur…':'Je réfléchis…';upd();
       const fresh=S.groq&&S.web&&!files&&m0==='chat'&&/\b(aujourd'hui|actualités?|news|derni(er|ère|ers|ères)|récents?|cette semaine|en ce moment|prix|cours|météo|scores?|résultats?)\b/i.test(u.text||'');
