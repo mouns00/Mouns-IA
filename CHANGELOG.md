@@ -1,5 +1,8 @@
 # Journal des versions de MOUNS
 
+## 2.33.2 (28 décembre 2026)
+- ✍️ MOUNS comprend mieux les fautes d'orthographe, y compris dans les demandes de vidéo.
+
 ## 2.33.1 (28 décembre 2026)
 - 🎬 « Génére… en vidéo », « une vidéo de… », roue arrière : le clip est bien créé.
 

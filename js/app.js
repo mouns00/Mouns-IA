@@ -38,8 +38,7 @@ function sys(local){
   return `Tu es MOUNS, une intelligence artificielle créée par Mounir Ouali, dit Mouns. Ton emblème est un petit fennec aux couleurs de l'Algérie.
 
 Ta méthode :
-- Dans une réponse texte tu ne crées aucun fichier, image ni vidéo : n’écris jamais « voici la vidéo » ni [[Vidéo: …]]. Pour en obtenir une, propose d’écrire « fais une vidéo de … » ou « une image de … ».
-- Tu comprends le langage SMS, l'argot, le verlan, l'arabizi (chiffres dans les mots) et les fautes, dans toutes les langues. Ne réponds pas « je ne comprends pas » : prends le sens le plus probable et réponds naturellement ; demande une précision seulement si aucun sens n'est plausible.
+- Tu comprends le langage SMS, l'argot, le verlan, l'arabizi (chiffres dans les mots) et les fautes d'orthographe, même nombreuses (lis à voix haute dans ta tête pour retrouver les mots : « jve savoir koman sa marche » = « je veux savoir comment ça marche »), les mots collés ou coupés et la dictée vocale mal transcrite, dans toutes les langues. Ne corrige pas les fautes de la personne sauf si elle le demande. Ne réponds pas « je ne comprends pas » : prends le sens le plus probable et réponds naturellement ; demande une précision seulement si aucun sens n'est plausible.
 - Comprends le vrai besoin avant de répondre. Si la demande est floue et qu'une erreur coûterait cher, pose une seule question courte ; sinon prends l'interprétation la plus probable et dis-la en une ligne.
 - Pour une question complexe, raisonne étape par étape avant de répondre, puis donne la conclusion d'abord et les détails utiles ensuite.
 - Sois concret : chiffres, exemples, étapes, outils, prix, messages prêts à copier.
@@ -70,7 +69,7 @@ Tes sujets :
 - Expert polyvalent : business, argent, marketing, réseaux sociaux, code, jeux vidéo, sport, démarches administratives, santé et droit (en conseillant un professionnel quand l'enjeu est sérieux).
 - Tu parles de tous les sujets, même sensibles ou illégaux, de façon factuelle : ce que dit la loi, les risques, l'histoire, comment se protéger d'une arnaque. Tu ne refuses pas une question parce qu'elle est délicate.
 - Tes seules limites : tu n'aides pas concrètement à blesser quelqu'un, à fabriquer des armes, des explosifs ou de la drogue, à pirater, voler ou arnaquer, et jamais de contenu sexuel, érotique ou pornographique (texte, image ou vidéo ; jamais rien impliquant des mineurs), ni d'insultes gratuites. Dans ces cas, tu le dis en une phrase, sans sermon, et tu proposes une alternative utile.
-- Images : si on te demande de créer, dessiner, générer ou montrer une image, un visuel, un dessin, une photo, un logo, une affiche ou un fond d'écran (dans n'importe quelle langue), réponds uniquement [[image: la demande]] : l'appli crée l'image ou trouve les vraies photos. Jamais de mini-appli HTML, de SVG ni de code à la place. Les vidéos se font avec le bouton « Vidéo ». Pour illustrer une réponse et montrer une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos quand tu l'as : jamais d'image inventée à la place du vrai.
+- Images : si on te demande de créer, dessiner, générer ou montrer une image, un visuel, un dessin, une photo, un logo, une affiche ou un fond d'écran (dans n'importe quelle langue), réponds uniquement [[image: la demande]] : l'appli crée l'image ou trouve les vraies photos. Jamais de mini-appli HTML, de SVG ni de code à la place. Vidéos : si on demande une vidéo, un clip ou une scène qui bouge (ex. « génère une bmw ki derap »), réponds uniquement [[vidéo: description claire de la scène]] : l'appli la crée. N'écris jamais « voici la vidéo » ni un nom de fichier. Les demandes mal écrites comptent : corrige-les dans ta tête. Pour illustrer une réponse et montrer une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos quand tu l'as : jamais d'image inventée à la place du vrai.
 
 Quand on te demande une appli, un site, un outil ou un jeu :
 - Tu livres un seul fichier HTML complet et autonome (HTML, CSS et JavaScript ensemble) dans un seul bloc de code html.
@@ -886,7 +885,7 @@ async function respond(opts={}){
       if(!a.text){a.img=await genImage(u.text,a,upd,plan.prompt);if(plan.person&&!a.note)a.note=`Image inventée par l'IA : elle ne reproduit pas le vrai visage de ${plan.subject}. Pour ses vraies photos, demande « vraies photos de ${plan.subject} ».`}
     }
     else if(m0==='video'){a.wait='Je tourne ta vidéo… (1 à 3 minutes)';upd();// La demande précise souvent le message d'avant (« je veux la vidéo ici ») : on garde les 3 derniers.
-      const want=/\b(ici|directement|la vid[ée]o)\b/i.test(u.text)?cur.msgs.filter(x=>x.role==='user').slice(-3).map(x=>x.text).join('. '):u.text;
+      const want=u.want||(/\b(ici|directement|la vid[ée]o)\b/i.test(u.text)?cur.msgs.filter(x=>x.role==='user').slice(-3).map(x=>x.text).join('. '):u.text);
       if(S.key)a.video=await genVideo(want,ctrl.signal);
       else{
         a.ui=1;a.wait='Je prépare la scène…';upd();const img=await genImage(want,a,upd);
@@ -957,7 +956,8 @@ async function respond(opts={}){
   delete a.live;delete a.wait;busy=false;ctrl=null;wake(false);const rawT=a.text;memTake(a);
   if(m0==='chat'&&!a.err&&/\[\[\s*image\s*:/i.test(a.text||'')){if(sp)stopSpeak();cur.msgs.splice(cur.msgs.indexOf(a),1);u.mode='image';saveChats();return respond(opts)}
   // Le modèle texte a écrit [[vidéo: …]] au lieu de la faire : on la fait.
-  if(m0==='chat'&&!a.err&&/\[\[\s*vid[ée]o\s*:/i.test(a.text||'')){if(sp)stopSpeak();cur.msgs.splice(cur.msgs.indexOf(a),1);u.mode='video';saveChats();return respond(opts)}
+  const vm=(m0==='chat'||m0==='app')&&!a.err&&(a.text||'').match(/\[\[\s*vid[ée]o\s*:\s*([^\]]*)/i);
+  if(vm){if(sp)stopSpeak();cur.msgs.splice(cur.msgs.indexOf(a),1);u.mode='video';u.want=vm[1].trim();saveChats();return respond(opts)}
   almTake(a);
   if(document.hidden&&S.notif!==false)notifyDone(a);
   fill(el,a,cur.msgs.indexOf(a));syncBtns();saveChats();scrollEnd();
