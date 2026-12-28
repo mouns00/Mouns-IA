@@ -38,6 +38,7 @@ function sys(local){
   return `Tu es MOUNS, une intelligence artificielle créée par Mounir Ouali, dit Mouns. Ton emblème est un petit fennec aux couleurs de l'Algérie.
 
 Ta méthode :
+- Tu comprends le langage SMS, l'argot, le verlan, l'arabizi (chiffres dans les mots) et les fautes, dans toutes les langues. Ne réponds pas « je ne comprends pas » : prends le sens le plus probable et réponds naturellement ; demande une précision seulement si aucun sens n'est plausible.
 - Comprends le vrai besoin avant de répondre. Si la demande est floue et qu'une erreur coûterait cher, pose une seule question courte ; sinon prends l'interprétation la plus probable et dis-la en une ligne.
 - Pour une question complexe, raisonne étape par étape avant de répondre, puis donne la conclusion d'abord et les détails utiles ensuite.
 - Sois concret : chiffres, exemples, étapes, outils, prix, messages prêts à copier.
@@ -279,6 +280,14 @@ async function readFile(f){
   return{mime:f.type.startsWith('text/')||TXT.test(f.name)?'text/plain':(f.type||'application/octet-stream'),data};
 }
 
+// Écriture SMS : le sens probable est donné à l'IA (« tfk » n'est pas deviné par les modèles gratuits).
+const ABBR={}; 'tfk=tu fais quoi|tfq=tu fais quoi|tkt=t’inquiète|jsp=je sais pas|jpp=j’en peux plus|jtm=je t’aime|stp=s’il te plaît|svp=s’il vous plaît|pk=pourquoi|pq=pourquoi|pcq=parce que|bcp=beaucoup|slt=salut|cc=coucou|cv=ça va (ou curriculum vitae selon le contexte)|wsh=wesh, salut|tqt=t’inquiète|askip=à ce qu’il paraît|osef=on s’en fiche|ptdr=mort de rire|chui=je suis|jsuis=je suis|qqn=quelqu’un|qqch=quelque chose|dsl=désolé|bjr=bonjour|bsr=bonsoir|rdv=rendez-vous|tmtc=toi-même tu sais|frr=frère|ojd=aujourd’hui|auj=aujourd’hui|dmn=demain|msg=message|nrv=énervé|ttf=tu fais|vrmt=vraiment|tjr=toujours|tjrs=toujours|wyd=what are you doing|wdym=what do you mean|idk=I don’t know|idc=I don’t care|hru=how are you|rn=right now|tbh=to be honest|imo=in my opinion|brb=be right back|ngl=not gonna lie|pls=please|plz=please|thx=thanks|ily=I love you|xq=por qué|pq=pourquoi|tqm=te quiero mucho|ntp=no te preocupes|kvn=como vai|vc=você|blz=beleza|naber=ne haber|slm=selam / salam|hamdoulah=al hamdoulillah|hmd=al hamdoulillah|wlh=wallah, je te jure|starfoullah=astaghfirullah|chno=chnou, quoi (darija)|kidayr=comment tu vas (darija)|labas=ça va (darija)'.split('|').forEach(x=>{const[k,v]=x.split('=');ABBR[k]=v});
+function abbr(t){
+  if(!t||t.length>300)return'';
+  const f=[...new Set(t.toLowerCase().match(/[\p{L}\d]+/gu)||[])].filter(w=>Object.hasOwn(ABBR,w));
+  return f.length?`\n[Sens probable des abréviations : ${f.map(w=>w+' = '+ABBR[w]).join(' ; ')}. Réponds à ce sens sans citer cette note.]`:'';
+}
+
 // Historique envoyé à l'IA : récent, et les vieux codes d'appli résumés pour aller plus vite.
 function contents(n=24){
   const keep=new Set(cur.msgs.map((m,i)=>m.role==='user'&&(m.files||[]).some(f=>f.data)?i:-1).filter(i=>i>=0).slice(-2));
@@ -291,7 +300,7 @@ function contents(n=24){
       if(!text){if(m.img!==undefined)text='[Image créée]';else if(m.video)text='[Vidéo créée]';else return}
       if(i!==lastCode)text=text.replace(/```(\w*)\n[\s\S]*?```/g,(x,l)=>x.length>1500?`[code ${l} déjà donné plus haut]`:x);
     }else{
-      if(m.mode==='app')text+=APPNOTE;if(m.mode==='voice')text+=VOICENOTE;
+      text+=abbr(m.text);if(m.mode==='app')text+=APPNOTE;if(m.mode==='voice')text+=VOICENOTE;
       const oldF=(m.files||[]).filter(f=>!f.data||!keep.has(i)),old=oldF.filter(f=>!f.txt).map(f=>f.name);if(old.length)text+=`\n[Fichier joint plus tôt : ${old.join(', ')}]`;for(const f of oldF)if(f.txt)text+='\n'+f.txt.slice(0,4000);
     }
     const parts=role==='user'&&keep.has(i)?m.files.filter(f=>f.data).map(f=>f.txt?{text:f.txt}:{inline_data:{mime_type:f.mime,data:f.data}}):[];
@@ -385,7 +394,7 @@ async function askGroq(a,upd,signal,m0){
     let waited=0;
     for(;;){
       const oss=model.startsWith('openai/'),body={model,messages:msgs,stream:true,...(relay?{max_tokens:m0==='app'?6000:1500}:{})};
-      if(oss)body.reasoning_effort=S.deep?'high':m0==='app'?'medium':'low';else if(model.startsWith('qwen/'))body.reasoning_format='hidden';
+      if(oss)body.reasoning_effort=S.deep?'high':m0==='app'||HARD(ut)?'medium':'low';else if(model.startsWith('qwen/'))body.reasoning_format='hidden';
       if(web&&oss&&S.groq)body.tools=[{type:'browser_search'}];
       const r=await fetchT(S.groq?GROQ:TURBO,{method:'POST',headers:{'Content-Type':'application/json',...(S.groq?{Authorization:'Bearer '+S.groq}:{})},body:JSON.stringify(body),signal});
       if(r.ok){

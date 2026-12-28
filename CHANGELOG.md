@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 2.32.7 (28 décembre 2026, écriture abrégée)
+- 💬 MOUNS comprend le langage SMS (tfk, jsp, wyd…), l'argot et l'arabizi.
+- 🧠 Il réfléchit un peu plus sur les questions difficiles.
+
 ## 2.32.6 (28 décembre 2026, réponses plus rapides)
 - ⚡ MOUNS ne cherche sur internet que si la réponse peut avoir changé (actu, prix, météo, lieux, calculs…).
 - 🪫 Moins de quota gratuit utilisé par recherche (3 tours d'outils au plus).
