@@ -824,10 +824,11 @@ const GARB=t=>{const n=(t.match(/[\p{Script=Han}\p{Script=Hangul}\p{Script=Hirag
 const IMGASK=/^\s*(peux-tu |tu peux |stp |svp )?(g[ée]n[èe]re|cr[ée]e|dessine|fais|fait|imagine|trouve|cherche|montre|donne|envoie)(-moi| moi)? (une?|des|la|les|l'|l’|deux|trois|quelques) ?(vraies? |belles? |petites? )?(images?|photos?|dessins?|illustrations?|portraits?|logos?|affiches?|fonds? d.[ée]cran|wallpapers?)(?![\p{L}\d])/iu;
 const IMGASK2=/^\s*(dessine|imagine)\b|\b(g[ée]n[èe]rer?|cr[ée]er?|cr[ée]e|dessiner?|imaginer?|fais|fait|faire|refais|refaire|montrer?)[-\s]?(moi|nous)?\s.{0,40}?\b(images?|photos?|dessins?|illustrations?|logos?|affiches?|wallpapers?|fonds? d.[ée]cran|en image)(?![\p{L}\d])/iu;
 // « Fais-moi une vidéo », « je veux la vidéo ici » : mode Vidéo tout seul (sinon le modèle texte inventait un faux fichier .mp4).
-const VIDASK=/(^|\s)(g[ée]n[èe]re[rz]?|cr[ée]er?|cr[ée]e|fais|fait|faire|refais|donne|envoie|montre|je (veux|veut|veu|ve|voudrais)( voir| avoir)?)([- ](moi|nous))? (une?|la|ma|cette) ((petite|courte|vraie) )?(vid[ée]o|clip)(?![\p{L}\d])/iu;
+const VIDASK=/(^|\s)(g[ée]n[èée]re[rz]?|cr[ée]er?|cr[ée]e|fais|fait|faire|refais|donne|envoie|montre|je (veux|veut|veu|ve|voudrais)( voir| avoir)?)([- ](moi|nous))? (une?|la|ma|cette) ((petite|courte|vraie) )?(vid[ée]o|clip)(?![\p{L}\d])/iu;
 // « Génère une BMW qui dérape » : une scène qui bouge = une vidéo (sinon le mode Appli dessinait un rectangle).
-const MOVASK=/^\s*(peux-tu |tu peux |stp |svp )?(g[ée]n[èe]re|cr[ée]e|fais|fait|montre)([- ](moi|nous))? (une?|des) .{0,60}?\bqui (d[ée]rape|drift|roule|vole|court|saute|danse|nage|explose|d[ée]colle)/iu;
-const isVid=t=>!/\b(jeu|appli|application|site|code|script|image|photo|dessin)\b/i.test(t)&&(VIDASK.test(t)||MOVASK.test(t))&&!/^\s*(comment|pourquoi|explique)\b/i.test(t);
+const MOVASK=/^\s*(peux-tu |tu peux |stp |svp )?(g[ée]n[èée]re[rz]?|cr[ée]e|fais|fait|montre)([- ](moi|nous))? (une?|des) .{0,60}?(qui (d[ée]rape|drift|roule|vole|court|saute|danse|nage|explose|d[ée]colle|cabre|bouge)|en (roue arri[èe]re|wheeling|drift|d[ée]rapage|train de))/iu;
+const isVid=t=>!/\b(jeu|appli|application|site|code|script|image|photo|dessin|id[ée]es?|titre|l[ée]gende)\b/i.test(t)&&!/^\s*(comment|pourquoi|explique)\b/i.test(t)
+  &&(VIDASK.test(t)||MOVASK.test(t)||/^\s*(une? )?((petite|courte) )?(vid[ée]o|clip) (d|de|avec|sur)(?![\p{L}])/iu.test(t)||/^\s*(g[ée]n[èée]re|cr[ée]e|fais|fait|montre).*(?<![\p{L}])en (vid[ée]o|clip)(?![\p{L}])/iu.test(t));
 // Vidéo gratuite : une image de la scène, animée sur le téléphone pendant 4 s (mouvement de caméra, fumée si ça dérape) puis enregistrée.
 async function animate(src,prompt){
   const type=['video/mp4','video/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));if(!type)return'';
@@ -885,7 +886,7 @@ async function respond(opts={}){
       if(!a.text){a.img=await genImage(u.text,a,upd,plan.prompt);if(plan.person&&!a.note)a.note=`Image inventée par l'IA : elle ne reproduit pas le vrai visage de ${plan.subject}. Pour ses vraies photos, demande « vraies photos de ${plan.subject} ».`}
     }
     else if(m0==='video'){a.wait='Je tourne ta vidéo… (1 à 3 minutes)';upd();// La demande précise souvent le message d'avant (« je veux la vidéo ici ») : on garde les 3 derniers.
-      const want=cur.msgs.filter(x=>x.role==='user').slice(-3).map(x=>x.text).join('. ');
+      const want=/\b(ici|directement|la vid[ée]o)\b/i.test(u.text)?cur.msgs.filter(x=>x.role==='user').slice(-3).map(x=>x.text).join('. '):u.text;
       if(S.key)a.video=await genVideo(want,ctrl.signal);
       else{
         a.ui=1;a.wait='Je prépare la scène…';upd();const img=await genImage(want,a,upd);
@@ -955,6 +956,8 @@ async function respond(opts={}){
   }
   delete a.live;delete a.wait;busy=false;ctrl=null;wake(false);const rawT=a.text;memTake(a);
   if(m0==='chat'&&!a.err&&/\[\[\s*image\s*:/i.test(a.text||'')){if(sp)stopSpeak();cur.msgs.splice(cur.msgs.indexOf(a),1);u.mode='image';saveChats();return respond(opts)}
+  // Le modèle texte a écrit [[vidéo: …]] au lieu de la faire : on la fait.
+  if(m0==='chat'&&!a.err&&/\[\[\s*vid[ée]o\s*:/i.test(a.text||'')){if(sp)stopSpeak();cur.msgs.splice(cur.msgs.indexOf(a),1);u.mode='video';saveChats();return respond(opts)}
   almTake(a);
   if(document.hidden&&S.notif!==false)notifyDone(a);
   fill(el,a,cur.msgs.indexOf(a));syncBtns();saveChats();scrollEnd();
