@@ -26,3 +26,32 @@ header{border-bottom-color:transparent;background:transparent}
 #tnum{flex:1;justify-content:center;gap:5px!important}#tnum i{width:13px;height:4px;transform:skewX(-30deg);background:rgba(46,230,138,.25)}#tnum i.on{background:#2ee68a;box-shadow:0 0 8px #2ee68a}
 #tskip{min-height:44px;opacity:.75}
 #tnext{min-height:44px;padding:0 24px;font-weight:700;color:#03140b;background:linear-gradient(110deg,#2ee68a,#f4fff9);clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)}
+
+/* Tous les écrans : HUD néon à coins coupés */
+:root:not([data-theme=light]){
+--hud:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);
+--scan:repeating-linear-gradient(0deg,rgba(46,230,138,.045) 0 1px,transparent 1px 4px);
+--glow:linear-gradient(135deg,rgba(46,230,138,.2),rgba(10,23,17,.92) 45%,rgba(255,45,85,.12));
+& :is(.panel,#msgView,#papio,#mod){background:var(--scan),radial-gradient(120% 45% at 0 0,#0b3a22,transparent 70%),radial-gradient(90% 35% at 100% 100%,rgba(255,45,85,.16),transparent 70%),var(--bg)}
+& .drawer .panel{border-width:0 2px 0 0;border-style:solid;border-image:linear-gradient(#2ee68a,#f4fff9,#ff2d55) 1;border-radius:0}
+& .dlogo{filter:drop-shadow(0 0 10px #2ee68a)}
+& :is(.ph,#msgView .bar,#papio .bar,#mod .bar) b{letter-spacing:.18em;text-transform:uppercase;text-shadow:0 0 12px #2ee68a}
+& :is(#msgView,#papio,#mod,#runner,#viewer) .bar{background:var(--scan),linear-gradient(100deg,#0c4a2c,#06140d 60%,#3a0c17);color:#effff6;border-bottom:2px solid;border-image:linear-gradient(90deg,#2ee68a,#f4fff9,#ff2d55) 1}
+& :is(.big,.tb,.tab,.nav2 button,.card,.appcard,.pap,.bitem,.vstep,.mlist button,.pact button,.daily button,.bchip,.dcard,.tools4 button,.sugg button,.recent button){clip-path:var(--hud);border-radius:4px}
+& :is(.card,.appcard,.pap,.bitem,.vstep,.mlist button,.pact button,.daily button,.bchip,.dcard,.tools4 button,.sugg button,.recent button,#navTools button,.big.ghost,.tb:not(.run)){background:var(--glow);border:1px solid var(--line);box-shadow:inset 3px 0 0 #2ee68a}
+& #navTools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+& #navTools button{min-height:54px;padding:8px 10px;font-weight:500;font-size:14.5px}
+& #navTools button:nth-child(even){box-shadow:inset -3px 0 0 #ff2d55}
+& .big:not(.ghost){background:linear-gradient(110deg,#2ee68a,#f4fff9);color:#03140b;text-transform:uppercase;letter-spacing:.08em}
+& .big.red,& .tb.run{background:linear-gradient(110deg,#ff2d55,#a50f2b);color:#fff}
+& .tab.on,& .mtabs button.on,& .ptabs button.on{background:linear-gradient(110deg,#2ee68a,#f4fff9);color:#03140b;font-weight:700}
+& :is(#hSearch,#mInp,.panel :is(input,select,textarea),#mBody input:not([type=checkbox]),#pBody :is(input,select),#modBody :is(input:not([type=checkbox]),select,textarea)){border-color:var(--line);border-radius:4px;background-color:#04100a;box-shadow:inset 0 -2px 0 #2ee68a}
+& :is(.hi,.crow,.brow,.room){border-bottom:1px solid var(--line)}
+& .hi.cur{background:linear-gradient(90deg,rgba(46,230,138,.22),transparent);box-shadow:inset 3px 0 0 #2ee68a}
+& .mm .b{border:1px solid var(--line);background:var(--glow)}
+& .sheet:not(.drawer) .panel{border-width:2px 0 0;border-style:solid;border-image:linear-gradient(90deg,#2ee68a,#f4fff9,#ff2d55) 1;border-radius:0}
+& #voice{background:var(--scan),radial-gradient(circle at 50% 38%,#0d4a2b,#030806 65%),#030806}
+& #vImg img{border-radius:50%;box-shadow:0 0 0 2px #2ee68a,0 0 50px #2ee68a,0 0 120px rgba(255,45,85,.6)}
+& #callView{background:var(--scan),radial-gradient(circle at 50% 30%,#0d4a2b,#030806 65%),#030806}
+& .cBtns button:not(.no,.yes,.off,.on){border:1px solid #2ee68a;background:rgba(46,230,138,.14)}
+}
