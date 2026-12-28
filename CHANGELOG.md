@@ -1,5 +1,8 @@
 # Journal des versions de MOUNS
 
+## 2.32.8 (28 décembre 2026, IA de secours)
+- 🛟 Quand le quota Groq est plein, MOUNS répond avec l'IA gratuite de Cloudflare.
+
 ## 2.32.7 (28 décembre 2026, écriture abrégée)
 - 💬 MOUNS comprend le langage SMS (tfk, jsp, wyd…), l'argot et l'arabizi.
 - 🧠 Il réfléchit un peu plus sur les questions difficiles.

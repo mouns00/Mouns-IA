@@ -224,12 +224,12 @@ export default {
       const x = await req.json();
       if (path === '/chat') {
         // Recherche de MOUNS pour ceux qui n'ont pas de clé : Groq avec les outils (météo, lieux, Wikipédia, actu…).
-        if (!env.GROQ_KEY && !env.MISTRAL_KEY) return out({ err: 'pas de clé' }, 501);
+        if (!env.GROQ_KEY && !env.MISTRAL_KEY && !env.AI) return out({ err: 'pas de clé' }, 501);
         const body = { model: CHAT_MODELS.includes(x.model) ? x.model : CHAT_MODELS[0], messages: [].concat(x.messages || []).slice(-40), max_tokens: Math.min(+x.max_tokens || 3000, 6000) };
         for (const k of ['tools', 'tool_choice', 'stream', 'reasoning_effort', 'reasoning_format', 'temperature', 'seed']) if (x[k] !== undefined) body[k] = x[k];
-        let r = env.GROQ_KEY ? await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) : null;
+        let r = env.GROQ_KEY && !x.secours ? await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) : null;
         // Groq saturé (quota gratuit) : relais Mistral gratuit (clé MISTRAL_KEY), pour que MOUNS réponde toujours.
-        if ((!r || r.status === 429 || r.status >= 500) && env.MISTRAL_KEY) {
+        if ((!r || r.status === 429 || r.status >= 500) && env.MISTRAL_KEY && !x.secours) {
           const id9 = i => (String(i || '').replace(/[^a-zA-Z0-9]/g, '') + '000000000').slice(-9);
           const mb = { messages: body.messages.map(m => ({ role: m.role, content: m.content ?? '', ...(m.tool_calls ? { tool_calls: m.tool_calls.map(c => ({ ...c, id: id9(c.id) })) } : {}), ...(m.tool_call_id ? { tool_call_id: id9(m.tool_call_id) } : {}) })), max_tokens: body.max_tokens };
           for (const k of ['tools', 'tool_choice', 'stream', 'temperature']) if (body[k] !== undefined) mb[k] = body[k];
@@ -238,6 +238,19 @@ export default {
             if (r2.ok || !r) { r = r2; if (r2.ok) break; }
           }
         }
+        // Dernier secours : l'IA gratuite de Cloudflare (10 000 neurones par jour), sans clé. Pas pour les recherches avec outils.
+        if ((!r || r.status === 413 || r.status === 429 || r.status >= 500) && env.AI && !x.tools) {
+          try {
+            const o = await env.AI.run('@cf/openai/gpt-oss-120b', { messages: body.messages.map(m => ({ role: m.role, content: String(m.content || '') })), max_tokens: Math.min(body.max_tokens, 2000) });
+            const text = o.response || o.choices?.[0]?.message?.content || [].concat(o.output || []).filter(i => i.type === 'message').flatMap(i => i.content || []).map(c => c.text || '').join('');
+            if (text) {
+              const model = 'gpt-oss-120b · secours';
+              if (!body.stream) return out({ model, choices: [{ message: { role: 'assistant', content: text } }] });
+              return new Response('data: ' + JSON.stringify({ model, choices: [{ delta: { content: text } }] }) + '\n\ndata: [DONE]\n\n', { headers: { ...cors, 'Content-Type': 'text/event-stream' } });
+            }
+          } catch (e) { if (!r) return out({ err: 'secours : ' + e.message }, 503); }
+        }
+        if (!r) return out({ err: 'aucune IA disponible' }, 503);
         return new Response(r.body, { status: r.status, headers: { ...cors, 'Content-Type': r.headers.get('Content-Type') || 'application/json' } });
       }
       if (path === '/vision') {

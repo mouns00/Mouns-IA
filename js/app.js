@@ -416,6 +416,11 @@ async function askGroq(a,upd,signal,m0){
       break;
     }
   }
+  // Turbo plein : le serveur MOUNS Push a ses secours (Mistral, IA Cloudflare).
+  if(relay){
+    const r=await fetchT(PUSH+'/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'openai/gpt-oss-120b',messages:msgs,stream:true,max_tokens:m0==='app'?6000:1500}),signal}).catch(e=>{if(e.name==='AbortError')throw e});
+    if(r&&r.ok){let used='';await readSSE(r,j=>{const t=j.choices&&j.choices[0]&&j.choices[0].delta&&j.choices[0].delta.content;if(j.model)used=j.model;if(t){a.text+=t;a.wait='';upd()}});if(a.text){a.model=used||'gpt-oss-120b';return}}
+  }
   throw last;
 }
 
