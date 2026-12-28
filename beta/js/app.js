@@ -261,7 +261,7 @@ addEventListener('keydown',e=>{
   if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f.at(-1).focus()}else if(!e.shiftKey&&document.activeElement===f.at(-1)){e.preventDefault();f[0].focus()}
 });
 const mq=matchMedia('(prefers-color-scheme: light)');
-function applyTheme(){const t=S.theme==='light'||S.theme==='dark'?S.theme:mq.matches?'light':'dark';document.documentElement.dataset.theme=t;const m=$('meta[name=theme-color]');if(m)m.content=t==='light'?'#f5f7f5':'#0b120e'}
+function applyTheme(){const t=S.theme==='light'?'light':'dark';document.documentElement.dataset.theme=t;const m=$('meta[name=theme-color]');if(m)m.content=t==='light'?'#f5f7f5':'#0b120e'}
 try{mq.addEventListener('change',applyTheme)}catch(e){}
 document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s||e.target.closest('[data-close]'))closeL()}));
 
