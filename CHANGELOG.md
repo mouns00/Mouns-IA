@@ -1,5 +1,8 @@
 # Journal des versions de MOUNS
 
+## 2.33.0 (28 décembre 2026, clips gratuits)
+- 🎬 « Génère une BMW qui dérape » : clip de 4 s gratuit (image de la scène animée), à télécharger.
+
 ## 2.32.9 (28 décembre 2026, vidéos)
 - 🎬 MOUNS n'invente plus de faux fichiers vidéo : il crée la vidéo (clé Google avec facturation) ou une image de la scène.
 

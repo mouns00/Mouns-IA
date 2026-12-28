@@ -91,7 +91,7 @@ Nous sommes le ${d}, il est ${new Date().toLocaleTimeString('fr-FR',{hour:'2-dig
 
 function newChat(){const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:'Nouvelle conversation',msgs:[],t:Date.now()};chats.unshift(c);return c}
 function saveChats(){
-  const slim=chats.filter(c=>c.msgs.length).map(c=>({...c,msgs:c.msgs.map(m=>({...m,live:undefined,wait:undefined,files:(m.files||[]).map(f=>({name:f.name,mime:f.mime,...(f.txt?{txt:f.txt.slice(0,6000)}:{})})),img:m.img&&m.img.startsWith('data:')?'':m.img}))}));
+  const slim=chats.filter(c=>c.msgs.length).map(c=>({...c,msgs:c.msgs.map(m=>({...m,live:undefined,wait:undefined,files:(m.files||[]).map(f=>({name:f.name,mime:f.mime,...(f.txt?{txt:f.txt.slice(0,6000)}:{})})),img:m.img&&m.img.startsWith('data:')?'':m.img,video:m.video&&m.video.startsWith('blob:')?undefined:m.video}))}));
   for(const n of [40,20,8,2])if(LS.set('chats',slim.slice(0,n)))return;
 }
 function status(t){const s=$('#status');s.textContent=t||'';s.hidden=!t;const k=$('#kMsg');if(k){k.textContent=t||'';k.hidden=!t}}
@@ -143,7 +143,7 @@ function fill(b,m,i){
   if(m.err)h+=`<p class="err">${esc(m.err).replace(/\n/g,'<br>')}</p>`;
   const W=x=>{x=m.live?x.replace(/\[\[[^\]]*(\]\]|$)/g,''):x;return m.ui?md(x):'<div class="txt">'+md(x)+'</div>'};if(m.text)h+=W(m.text);
   if(m.img!==undefined)h+=m.img?`<div class="media"><img src="${esc(m.img)}" alt="Image créée par MOUNS"></div>`:'<p class="hint">Image non sauvegardée.</p>';
-  if(m.video)h+=`<div class="media"><video src="${esc(m.video)}" controls playsinline loop></video></div>`;
+  if(m.video)h+=`<div class="media"><video src="${esc(m.video)}" controls playsinline loop></video></div>${m.video.startsWith('blob:')?`<a href="${esc(m.video)}" download="mouns.${m.video&&window.MediaRecorder&&MediaRecorder.isTypeSupported('video/mp4')?'mp4':'webm'}">⬇️ Télécharger la vidéo</a>`:''}`;
   if(m.pics&&m.pics.length)h+=`<div class="pics">${m.pics.map(p=>`<figure><img src="${esc(p.src)}" data-alt="${esc(p.alt||'')}" alt="${esc(p.t)}" loading="lazy" referrerpolicy="no-referrer"><figcaption><a href="${esc(p.page)}">${esc(p.credit)}</a></figcaption></figure>`).join('')}</div>`;
   if(m.after)h+=W(m.after);
   if(m.note)h+=`<p class="hint">${esc(m.note)}</p>`;
@@ -825,11 +825,31 @@ const IMGASK=/^\s*(peux-tu |tu peux |stp |svp )?(g[ée]n[èe]re|cr[ée]e|dessine
 const IMGASK2=/^\s*(dessine|imagine)\b|\b(g[ée]n[èe]rer?|cr[ée]er?|cr[ée]e|dessiner?|imaginer?|fais|fait|faire|refais|refaire|montrer?)[-\s]?(moi|nous)?\s.{0,40}?\b(images?|photos?|dessins?|illustrations?|logos?|affiches?|wallpapers?|fonds? d.[ée]cran|en image)(?![\p{L}\d])/iu;
 // « Fais-moi une vidéo », « je veux la vidéo ici » : mode Vidéo tout seul (sinon le modèle texte inventait un faux fichier .mp4).
 const VIDASK=/(^|\s)(g[ée]n[èe]re[rz]?|cr[ée]er?|cr[ée]e|fais|fait|faire|refais|donne|envoie|montre|je (veux|veut|veu|ve|voudrais)( voir| avoir)?)([- ](moi|nous))? (une?|la|ma|cette) ((petite|courte|vraie) )?(vid[ée]o|clip)(?![\p{L}\d])/iu;
+// « Génère une BMW qui dérape » : une scène qui bouge = une vidéo (sinon le mode Appli dessinait un rectangle).
+const MOVASK=/^\s*(peux-tu |tu peux |stp |svp )?(g[ée]n[èe]re|cr[ée]e|fais|fait|montre)([- ](moi|nous))? (une?|des) .{0,60}?\bqui (d[ée]rape|drift|roule|vole|court|saute|danse|nage|explose|d[ée]colle)/iu;
+const isVid=t=>!/\b(jeu|appli|application|site|code|script|image|photo|dessin)\b/i.test(t)&&(VIDASK.test(t)||MOVASK.test(t))&&!/^\s*(comment|pourquoi|explique)\b/i.test(t);
+// Vidéo gratuite : une image de la scène, animée sur le téléphone pendant 4 s (mouvement de caméra, fumée si ça dérape) puis enregistrée.
+async function animate(src,prompt){
+  const type=['video/mp4','video/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));if(!type)return'';
+  const im=new Image();im.src=src;await im.decode();
+  const c=document.createElement('canvas'),k=Math.min(1,720/im.width);c.width=Math.round(im.width*k/2)*2;c.height=Math.round(im.height*k/2)*2;
+  const x=c.getContext('2d'),W=c.width,H=c.height,smoke=/d[ée]rap|drift|burn/i.test(prompt),puffs=[],parts=[];
+  const rec=new MediaRecorder(c.captureStream(30),{mimeType:type,videoBitsPerSecond:4e6});rec.ondataavailable=e=>parts.push(e.data);
+  const end=new Promise(ok=>rec.onstop=ok);
+  await new Promise(ok=>{let t0;const frame=now=>{
+    t0??=now;const p=Math.min(1,(now-t0)/4000),z=1.12+.22*p,j=smoke?3:1;
+    x.drawImage(im,(W-W*z)*(.1+.8*p)+(Math.random()-.5)*j,(H-H*z)/2+(Math.random()-.5)*j,W*z,H*z);
+    if(smoke){puffs.push({x:W*(.75-.5*p),y:H*(.7+Math.random()*.1),r:W*.02,a:.3});
+      for(const f of puffs){f.r+=W*.003;f.x+=W*.002;f.y-=H*.0006;f.a*=.97;const g=x.createRadialGradient(f.x,f.y,0,f.x,f.y,f.r);g.addColorStop(0,`rgba(225,225,225,${f.a})`);g.addColorStop(1,'rgba(225,225,225,0)');x.fillStyle=g;x.fillRect(f.x-f.r,f.y-f.r,f.r*2,f.r*2)}}
+    if(rec.state==='inactive')rec.start();
+    p<1?requestAnimationFrame(frame):ok()};requestAnimationFrame(frame)});
+  rec.stop();await end;return URL.createObjectURL(new Blob(parts,{type}));
+}
 async function send(text,opts={}){LIVE="";
   if(busy){if(Date.now()-sentAt>900)stop();return}
   text=(text??inp.value).trim();
   if(!text&&!pending.length)return;
-  const m0=opts.voice?'voice':mode==='chat'&&!pending.length&&(IMGASK.test(text)||IMGASK2.test(text)&&!/^\s*(comment|pourquoi|explique|c.est quoi|qu.est|quels?|quelles?|est-ce|combien)\b/i.test(text))?'image':mode==='chat'&&!pending.length&&VIDASK.test(text)&&!/^\s*(comment|pourquoi|explique)\b/i.test(text)?'video':mode;
+  const m0=opts.voice?'voice':!pending.length&&mode==='app'&&isVid(text)?'video':mode==='chat'&&!pending.length&&(IMGASK.test(text)||IMGASK2.test(text)&&!/^\s*(comment|pourquoi|explique|c.est quoi|qu.est|quels?|quelles?|est-ce|combien)\b/i.test(text))?'image':(mode==='chat'||mode==='app')&&!pending.length&&isVid(text)?'video':mode;
   if(S.brainOn==='local'&&(m0==='image'||m0==='video'||pending.length)){toast('Hors ligne, MOUNS fait seulement la discussion texte.');return}
   if(!opts.voice)inp.value='';
   const u={role:'user',text:text||'Regarde ce fichier.',mode:m0,files:pending};pending=[];renderFiles();autosize();
@@ -867,7 +887,13 @@ async function respond(opts={}){
     else if(m0==='video'){a.wait='Je tourne ta vidéo… (1 à 3 minutes)';upd();// La demande précise souvent le message d'avant (« je veux la vidéo ici ») : on garde les 3 derniers.
       const want=cur.msgs.filter(x=>x.role==='user').slice(-3).map(x=>x.text).join('. ');
       if(S.key)a.video=await genVideo(want,ctrl.signal);
-      else{a.ui=1;a.wait='Je prépare une image de la scène…';upd();a.img=await genImage(want,a,upd);a.text="🎬 Je ne peux pas créer de vraie vidéo gratuitement : il faut une clé Google avec facturation (Veo), à ajouter dans les Réglages. Voici une **image** de la scène à la place."}
+      else{
+        a.ui=1;a.wait='Je prépare la scène…';upd();const img=await genImage(want,a,upd);
+        a.wait='🎬 J’anime la scène (4 secondes)…';upd();
+        const v=await animate(img,want).catch(()=>'');
+        if(v){a.video=v;a.text='🎬 Voici ton clip de 4 s : une image animée (gratuit). Pour une vraie vidéo IA, ajoute une clé Google avec facturation (Veo) dans les Réglages.'}
+        else{a.img=img;a.text="🎬 Ton téléphone ne peut pas enregistrer le clip : voici l'image de la scène."}
+      }
     }
     else{
       a.wait=S.deep?'Je réfléchis en profondeur…':'Je réfléchis…';upd();
