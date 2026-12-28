@@ -460,7 +460,8 @@ async function askFree(a,upd,signal){
 }
 // --- Recherche faite par MOUNS lui-même : outils gratuits, sans clé (OpenStreetMap, sites web, Wikipédia, Open-Meteo, actualités) ---
 const RSYS="\n\nRECHERCHE : tu as des outils (chercher_web, lire_page, chercher_lieu, wikipedia, meteo, actualites, photos, executer_code, chercher_conversations). Pour une question précise ou récente : chercher_web, puis lire_page sur le ou les 2 meilleurs résultats pour vérifier dans la vraie page. Plusieurs sujets = une recherche par sujet. Calcul, date, pourcentage = executer_code. « Tu te souviens… », « on avait parlé de… » = chercher_conversations. Sans lieu précisé, l'utilisateur est en France : cherche l'actu et la météo de France (ou de sa ville si tu la connais). Fais les recherches nécessaires, pas plus, puis réponds. Pour toute info réelle ou récente (horaires, adresse, téléphone, prix, météo, actualité, vérification), utilise-les toi-même avant de répondre ; ne demande jamais à l'utilisateur de vérifier à ta place. Pour un lieu : chercher_lieu, puis lire_page sur son site s'il en a un. Donne toutes les infos trouvées (adresse, horaires, téléphone, site, prix), clairement. Si un détail reste introuvable, dis précisément ce que tu as vérifié et donne le moyen le plus direct de l'obtenir (le numéro trouvé, par exemple). Pour voir une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos : les photos trouvées sont montrées avec ta réponse, ne recopie pas leurs liens.";
-const NEEDWEB=t=>t.trim().split(/\s+/).length>=3&&!/\b(blagues?|po[èe]mes?|chansons?|devinettes?|raconte|histoire dr[ôo]le|calcule|traduis|reformule)\b/i.test(t)&&!/^(salut|bonjour|bonsoir|coucou|merci|ok|d.accord|cool|super|mdr|lol)\b|^(écris|ecris|rédige|redige|invente|imagine|traduis|corrige|résume|resume|reformule|code|crée|cree|fais (moi )?(un|une) (poème|histoire|blague|chanson|appli|jeu|site))/i.test(t.trim());
+// Recherche seulement si la réponse peut avoir changé : sinon réponse directe (plus rapide, moins de quota).
+const FRESHQ=/(?<![\p{L}\d])(qui (est|a|sont)|who (is|won)|actuel(le)?(ment)?|aujourd.hui|hier|demain|cette (semaine|ann[ée]e)|en ce moment|derni(er|[èe]re)s?|r[ée]cente?s?|nouveaut[ée]s?|sorties?|prix|tarifs?|co[uû]te|cours|scores?|r[ée]sultats?|matchs?|[ée]lections?|pr[ée]sident|ministre|champion|loi|20[2-9]\d|latest|today|price|news)(?![\p{L}\d])/iu;
 const ASKWEB=/(?<![\p{L}\d])(horaires?|ouvert|ouvre|ouverture|ferm[ée]e?s?|fermeture|adresse|t[ée]l[ée]phone|num[ée]ro|o[uù] (se trouve|est|sont|trouver|acheter|manger|dormir)|pr[eè]s d|autour d|[àa] c[ôo]t[ée] d|itin[ée]raire|trajet|m[ée]t[ée]o|quel temps|temps (qu.il fait|fait-il|va-t-il faire|pr[ée]vu)|pleuvoir|pleut|pluie|neige|temp[ée]ratures?|canicule|actualit[ée]s?|news|infos? du jour|aujourd.hui|ce soir|demain|hier|ce week-?end|cette semaine|ce mois|en ce moment|actuel(le)?s?|actuellement|en direct|en temps r[ée]el|derni[eè]re?s?|r[ée]cente?s?|nouveaut[ée]s?|sortie|prix|tarifs?|co[uû]tent?|promos?|promotions?|v[ée]rifie|cherche|trouve|recherche|renseigne|r[ée]sultats?|scores?|matchs?|classement|programme|[ée]v[èée]nements?|concerts?|spectacles?|festivals?|agenda|restaurants?|restos?|caf[ée]s?|bars?|h[ôo]tels?|fermes?|mus[ée]es?|magasins?|boutiques?|supermarch[ée]s?|pharmacies?|m[ée]decins?|dentistes?|h[ôo]pital|urgences?|garages?|coiffeurs?|boulangeries?|parcs?|zoo|piscines?|cin[ée]mas?|plages?|gare|a[ée]roport|bus|trains?|tgv|tram|vols?|trafic|bouchons?|gr[eè]ves?|qui est|c.est qui|[àa] quelle heure|quand (ouvre|ferme|commence|sort|a lieu|est|joue)|bourse|cours d|taux|bitcoin|euros?|dollars?|[ée]lections?|sondages?|pr[ée]sident|ministres?|loi|d[ée]cret|population|distance|wikip[ée]dia|photos?|images?|[àa] quoi (il |elle |ils |elles |[çc]a )?ressemblen?t?|visages? d[eu]s?|montre(-moi)?)(?![\p{L}\d])|https?:\/\//iu;
 // Calculs et souvenirs : passent aussi par les outils (executer_code, chercher_conversations).
 const TOOLASK=/\bcalcul|combien (de|d'|font|fait|ça fait)|pourcentage|\d\s*[-+*\/×÷^%]\s*\d|moyenne|convertis|int[ée]r[êe]ts?|tu te souviens|souviens.toi|on (a|avait) (parl[ée]|dit)|la derni[èe]re fois|notre conversation/i;
@@ -584,8 +585,10 @@ const race=(p,ms,v)=>Promise.race([p,new Promise(ok=>setTimeout(()=>ok(v),Math.m
 async function toolChat([url,h,model],msgs,signal,onStep,src){
   // Sur le serveur MOUNS, si un modèle est saturé (quota Groq de la minute), on continue avec le suivant sans perdre la recherche faite.
   const alt=url===PUSH+'/chat'?['openai/gpt-oss-20b','qwen/qwen3.8-27b']:[];
-  for(let i=0;i<8;i++){
-    const r=await fetchT(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({model,messages:msgs,tools:TOOLS,tool_choice:i<7?'auto':'none',max_tokens:3000,...(url===FREE?{seed:Math.floor(Math.random()*1e9)}:{})}),signal});
+  // Quota gratuit partagé : sur le serveur MOUNS, 3 tours d'outils au plus et des résultats plus courts.
+  const shared=url===PUSH+'/chat',rounds=shared?3:7;
+  for(let i=0;i<=rounds;i++){
+    const r=await fetchT(url,{method:'POST',headers:{'Content-Type':'application/json',...h},body:JSON.stringify({model,messages:msgs,tools:TOOLS,tool_choice:i<rounds?'auto':'none',max_tokens:3000,...(url===FREE?{seed:Math.floor(Math.random()*1e9)}:{})}),signal});
     if(r.status===400&&!msgs.retry&&/tool_use_failed/.test(await r.clone().text().catch(()=>''))){msgs.retry=1;i--;continue}
     if((r.status===429||r.status>=500)&&alt.length){model=alt.shift();i--;continue}
     if(!r.ok){const e=new Error(`Recherche impossible (${r.status}).`);e.status=r.status;throw e}
@@ -596,7 +599,7 @@ async function toolChat([url,h,model],msgs,signal,onStep,src){
       const cs=m.tool_calls.slice(0,4);if(onStep)onStep(STEP[cs[0].function.name]||'🔎 Je cherche…');
       // Les outils tournent en même temps (avant : l'un après l'autre).
       const out=await Promise.all(cs.map(c=>{let x={};try{x=JSON.parse(c.function.arguments||'{}')}catch(e){}return race(runTool(c.function.name,x,src).catch(()=>'Outil indisponible.'),7000,'Outil trop lent, ignoré.')}));
-      cs.forEach((c,k)=>msgs.push({role:'tool',tool_call_id:c.id,content:String(out[k]).slice(0,6000)}));
+      cs.forEach((c,k)=>msgs.push({role:'tool',tool_call_id:c.id,content:String(out[k]).slice(0,shared?3000:6000)}));
       continue;
     }
     return String(m.content||'').trim();
@@ -872,7 +875,7 @@ async function respond(opts={}){
         }catch(e){}
         if(f){LIVE='\n\nDONNÉES EN DIRECT (vraies, récupérées à l\'instant — utilise-les, ne dis jamais que tu n\'as pas accès au temps réel) :'+f.slice(0,5000);const l=uniqSrc(src);if(l.length)a.src=l}
       };
-      if(S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&(ASKWEB.test(u.text||'')||NEEDWEB(u.text||'')||TOOLASK.test(u.text||''))){
+      if(S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&(ASKWEB.test(u.text||'')||FRESHQ.test(u.text||'')||TOOLASK.test(u.text||''))){
         await research();
       }
       if(off)throw new Error("Pas d'internet : MOUNS a besoin d'une connexion pour répondre.");
@@ -2441,21 +2444,22 @@ if(UIL!=='fr'){
   const SKIP='.bub,.mm,.src,.pics,.mdl,pre,code,textarea,script,style,[data-notr]',TXT=n=>{const p=n.nodeType===1?n:n.parentElement;return!!p&&!!p.closest('.txt')&&!p.closest('.appcard,.cbh')};
   const tr=t=>{const k=(t||'').trim();if(k.length<2||k.length>600||!/\p{L}{2}/u.test(k)||/^https?:/.test(k)||outs.has(k))return t;if(TR[k])return t.replace(k,TR[k]);if(!fail.has(k))wait.add(k);return t};
   const filt={acceptNode:n=>n.nodeType===3?(TXT(n)?2:1):(n.matches(SKIP)?2:3)};
-  let pend=0,busy=0;
+  let pend=0,busy=0,stop=0;
   const scan=()=>{pend=0;const w=document.createTreeWalker(document.body,5,filt);let n;
     while(n=w.nextNode()){if(n.nodeType===3){const v=tr(n.nodeValue);if(v!==n.nodeValue)n.nodeValue=v}}
     document.body.querySelectorAll('[placeholder],[title],[aria-label]').forEach(e=>{if(e.closest(SKIP)||TXT(e))return;for(const a of ATTR){const v=e.getAttribute(a);if(v){const t=tr(v);if(t!==v)e.setAttribute(a,t)}}});
-    if(wait.size&&!busy)fetchTr()};
+    if(wait.size&&!busy&&Date.now()>stop)fetchTr()};
   // Petits paquets, 2 à la fois ; un paquet raté est coupé en deux et réessayé (avant : tout le paquet restait en français).
   const again=new Set();
   async function fetchTr(){busy=1;const all=[...wait],parts=[];let cur=[],len=0;
     for(const k of all){if((len+k.length>500||cur.length>=20)&&cur.length){parts.push(cur);cur=[];len=0}cur.push(k);len+=k.length}if(cur.length)parts.push(cur);
     all.forEach(k=>wait.delete(k));
-    const one=async list=>{try{
+    // Aucune IA ne répond (quota, réseau) : on arrête 5 minutes, sinon chaque découpage brûle une requête de plus.
+    const one=async list=>{if(Date.now()<stop)return;try{
       const o=await quickAI(`Tu traduis l'interface de l'appli mobile MOUNS AI du français vers : ${LNAME[UIL]||NAVL}. Traduction naturelle et courte, comme une vraie appli. Garde les emojis, chiffres, symboles et noms propres (MOUNS, Papio, Pollinations, Groq, Google, Nostr, Doctolib, CAF…). Réponds uniquement avec un tableau JSON de ${list.length} chaînes, dans le même ordre.`,JSON.stringify(list));
       const r=JSON.parse(o.slice(o.indexOf('['),o.lastIndexOf(']')+1));
       if(r.length!==list.length)throw 0;list.forEach((k,i)=>{const v=typeof r[i]==='string'&&r[i].trim();if(v){TR[k]=v;outs.add(v)}else fail.add(k)});
-    }catch(e){if(list.length>1){const h=Math.ceil(list.length/2);await one(list.slice(0,h));await one(list.slice(h))}
+    }catch(e){if(e.message&&e.message.startsWith('MOUNS ne peut pas')){stop=Date.now()+3e5;return}if(list.length>1){const h=Math.ceil(list.length/2);await one(list.slice(0,h));await one(list.slice(h))}
       else{const k=list[0];fail.add(k);if(!again.has(k)){again.add(k);setTimeout(()=>{fail.delete(k);scan()},30000)}}}};
     for(let i=0;i<parts.length;i+=2){await Promise.all(parts.slice(i,i+2).map(one));LS.set('tr.'+UIL,TR);scan()}
     busy=0;scan()}

@@ -1,5 +1,10 @@
 # Journal des versions de MOUNS
 
+## 2.32.6 (28 décembre 2026, réponses plus rapides)
+- ⚡ MOUNS ne cherche sur internet que si la réponse peut avoir changé (actu, prix, météo, lieux, calculs…).
+- 🪫 Moins de quota gratuit utilisé par recherche (3 tours d'outils au plus).
+- 🐛 Téléphones non francophones : une traduction qui échoue ne vide plus le quota de tout le monde.
+
 ## 2.32.5 (27 décembre 2026, langue des réponses)
 - 🌍 MOUNS répond dans la langue du message (un message en anglais reçoit une réponse en anglais).
 
