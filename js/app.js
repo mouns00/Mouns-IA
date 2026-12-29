@@ -387,6 +387,8 @@ async function askGroq(a,upd,signal,m0){
   // Relais Turbo partagé : historique court et messages raccourcis pour économiser le quota gratuit.
   const relay=!S.groq,hist=contents(relay?8:24);
   const msgs=[{role:'system',content:sys()},...hist.map((c,i)=>{const t=c.parts.map(p=>p.text||'').join('\n');return{role:c.role==='model'?'assistant':'user',content:relay&&i<hist.length-1&&t.length>1500?t.slice(0,1500)+' […]':t}})];
+  // Rappel après le message : sinon les consignes en français l'emportent (question en anglais, réponse en français).
+  msgs.push({role:'system',content:"Reply in the same language as the user's last message, not the language of the instructions. If it has no clear language, keep the conversation's language."});
   let web=S.web,last;
   // Salut / merci / emoji seuls : le petit modèle suffit, le grand reste libre pour les vraies questions.
   const ut=((cur.msgs[cur.msgs.length-2]||{}).text||'').trim(),light=m0!=='app'&&!S.deep&&(LIGHT.test(ut)||/^[\p{Extended_Pictographic}\s\u200d\ufe0f]{1,12}$/u.test(ut));

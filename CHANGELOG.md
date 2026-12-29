@@ -1,5 +1,8 @@
 # Journal des versions de MOUNS
 
+## 2.33.3 (29 décembre 2026)
+- 🌍 MOUNS répond dans la langue du message (question en anglais, réponse en anglais).
+
 ## 2.33.2 (28 décembre 2026)
 - ✍️ MOUNS comprend mieux les fautes d'orthographe, y compris dans les demandes de vidéo.
 
