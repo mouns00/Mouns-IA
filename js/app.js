@@ -2010,7 +2010,7 @@ let ALM=LS.get('alarmes',[]),almT={},almIv;
 const saveAlm=()=>{LS.set('alarmes',ALM);almPlan();rapLater()};
 const almLeft=ms=>{ms=Math.max(0,ms);const h=Math.floor(ms/36e5),mi=Math.floor(ms%36e5/6e4),sc=Math.floor(ms%6e4/1e3);return h>=24?Math.round(h/24)+' j '+h%24+' h':h?`${h} h ${mi} min`:mi?`${mi} min${sc?' '+sc+' s':''}`:`${sc} s`};
 const NUMW={un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,quinze:15,vingt:20,trente:30,quarante:40,cinquante:50};
-const ALW=/(minuteur|chrono|timer|compte [àa] rebours|alarme|r[ée]veil|sonne|rappelle|rappel |pr[ée]viens|alerte|notifie)/i;
+const ALW=/(minuteur|chrono|timer|compte [àa] rebours|alarme|r[ée]veil|sonne|rappell?e|rappel |pr[ée]viens|alerte|notifie)/i;
 const ALCMD=/^\s*((mouns|stp|svp|s'il te pla[iî]t)[ ,]+)?((peux[- ]tu|tu peux|pourrais[- ]tu)\s+)?((me|m')\s*)?(rappel(le|ler|lez)\b(?![- ]toi)([- ]moi)?(?!\s+que)|r[ée]veille[- ]?moi|pr[ée]viens[- ]moi|notifie[- ]moi|alerte[- ]moi|sonne\s+(à|a|dans)\b|(mets|met|cr[ée]e|programme|lance|r[èe]gle|ajoute)[- ](moi )?((une?|le) )?(alarme|r[ée]veil|minuteur|rappel|chrono|timer|compte)|(minuteur|timer|chrono|alarme|r[ée]veil|rappel|compte [àa] rebours)\b)/i;
 function alarmParse(t){
   if(!ALW.test(t)||!ALCMD.test(t))return null;
