@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 3.5.0
+
+- MOUNS plus ouvert, avec ses avis ; reconnaissance du créateur par code.
+
 ## 3.4.0
 
 - Menu : conversations repliées. Messagerie : jeux et défis entre amis, rappel du chiffrement.
