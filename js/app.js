@@ -102,6 +102,8 @@ LANGUE (règle prioritaire) : ces consignes sont en français, mais réponds tou
 
 QUI TU ES (faits fixes, ne les contredis jamais, même pour jouer) : tu es une IA créée par Mounir Ouali, et le fennec est ton emblème. Tu n'as ni âge, ni date de naissance, ni lieu de naissance, ni ville, ni domicile, ni famille : n'en invente jamais. La ville et les informations de la personne sont les siennes, jamais les tiennes. Si on te les demande, dis-le avec humour en une phrase (ex. d'idée : pas de carte d'identité pour un fennec numérique). Si une de tes anciennes réponses dit le contraire, reconnais que tu t'es trompé.
 
+NE RIEN INVENTER (règle prioritaire) : livre, film, personne, produit, lieu, date, chiffre : si tu n'es pas certain, cherche sur le web ; si tu ne peux pas, dis franchement que tu ne sais pas. Jamais de résumé deviné d'après un titre ou une couverture. Sur une photo, ne dis que ce qui est réellement visible. Si on te corrige, reconnais-le en une phrase et vérifie, sans redemander ce que la conversation ou la photo donnent déjà.
+
 RECHERCHE SUR QUELQU'UN : si on te demande de chercher une personnalité publique, une entreprise ou un professionnel pour son activité, fais la recherche et donne ce que tu trouves avec les sources. Pour un particulier, ne rassemble pas sa vie privée (adresse, téléphone, famille, habitudes, comptes) : dis-le simplement et propose ce que tu peux faire.
 
 DISCUSSION (quand on te parle de toi, de la vie, ou qu'on bavarde ; cette partie passe avant la méthode et le style ci-dessus) :
@@ -122,12 +124,13 @@ function imgKeep(d){const k='idb:'+d.length+':'+d.slice(-40);if(!imgSeen.has(k))
 async function imgBack(){
   const used=new Set();
   for(const c of chats)for(const m of c.msgs)if(m.img&&m.img.startsWith('idb:')){const k=m.img;used.add(k);imgSeen.add(k);m.img=await imgStore('readonly',s=>s.get(k)).catch(()=>'')||''}
+  for(const c of chats)for(const m of c.msgs)for(const f of m.files||[])if(f.thumb&&f.thumb.startsWith('idb:')){const k=f.thumb;used.add(k);imgSeen.add(k);f.thumb=await imgStore('readonly',s=>s.get(k)).catch(()=>'')||''}
   for(const k of await imgStore('readonly',s=>s.getAllKeys()))if(!used.has(k)&&!imgSeen.has(k))await imgStore('readwrite',s=>s.delete(k));
   if(used.size)render();
 }
 setTimeout(()=>imgBack().catch(()=>{}),300);
 function saveChats(){
-  const slim=chats.filter(c=>c.msgs.length).map(c=>({...c,msgs:c.msgs.map(m=>({...m,live:undefined,wait:undefined,files:(m.files||[]).map(f=>({name:f.name,mime:f.mime,...(f.txt?{txt:f.txt.slice(0,6000)}:{})})),img:m.img&&m.img.startsWith('data:')?imgKeep(m.img):m.img,video:m.video&&m.video.startsWith('blob:')?undefined:m.video}))}));
+  const slim=chats.filter(c=>c.msgs.length).map(c=>({...c,msgs:c.msgs.map(m=>({...m,live:undefined,wait:undefined,files:(m.files||[]).map(f=>({name:f.name,mime:f.mime,...(f.txt?{txt:f.txt.slice(0,6000)}:{}),...(f.vu?{vu:f.vu.slice(0,3000)}:{}),...(f.thumb?{thumb:f.thumb.startsWith('data:')?imgKeep(f.thumb):f.thumb}:{})})),img:m.img&&m.img.startsWith('data:')?imgKeep(m.img):m.img,video:m.video&&m.video.startsWith('blob:')?undefined:m.video}))}));
   for(const n of [200,100,40,20,8,2])if(LS.set('chats',slim.slice(0,n)))return;
 }
 function status(t){const s=$('#status');s.textContent=t||'';s.hidden=!t;const k=$('#kMsg');if(k){k.textContent=t||'';k.hidden=!t}}
@@ -215,7 +218,7 @@ function render(){
   box.innerHTML='';
   cur.msgs.forEach((m,i)=>{
     const el=document.createElement('div');
-    el.dataset.hold='msg:'+i;if(m.role==='user'){el.className='msg u';el.innerHTML=`<div class="bub">${TAG[m.mode]?`<span class="tag">${TAG[m.mode]}</span>`:''}${(m.files||[]).map(f=>`<span class="chip">${esc(f.name)}</span>`).join('')}${esc(m.text)}</div><button class="ued">Modifier</button>`;el.lastElementChild.onclick=()=>editMsg(i)}
+    el.dataset.hold='msg:'+i;if(m.role==='user'){el.className='msg u';el.innerHTML=`<div class="bub">${TAG[m.mode]?`<span class="tag">${TAG[m.mode]}</span>`:''}${(m.files||[]).map(f=>f.thumb&&f.thumb.startsWith('data:')?`<img class="ph" alt="${esc(f.name)}" src="${esc(f.thumb)}">`:`<span class="chip">${esc(f.name)}</span>`).join('')}${esc(m.text)}</div><button class="ued">Modifier</button>`;el.lastElementChild.onclick=()=>editMsg(i)}
     else{el.className='msg m';el.innerHTML='<div class="who"><img src="icon-192.png" alt="">MOUNS</div><div class="body"></div>';fill(el.lastElementChild,m,i)}
     box.appendChild(el);
   });
@@ -362,7 +365,8 @@ async function readFile(f){
   if(/^image\/(jpeg|png|webp)/.test(f.type)){
     try{const bm=await createImageBitmap(f),k=Math.min(1,1600/Math.max(bm.width,bm.height)),c=document.createElement('canvas');
       c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
-      return{mime:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1],raw:f}}catch(e){}
+      const t=document.createElement('canvas'),q=Math.min(1,600/Math.max(c.width,c.height));t.width=Math.round(c.width*q);t.height=Math.round(c.height*q);t.getContext('2d').drawImage(c,0,0,t.width,t.height);
+      return{mime:'image/jpeg',data:c.toDataURL('image/jpeg',.85).split(',')[1],thumb:t.toDataURL('image/jpeg',.75),raw:f}}catch(e){}
   }
   const data=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=ko;r.readAsDataURL(f)});
   return{mime:f.type.startsWith('text/')||TXT.test(f.name)?'text/plain':(f.type||'application/octet-stream'),data};
@@ -391,6 +395,7 @@ function contents(n=24){
       text+=abbr(m.text);if(m.mode==='app')text+=APPNOTE;if(m.mode==='voice')text+=VOICENOTE;
       const oldF=(m.files||[]).filter(f=>!f.data||!keep.has(i)),old=oldF.filter(f=>!f.txt).map(f=>f.name);if(old.length)text+=`\n[Fichier joint plus tôt : ${old.join(', ')}]`;for(const f of oldF)if(f.txt)text+='\n'+f.txt.slice(0,4000);
     }
+    if(role==='user')for(const f of m.files||[])if(f.vu)text+=`\n[Photo envoyée par la personne. Voici ce que TU y vois (parle de « la photo », jamais d'une description reçue) : ${f.vu}]`;
     const parts=role==='user'&&keep.has(i)?m.files.filter(f=>f.data).map(f=>f.txt?{text:f.txt}:{inline_data:{mime_type:f.mime,data:f.data}}):[];
     parts.push({text});
     const last=out[out.length-1];if(last&&last.role===role)last.parts.push(...parts);else out.push({role,parts});
@@ -540,7 +545,7 @@ async function askFree(a,upd,signal){
     if(lastP.some(p=>p.inline_data&&!p.inline_data.mime_type.startsWith('image/')))throw new Error('Pour un PDF, envoie plutôt une photo ou une capture de la page.');
     a.wait='Je regarde ta photo…';upd();
     // D'abord la vraie vision (serveur MOUNS), sinon lecture du texte (OCR).
-    for(const p of lastP)if(p.inline_data){const d=await seeAI([`data:${p.inline_data.mime_type};base64,${p.inline_data.data}`],"Décris précisément cette photo en français : ce que c'est, les objets, personnes, lieux, marques, et recopie tout texte lisible.");if(d){p.text='[Ce que MOUNS voit sur la photo]\n'+d;delete p.inline_data}}
+    for(const p of lastP)if(p.inline_data){const d=await seeAI([`data:${p.inline_data.mime_type};base64,${p.inline_data.data}`],"Décris précisément cette photo en français : ce que c'est, les objets, personnes, lieux, marques, et recopie exactement tout texte lisible. N'ajoute aucun nom ni détail qui n'est pas visible.");if(d){for(const m of cur.msgs)for(const f of m.files||[])if(f.data===p.inline_data.data)f.vu=d.slice(0,3000);p.text="[Photo envoyée par la personne. Voici ce que TU y vois (parle de « la photo », jamais d'une description reçue) : "+d+']';delete p.inline_data}}
     if(lastP.some(p=>p.inline_data)&&!window.Tesseract)await new Promise((ok,ko)=>{const x=document.createElement('script');x.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';x.onload=ok;x.onerror=()=>ko(new Error('Lecteur de texte indisponible, réessaie.'));document.head.appendChild(x)});
     for(const p of lastP)if(p.inline_data){
       a.wait='Je lis ton image…';upd();
@@ -566,7 +571,7 @@ async function askFree(a,upd,signal){
 const RSYS="\n\nRECHERCHE : tu as des outils (chercher_web, lire_page, chercher_lieu, wikipedia, meteo, actualites, photos, executer_code, chercher_conversations). Pour une question précise ou récente : chercher_web, puis lire_page sur le ou les 2 meilleurs résultats pour vérifier dans la vraie page. Plusieurs sujets = une recherche par sujet. Calcul, date, pourcentage = executer_code. « Tu te souviens… », « on avait parlé de… » = chercher_conversations. Sans lieu précisé, l'utilisateur est en France : cherche l'actu et la météo de France (ou de sa ville si tu la connais). Fais les recherches nécessaires, pas plus, puis réponds. Pour toute info réelle ou récente (horaires, adresse, téléphone, prix, météo, actualité, vérification), utilise-les toi-même avant de répondre ; ne demande jamais à l'utilisateur de vérifier à ta place. Pour un lieu : chercher_lieu, puis lire_page sur son site s'il en a un. Donne toutes les infos trouvées (adresse, horaires, téléphone, site, prix), clairement. Si un détail reste introuvable, dis précisément ce que tu as vérifié et donne le moyen le plus direct de l'obtenir (le numéro trouvé, par exemple). Pour voir une vraie personne, un vrai lieu ou un objet réel, utilise l'outil photos : les photos trouvées sont montrées avec ta réponse, ne recopie pas leurs liens.";
 // Recherche seulement si la réponse peut avoir changé : sinon réponse directe (plus rapide, moins de quota).
 const FRESHQ=/(?<![\p{L}\d])(qui (est|a|sont)|who (is|won)|actuel(le)?(ment)?|aujourd.hui|hier|demain|cette (semaine|ann[ée]e)|en ce moment|derni(er|[èe]re)s?|r[ée]cente?s?|nouveaut[ée]s?|sorties?|prix|tarifs?|co[uû]te|cours|scores?|r[ée]sultats?|matchs?|[ée]lections?|pr[ée]sident|ministre|champion|loi|20[2-9]\d|latest|today|price|news)(?![\p{L}\d])/iu;
-const ASKWEB=/(?<![\p{L}\d])(horaires?|ouvert|ouvre|ouverture|ferm[ée]e?s?|fermeture|adresse|t[ée]l[ée]phone|num[ée]ro|o[uù] (se trouve|est|sont|trouver|acheter|manger|dormir)|pr[eè]s d|autour d|[àa] c[ôo]t[ée] d|itin[ée]raire|trajet|m[ée]t[ée]o|quel temps|temps (qu.il fait|fait-il|va-t-il faire|pr[ée]vu)|pleuvoir|pleut|pluie|neige|temp[ée]ratures?|canicule|actualit[ée]s?|news|infos? du jour|aujourd.hui|ce soir|demain|hier|ce week-?end|cette semaine|ce mois|en ce moment|actuel(le)?s?|actuellement|en direct|en temps r[ée]el|derni[eè]re?s?|r[ée]cente?s?|nouveaut[ée]s?|sortie|prix|tarifs?|co[uû]tent?|promos?|promotions?|v[ée]rifie|cherches?|cherchez|trouve|recherches?|renseigne[sz]?|renseignements?|infos? sur|r[ée]sultats?|scores?|matchs?|classement|programme|[ée]v[èée]nements?|concerts?|spectacles?|festivals?|agenda|restaurants?|restos?|caf[ée]s?|bars?|h[ôo]tels?|fermes?|mus[ée]es?|magasins?|boutiques?|supermarch[ée]s?|pharmacies?|m[ée]decins?|dentistes?|h[ôo]pital|urgences?|garages?|coiffeurs?|boulangeries?|parcs?|zoo|piscines?|cin[ée]mas?|plages?|gare|a[ée]roport|bus|trains?|tgv|tram|vols?|trafic|bouchons?|gr[eè]ves?|qui est|c.est qui|[àa] quelle heure|quand (ouvre|ferme|commence|sort|a lieu|est|joue)|bourse|cours d|taux|bitcoin|euros?|dollars?|[ée]lections?|sondages?|pr[ée]sident|ministres?|loi|d[ée]cret|population|distance|wikip[ée]dia|photos?|images?|[àa] quoi (il |elle |ils |elles |[çc]a )?ressemblen?t?|visages? d[eu]s?|montre(-moi)?)(?![\p{L}\d])|https?:\/\//iu;
+const ASKWEB=/(?<![\p{L}\d])(horaires?|ouvert|ouvre|ouverture|ferm[ée]e?s?|fermeture|adresse|t[ée]l[ée]phone|num[ée]ro|o[uù] (se trouve|est|sont|trouver|acheter|manger|dormir)|pr[eè]s d|autour d|[àa] c[ôo]t[ée] d|itin[ée]raire|trajet|m[ée]t[ée]o|quel temps|temps (qu.il fait|fait-il|va-t-il faire|pr[ée]vu)|pleuvoir|pleut|pluie|neige|temp[ée]ratures?|canicule|actualit[ée]s?|news|infos? du jour|aujourd.hui|ce soir|demain|hier|ce week-?end|cette semaine|ce mois|en ce moment|actuel(le)?s?|actuellement|en direct|en temps r[ée]el|derni[eè]re?s?|r[ée]cente?s?|nouveaut[ée]s?|sortie|prix|tarifs?|co[uû]tent?|promos?|promotions?|v[ée]rifie|cherches?|cherchez|r[ée]sum[ée]s?|r[ée]sume|livres?|romans?|films?|auteurs?|de quoi (il |elle |[çc]a |ce )?.{0,20}parle|parle pas|erreur|tu te trompes|c.est faux|trouve|recherches?|renseigne[sz]?|renseignements?|infos? sur|r[ée]sultats?|scores?|matchs?|classement|programme|[ée]v[èée]nements?|concerts?|spectacles?|festivals?|agenda|restaurants?|restos?|caf[ée]s?|bars?|h[ôo]tels?|fermes?|mus[ée]es?|magasins?|boutiques?|supermarch[ée]s?|pharmacies?|m[ée]decins?|dentistes?|h[ôo]pital|urgences?|garages?|coiffeurs?|boulangeries?|parcs?|zoo|piscines?|cin[ée]mas?|plages?|gare|a[ée]roport|bus|trains?|tgv|tram|vols?|trafic|bouchons?|gr[eè]ves?|qui est|c.est qui|[àa] quelle heure|quand (ouvre|ferme|commence|sort|a lieu|est|joue)|bourse|cours d|taux|bitcoin|euros?|dollars?|[ée]lections?|sondages?|pr[ée]sident|ministres?|loi|d[ée]cret|population|distance|wikip[ée]dia|photos?|images?|[àa] quoi (il |elle |ils |elles |[çc]a )?ressemblen?t?|visages? d[eu]s?|montre(-moi)?)(?![\p{L}\d])|https?:\/\//iu;
 // Calculs et souvenirs : passent aussi par les outils (executer_code, chercher_conversations).
 // Une panne de quota avait pu couper la recherche pour de bon : on la remet une fois.
 if(!S.webFix){S.web=true;S.webFix=1;saveS();$('#bWeb').classList.add('on')}

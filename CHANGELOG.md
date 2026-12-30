@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 3.11.0
+
+- Les photos envoyées s'affichent dans la conversation ; MOUNS s'en souvient ; consigne « ne rien inventer » et recherche pour les livres et films.
+
 ## 3.10.3
 
 - MOUNS ne s'invente plus d'âge ni de ville ; la recherche web ne reste plus coupée ; recherche sur les personnalités publiques.
