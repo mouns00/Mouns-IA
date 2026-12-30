@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 3.11.1
+
+- Photo d'un livre ou d'un film : MOUNS lit le titre et cherche sur internet avant de résumer.
+
 ## 3.11.0
 
 - Les photos envoyées s'affichent dans la conversation ; MOUNS s'en souvient ; consigne « ne rien inventer » et recherche pour les livres et films.

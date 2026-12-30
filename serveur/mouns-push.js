@@ -214,11 +214,19 @@ export default {
           const t = await get('https://api.tavily.com/search', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.TAVILY_KEY }, body: JSON.stringify({ query: q, max_results: 8 }) });
           try { const items = (JSON.parse(t).results || []).map(r => ({ titre: r.title, url: r.url, extrait: String(r.content || '').slice(0, 500) })); if (items.length) return out({ items, src: 'tavily' }); } catch (e) {}
         }
-        const d = await get('https://html.duckduckgo.com/html/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'kl=fr-fr&q=' + encodeURIComponent(q), ms: 7000 });
+        const d = await get('https://html.duckduckgo.com/html/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'kl=fr-fr&q=' + encodeURIComponent(q), ms: 3500 });
         let items = [...d.matchAll(/class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?class="result__snippet"[^>]*>([\s\S]*?)<\/a>/g)].map(m => { let u = unx(m[1]); try { u = new URL(u, 'https://duckduckgo.com').searchParams.get('uddg') || u; } catch (e) {} return { titre: strip(m[2]), url: u, extrait: strip(m[3]) }; }).filter(i => /^https?:/.test(i.url) && !/duckduckgo\.com\/y\.js/.test(i.url));
         if (items.length) return out({ items: items.slice(0, 8), src: 'ddg' });
         const b = await get('https://www.bing.com/search?format=rss&setlang=fr-FR&cc=FR&count=15&q=' + encodeURIComponent(q));
         items = [...b.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(m => { const g = t => strip((m[1].match(new RegExp('<' + t + '>([\\s\\S]*?)</' + t + '>')) || [])[1]); return { titre: g('title'), url: g('link'), extrait: g('description') }; }).filter(i => i.titre && /^https?:/.test(i.url) && fits(i)).sort((a, c) => score(c) - score(a));
+        if (!items.length && env.GROQ_KEY) {
+          // DuckDuckGo et Bing ne répondent pas au serveur : recherche intégrée de Groq (clé gratuite déjà en place).
+          const t = await get('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', ms: 15000, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.GROQ_KEY }, body: JSON.stringify({ model: 'openai/gpt-oss-20b', reasoning_effort: 'low', max_completion_tokens: 1500, tool_choice: 'required', tools: [{ type: 'browser_search' }], messages: [{ role: 'user', content: 'Cherche sur le web puis donne les faits trouvés, en français, sans rien inventer : ' + q }] }) });
+          try {
+            const m = JSON.parse(t).choices[0].message, u = JSON.stringify(m.executed_tools || []).match(/https?:\/\/[^\s"\\)\]】]+/);
+            if (m.content) return out({ items: [{ titre: q, url: u ? u[0] : 'https://duckduckgo.com/?q=' + encodeURIComponent(q), extrait: String(m.content).slice(0, 3000) }], src: 'groq' });
+          } catch (e) {}
+        }
         return out({ items: items.slice(0, 8), src: 'bing', dbg });
       }
       const x = await req.json();

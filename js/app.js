@@ -130,7 +130,7 @@ async function imgBack(){
 }
 setTimeout(()=>imgBack().catch(()=>{}),300);
 function saveChats(){
-  const slim=chats.filter(c=>c.msgs.length).map(c=>({...c,msgs:c.msgs.map(m=>({...m,live:undefined,wait:undefined,files:(m.files||[]).map(f=>({name:f.name,mime:f.mime,...(f.txt?{txt:f.txt.slice(0,6000)}:{}),...(f.vu?{vu:f.vu.slice(0,3000)}:{}),...(f.thumb?{thumb:f.thumb.startsWith('data:')?imgKeep(f.thumb):f.thumb}:{})})),img:m.img&&m.img.startsWith('data:')?imgKeep(m.img):m.img,video:m.video&&m.video.startsWith('blob:')?undefined:m.video}))}));
+  const slim=chats.filter(c=>c.msgs.length).map(c=>({...c,msgs:c.msgs.map(m=>({...m,live:undefined,wait:undefined,files:(m.files||[]).map(f=>({name:f.name,mime:f.mime,...(f.txt?{txt:f.txt.slice(0,6000)}:{}),...(f.vu?{vu:f.vu.slice(0,3000)}:{}),...(f.nom?{nom:f.nom}:{}),...(f.thumb?{thumb:f.thumb.startsWith('data:')?imgKeep(f.thumb):f.thumb}:{})})),img:m.img&&m.img.startsWith('data:')?imgKeep(m.img):m.img,video:m.video&&m.video.startsWith('blob:')?undefined:m.video}))}));
   for(const n of [200,100,40,20,8,2])if(LS.set('chats',slim.slice(0,n)))return;
 }
 function status(t){const s=$('#status');s.textContent=t||'';s.hidden=!t;const k=$('#kMsg');if(k){k.textContent=t||'';k.hidden=!t}}
@@ -638,7 +638,7 @@ async function runTool(n,x,src){
     }
     if(n==='chercher_web'){
       const q=String(x.recherche||'').slice(0,200);let it=[];
-      try{it=((await (await fetchT(PUSH+'/web?q='+encodeURIComponent(q),{},8000)).json()).items||[]).filter(z=>/^https?:/.test(z.url))}catch(e){}
+      try{it=((await (await fetchT(PUSH+'/web?q='+encodeURIComponent(q),{},22000)).json()).items||[]).filter(z=>/^https?:/.test(z.url))}catch(e){}
       if(!it.length){
         // Secours sans le serveur : la page de résultats DuckDuckGo lue par Jina.
         try{const t=await (await fetchT('https://r.jina.ai/https://html.duckduckgo.com/html/?kl=fr-fr&q='+encodeURIComponent(q),{},9000)).text();if(t&&t.length>300&&!/anomaly|captcha|unusual traffic/i.test(t))return 'Résultats web :\n'+t.slice(0,5000)}catch(e){}
@@ -1021,7 +1021,19 @@ async function respond(opts={}){
         }catch(e){}
         if(f){LIVE='\n\nDONNÉES EN DIRECT (vraies, récupérées à l\'instant — utilise-les, ne dis jamais que tu n\'as pas accès au temps réel) :'+f.slice(0,5000);const l=uniqSrc(src);if(l.length)a.src=l}
       };
-      if(S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&(ASKWEB.test(u.text||'')||FRESHQ.test(u.text||'')||TOOLASK.test(u.text||''))){
+      // Livre ou film sur une photo : MOUNS lit le titre, cherche sur internet, puis répond (sinon il devine).
+      let fiche=false;
+      if(S.web&&!off&&S.brainOn!=='local'&&/r[ée]sum|livre|roman|film|auteur|de quoi.{0,20}parle|l.histoire/i.test(u.text||'')){
+        const f=cur.msgs.slice(-9).reverse().flatMap(m=>m.files||[]).find(f=>f.nom||(f.data&&/^image\//.test(f.mime||'')));
+        if(f){
+          if(!f.nom&&f.data){a.wait='Je regarde ta photo…';upd();const n=String(await seeAI([`data:${f.mime};base64,${f.data}`],"Quel titre est écrit sur cette photo (livre ou film, avec l'auteur s'il est écrit) ? Réponds uniquement par le titre et l'auteur, sans phrase. Si aucun titre n'est écrit, réponds NON.")||'').trim();if(n&&!/^non\b/i.test(n))f.nom=n.replace(/[\n«»"*]+/g,' ').slice(0,150)}
+          if(f.nom){a.wait='🔎 Je cherche…';upd();const src=[];const r=String(await runTool('chercher_web',{recherche:f.nom+' résumé'},src).catch(()=>''));
+            const ok=r&&!/indisponible|^Rien/.test(r);fiche=true;
+            LIVE=`\n\nTITRE LU SUR LA PHOTO : ${f.nom}\n`+(ok?`DONNÉES EN DIRECT trouvées sur internet à l'instant (résume UNIQUEMENT à partir d'elles, ignore tes anciennes réponses fausses) :\n${r.slice(0,5000)}`:"La recherche n'a rien donné : dis-le franchement et n'invente aucun résumé.");
+            if(ok&&src.length)a.src=uniqSrc(src)}
+        }
+      }
+      if(!fiche&&S.web&&!files&&!off&&(m0==='chat'||m0==='voice')&&S.brainOn!=='local'&&(ASKWEB.test(u.text||'')||FRESHQ.test(u.text||'')||TOOLASK.test(u.text||''))){
         await research();
       }
       if(off)throw new Error("Pas d'internet : MOUNS a besoin d'une connexion pour répondre.");
