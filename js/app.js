@@ -1347,7 +1347,7 @@ function onWrap(ev){
   if(tag('sys')==='ttl'&&r.created_at>=(room.ttlAt||0)){room.ttl=Math.max(0,+tag('ttl')||0);room.ttlAt=r.created_at}
   const m={id:r.id,from:r.pubkey,text:String(r.content).slice(0,8000),at:r.created_at,ai:r.tags.some(t=>t[0]==='mouns')};
   if(m.ai&&tag('tranche'))m.v=1;
-  if(exp)m.exp=exp;if(tag('sys'))m.sys=1;if(tag('q'))m.q=String(tag('q')).slice(0,64);if(/^((✊|✋|✌️)(\|(✊|✋|✌️))?|d[1-6](\|[1-6])?|v|r:.{1,200})$/.test(tag('g')||''))m.g=tag('g');
+  if(exp)m.exp=exp;if(tag('sys'))m.sys=1;if(tag('q'))m.q=String(tag('q')).slice(0,64);if(/^([DC]:[0-6](,[0-6]){1,40}|v|r:.{1,200})$/.test(tag('g')||''))m.g=tag('g');
   if(r.kind===15){const u=String(r.content);if(!/^https:\/\//.test(u)||!/^[0-9a-f]{64}$/.test(tag('decryption-key')||'')||!/^[0-9a-f]{24}$/.test(tag('decryption-nonce')||''))return;m.text='';m.file={url:u,mime:String(tag('file-type')||'').slice(0,80),key:tag('decryption-key'),nonce:tag('decryption-nonce'),x:String(tag('x')||'').slice(0,64),size:+tag('size')||0,name:String(tag('filename')||'').slice(0,80),voice:+tag('voice')||0}}
   room.msgs.push(m);
   if(gv&&gv.room===room.id&&r.created_at>=now-60&&(m.ai||r.pubkey!==myPk)&&!m.sys){gv.q.push(m.ai?m.text:m.file?`${nameOf(r.pubkey)} a envoyé ${m.file.voice?'un message vocal':'un fichier'}.`:`${nameOf(r.pubkey)} : ${m.text}`);if(rec&&!gv.hear)try{rec.abort()}catch(e){}}
@@ -1641,24 +1641,28 @@ $('#mRec').onclick=recToggle;
 const CHI=['✊','✋','✌️'],draw=()=>CHI[crypto.getRandomValues(new Uint32Array(1))[0]%3];
 const chiT=UIL==='fr'?{go:'Chifoumi ! Moi',you:'À vous de jouer !',play:'🎲 Je joue',again:'🔁 Nouvelle manche',win:'Gagnant',tie:'Égalité, on rejoue !',solo:'En attente des joueurs'}:{go:'Rock paper scissors! Me',you:'Your turn!',play:'🎲 Play',again:'🔁 New round',win:'Winner',tie:'Draw, play again!',solo:'Waiting for players'};
 function chiSay(t,g){const r=M.rooms[mRoom];if(r)msgSend(r,t,false,{tags:[['g',g]]}).catch(e=>toast(e.message))}
-function chiStart(){const me=draw(),bot=draw();chiSay(`✊✋✌️ ${chiT.go} : ${me} · 🦊 MOUNS : ${bot}\n${chiT.you}`,me+'|'+bot)}
+function jouer(t,label,f){const r=M.rooms[mRoom];if(r)chiSay(label,t+':'+[...r.members,'bot'].map(f).join(','))}
+const chiStart=()=>jouer('C','✊✋✌️ Chifoumi !',()=>CHI.indexOf(draw()));
 function chiWin(p){const k=[...new Set(p.map(x=>x[1]))];if(k.length!==2)return[];const w=CHI[(CHI.indexOf(k[0])+1)%3]===k[1]?k[1]:k[0];return p.filter(x=>x[1]===w).map(x=>x[0])}
 // Dés, devinette, action ou vérité : même principe, la manche se lit dans les messages (étiquette g).
 const jT=UIL==='fr'?{found:'a trouvé !',who:'Le premier qui écrit la bonne réponse gagne',turn:'🎲 Mon tour',all:'Chacun son tour : une question au hasard',roll:'🎲 Je lance'}:{found:'got it!',who:'First correct answer wins',turn:'🎲 My turn',all:'Take turns: a random question each',roll:'🎲 Roll'};
 const d6=()=>1+crypto.getRandomValues(new Uint32Array(1))[0]%6;
-const isStart=g=>g==='v'||g.startsWith('r:')||g.includes('|');
+const isStart=g=>g==='v'||/^(r|D|C):/.test(g);
 const chiName=pk=>pk===myPk?(UIL==='fr'?'Toi':'You'):nameOf(pk);
-function diceStart(){const me=d6(),bot=d6();chiSay(`🎲 ${JG.e.slice(2).trim()} : ${me} · 🦊 MOUNS : ${bot}\n${chiT.you}`,`d${me}|${bot}`)}
+const diceStart=()=>jouer('D','🎲 '+JG.e.slice(2).trim()+' !',d6);
 const todSay=()=>chiSay(`🎭 ${pick(JG.vl)}`,'v');
 function chiDraw(r,b){let i=r.msgs.length-1;while(i>=0&&!isStart(String(r.msgs[i].g||'')))i--;if(i<0)return;
   const s=r.msgs[i],next=r.msgs.slice(i+1),card=(rows,title,btn,go)=>{b.insertAdjacentHTML('beforeend',`<div class="chi">${rows.map(x=>`<div class="${x[2]?'w':''}"><span>${esc(x[0])}</span><i>${x[1]}</i></div>`).join('')}<b>${esc(title)}</b>${btn?`<button type="button" class="tb" id="chiGo">${btn}</button>`:''}</div>`);if(btn)$('#chiGo').onclick=go};
   if(s.g.startsWith('r:')){const ok=s.g.slice(2).split(',').map(dvNet),w=next.find(m=>!m.sys&&!m.ai&&!m.file&&dvNet(m.text).split(' ').some(x=>ok.includes(x)));return card([],w?`🏆 ${chiName(w.from)} ${jT.found}`:jT.who)}
   if(s.g==='v')return card([],jT.all,jT.turn,todSay);
-  const dice=s.g[0]==='d',val=g=>dice?+g.replace('d',''):g,[a,bot]=s.g.split('|'),P=new Map([[s.from,val(a)]]);
-  for(const m of next)if(m.g&&!isStart(m.g)&&(m.g[0]==='d')===dice&&!P.has(m.from))P.set(m.from,val(m.g));
-  const rows=[...[...P].map(([pk,v])=>[chiName(pk),v]),['🦊 MOUNS',val(bot)]],max=dice?Math.max(...rows.map(x=>x[1])):0;
-  const w=P.size<2?[]:dice?rows.filter(x=>x[1]===max).map(x=>x[0]):chiWin(rows);
-  card(rows.map(x=>[...x,w.includes(x[0])]),P.size<2?chiT.solo:w.length&&w.length<rows.length?`🏆 ${chiT.win} : ${w.join(', ')}`:chiT.tie,P.has(myPk)?chiT.again:dice?jT.roll:chiT.play,()=>{if(P.has(myPk))return dice?diceStart():chiStart();if(dice){const n=d6();chiSay(`🎲 ${n}`,'d'+n)}else{const g=draw();chiSay(`Chifoumi : ${g}`,g)}})}
+  const dice=s.g[0]==='D',v=s.g.slice(2).split(',').map(Number);if(v.length!==r.members.length+1)return;
+  const rows=v.map((n,k)=>[k<r.members.length?chiName(r.members[k]):'🦊 MOUNS',dice?n:CHI[n%3]]),max=Math.max(...v);
+  const w=dice?rows.filter(x=>x[1]===max).map(x=>x[0]):chiWin(rows);
+  // Animation : --d reprend là où elle en était si l'écran se redessine.
+  const age=(Date.now()-((jVu[s.id]=jVu[s.id]||(Date.now()/1000-s.at<30?Date.now():1))))/1000;
+  b.insertAdjacentHTML('beforeend',`<div class="chi ${dice?'des':'mains'}" style="--d:-${Math.min(age,9).toFixed(2)}s">${rows.map(x=>`<div class="${w.includes(x[0])?'w':''}"><span>${esc(x[0])}</span><span class="jr"><u>${dice?'🎲':'✊'}</u><i>${dice?'⚀⚁⚂⚃⚄⚅'[x[1]-1]+' '+x[1]:x[1]}</i></span></div>`).join('')}<b>${esc(w.length&&w.length<rows.length?`🏆 ${chiT.win} : ${w.join(', ')}`:chiT.tie)}</b><button type="button" class="tb" id="chiGo">${chiT.again}</button></div>`);
+  $('#chiGo').onclick=dice?diceStart:chiStart;if(age<2.5)setTimeout(()=>b.scrollTop=b.scrollHeight,50)}
+const jVu={};
 // --- Jouer ensemble : MOUNS propose, le message part chiffré comme les autres ---
 const LOCK='<p class="e2e">🔒 Messagerie cryptée de bout en bout</p>';
 const pick=a=>a[Math.random()*a.length|0];

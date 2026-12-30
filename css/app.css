@@ -541,3 +541,14 @@ footer .box{border:1px solid transparent;background:linear-gradient(var(--panel)
 .chi{margin:12px auto;padding:12px 14px;width:min(100%,300px);box-sizing:border-box;border-radius:18px;border:1px solid #00c56566;background:var(--panel);text-align:center;flex:none}
 .chi div{display:flex;justify-content:space-between;align-items:center;padding:4px 10px;border-radius:10px}.chi i{font-style:normal;font-size:24px}
 .chi div.w{background:#00c56533;box-shadow:0 0 12px #00c56566}.chi b{display:block;margin:10px 0 8px}
+
+/* Dés qui tombent et mains qui jouent en même temps (2 s), puis résultat */
+.chi .jr{display:grid;justify-items:end;align-items:center;min-height:36px;min-width:70px}.chi .jr>*{grid-area:1/1;font-style:normal;text-decoration:none;font-size:26px}
+.chi .jr u{animation:2s var(--d) both cache}.des .jr u{animation:.5s var(--d) 4 tombe,2s var(--d) both cache}.mains .jr u{animation:.5s var(--d) 4 secoue,2s var(--d) both cache}
+.chi .jr i,.chi>b,.chi>button{animation:2s var(--d) both apparait}
+.chi div.w{animation:.4s calc(var(--d) + 2s) both gagne;background:none;box-shadow:none}
+@keyframes tombe{0%{transform:translateY(-60px) rotate(0)}70%{transform:translateY(4px) rotate(300deg)}100%{transform:translateY(0) rotate(360deg)}}
+@keyframes secoue{50%{transform:translateY(-16px) rotate(-20deg)}}
+@keyframes cache{0%,99%{opacity:1}100%{opacity:0}}
+@keyframes apparait{0%,99%{opacity:0;transform:scale(.4)}100%{opacity:1;transform:none}}
+@keyframes gagne{to{background:#00c56533;box-shadow:0 0 12px #00c56566}}

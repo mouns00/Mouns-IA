@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 3.9.0
+
+- Dés et chifoumi : tirage pour tous d'un coup, avec animation.
+
 ## 3.8.0
 
 - MOUNS discute comme un ami, avec ses envies.
