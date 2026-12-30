@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 2.35.2 (30 décembre 2026)
+
+- Quand le quota gratuit de la minute est plein, MOUNS passe tout de suite au secours au lieu d'attendre.
+
 ## 2.35.1 (30 décembre 2026)
 - 📵 Refuser un appel prévient la personne qui appelle.
 - 🖼️ Les images créées sont gardées après un redémarrage.

@@ -429,8 +429,8 @@ async function askGroq(a,upd,signal,m0){
         a.model=model;return;
       }
       last=await groqErr(r);
-      // Quota Turbo de la minute plein : on patiente quelques secondes au lieu de passer au mode lent.
-      if(r.status===429&&!waited&&(last.wait||3)<=12){waited=1;a.wait='Beaucoup de monde, je reprends dans un instant…';upd();await new Promise(ok=>setTimeout(ok,(last.wait||3)*1000+300));continue}
+      // Quota de la minute plein : avec sa propre clé on patiente ; avec le relais on passe tout de suite au modèle puis au serveur de secours.
+      if(!relay&&r.status===429&&!waited&&(last.wait||3)<=12){waited=1;a.wait='Un instant, je reprends…';upd();await new Promise(ok=>setTimeout(ok,(last.wait||3)*1000+300));continue}
       if(last.status===401)throw last;
       if(body.tools){web=false;S.web=false;saveS();$('#bWeb').classList.remove('on');a.note='Recherche web indisponible avec ta clé Groq gratuite : réponse sans recherche.';continue}
       break;
