@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 3.10.0
+
+- Jeux : entre nous ou avec MOUNS, choix secret validé puis résultats ensemble, quiz.
+
 ## 3.9.0
 
 - Dés et chifoumi : tirage pour tous d'un coup, avec animation.

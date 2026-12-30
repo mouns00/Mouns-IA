@@ -552,3 +552,9 @@ footer .box{border:1px solid transparent;background:linear-gradient(var(--panel)
 @keyframes cache{0%,99%{opacity:1}100%{opacity:0}}
 @keyframes apparait{0%,99%{opacity:0;transform:scale(.4)}100%{opacity:1;transform:none}}
 @keyframes gagne{to{background:#00c56533;box-shadow:0 0 12px #00c56566}}
+
+.jch{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 0 8px}
+.jch button{flex:1 1 100%;padding:11px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit}
+.jch.C button{flex:1;font-size:34px}
+.jch button.on{border:2px solid #00c565;background:#00c56533;box-shadow:0 0 12px #00c56577}
+.chi.P .jr i,.chi.Q .jr i{font-size:14px;max-width:150px;text-align:right}
