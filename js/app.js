@@ -127,8 +127,43 @@ function md(t){
 }
 
 const JEUX=[['🧩 Devinette','Pose-moi une devinette, et ne donne la réponse qu\'après mon essai.'],['😄 Fais-moi rire','Fais-moi rire avec une blague courte et originale.'],['⚡ Défi du jour','Donne-moi un petit défi sympa et faisable aujourd\'hui.']];
-// Un thème différent à chaque devinette, pour ne pas retomber sur la même.
-function theme(){const T=['la mer','la cuisine','les animaux','l\'espace','le sport','la maison','l\'école','la météo','le corps','la musique','les métiers','la ville','le désert','les fruits','les transports','la nuit','les outils','le temps','la forêt','les vêtements'];let n;try{n=+localStorage.getItem('mouns-devi')||Math.floor(Math.random()*T.length);localStorage.setItem('mouns-devi',n+1)}catch(e){n=Math.floor(Math.random()*T.length)}return T[n%T.length]}
+// --- Devinettes à points : réponse vérifiée par l'appli, 30 s, 5 par jour ---
+const DEVI=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob('W1siUGx1cyBvbiBlbiBwcmVuZCwgcGx1cyBvbiBlbiBsYWlzc2UgZGVycmnDqHJlIHNvaS4iLCAicGFzLGVtcHJlaW50ZSx0cmFjZSJdLCBbIkonYWkgZGVzIGRlbnRzIG1haXMgamUgbmUgbW9yZHMgcGFzLiIsICJwZWlnbmUsc2NpZSxmb3VyY2hldHRlIl0sIFsiUGx1cyBqZSBzw6hjaGUsIHBsdXMgamUgc3VpcyBtb3VpbGzDqWUuIiwgInNlcnZpZXR0ZSx0b3JjaG9uIl0sIFsiSmUgbW9udGUgZXQgamUgZGVzY2VuZHMgc2FucyBqYW1haXMgYm91Z2VyLiIsICJlc2NhbGllciJdLCBbIkonYWkgZGVzIGFpZ3VpbGxlcyBtYWlzIGplIG5lIGNvdWRzIHBhcy4iLCAiaG9ybG9nZSxtb250cmUscGVuZHVsZSxyZXZlaWwiXSwgWyJPbiBtZSBjYXNzZSBkw6hzIHF1J29uIHByb25vbmNlIG1vbiBub20uIiwgInNpbGVuY2UiXSwgWyJKJ2FpIHVuIGNoYXBlYXUgZXQgdW4gcGllZCwgbWFpcyBwYXMgZGUgY2hhdXNzdXJlLiIsICJjaGFtcGlnbm9uIl0sIFsiUGx1cyBvbiBtJ2VubMOodmUsIHBsdXMgamUgZGV2aWVucyBncmFuZC4iLCAidHJvdSJdLCBbIkplIHBhcmxlIHRvdXRlcyBsZXMgbGFuZ3VlcyBzYW5zIGVuIGF2b2lyIGFwcHJpcyBhdWN1bmUuIiwgImVjaG8iXSwgWyJKJ2FpIGRlcyB2aWxsZXMgc2FucyBtYWlzb25zIGV0IGRlcyByaXZpw6hyZXMgc2FucyBlYXUuIiwgImNhcnRlLHBsYW4iXSwgWyJKZSB0b21iZSBzYW5zIGphbWFpcyBtZSBmYWlyZSBtYWwuIiwgInBsdWllLG5laWdlLG51aXQsZmV1aWxsZSJdLCBbIkonYWkgdW4gY291IG1haXMgcGFzIGRlIHTDqnRlLiIsICJib3V0ZWlsbGUiXSwgWyJKZSBzdWlzIMOgIHRvaSwgbWFpcyBsZXMgYXV0cmVzIG0ndXRpbGlzZW50IHBsdXMgcXVlIHRvaS4iLCAicHJlbm9tLG5vbSJdLCBbIkonYWkgZGVzIGZldWlsbGVzIG1haXMgamUgbmUgc3VpcyBwYXMgdW4gYXJicmUuIiwgImxpdnJlLGNhaGllciJdLCBbIk9uIG1lIGpldHRlIHF1YW5kIG9uIGEgYmVzb2luIGRlIG1vaSBldCBvbiBtZSByZXByZW5kIHF1YW5kIG9uIGEgZmluaS4iLCAiYW5jcmUiXSwgWyJKJ2FpIHF1YXRyZSBwaWVkcyBsZSBqb3VyIGV0IGplIHBvcnRlIHRvbiBjb3JwcyBsYSBudWl0LiIsICJsaXQiXSwgWyJKZSBjb3VycyBzYW5zIGphbWJlcyBldCBqJ2FpIHVuIGxpdCBzYW5zIGRvcm1pci4iLCAicml2aWVyZSxmbGV1dmUiXSwgWyJKZSBncmFuZGlzIHF1YW5kIGplIG1hbmdlIGV0IGplIG1ldXJzIHF1YW5kIGplIGJvaXMuIiwgImZldSxmbGFtbWUiXSwgWyJKJ2FpIHVuIMWTaWwgbWFpcyBqZSBuZSB2b2lzIHJpZW4uIiwgImFpZ3VpbGxlIl0sIFsiUGx1cyBqZSBzdWlzIGNoYXVkLCBwbHVzIGplIHN1aXMgZnJhaXMuIiwgInBhaW4iXSwgWyJKZSBwZXV4IHJlbXBsaXIgdW5lIHBpw6hjZSBzYW5zIHByZW5kcmUgZGUgcGxhY2UuIiwgImx1bWllcmUsb2RldXIsc29uIl0sIFsiSidhaSBkZXMgdG91Y2hlcyBtYWlzIGF1Y3VuZSBwb3J0ZSDDoCBvdXZyaXIuIiwgImNsYXZpZXIscGlhbm8iXSwgWyJKZSB0ZSBzdWlzIGF1IHNvbGVpbCBldCBqZSBkaXNwYXJhaXMgZGFucyBsZSBub2lyLiIsICJvbWJyZSJdLCBbIk9uIG1lIHZvaXQgdW5lIGZvaXMgZGFucyB1bmUgbWludXRlLCBkZXV4IGZvaXMgZGFucyB1biBtb21lbnQsIGphbWFpcyBkYW5zIHVuIHNpw6hjbGUuIiwgIm0sbGV0dHJlIG0iXSwgWyJKZSBzdWlzIHBsZWluIGRlIHRyb3VzIGV0IHBvdXJ0YW50IGplIHJldGllbnMgbCdlYXUuIiwgImVwb25nZSJdLCBbIkonYWkgZGVzIGFpbGVzIHNhbnMgcGx1bWVzIGV0IGplIHRvdXJuZSBhdmVjIGxlIHZlbnQuIiwgIm1vdWxpbixlb2xpZW5uZSJdLCBbIkplIHZveWFnZSBkYW5zIGxlIG1vbmRlIGVudGllciBlbiByZXN0YW50IGRhbnMgdW4gY29pbi4iLCAidGltYnJlIl0sIFsiUGx1cyBpbCB5IGVuIGEsIG1vaW5zIG9uIHZvaXQuIiwgImJyb3VpbGxhcmQsb2JzY3VyaXRlLG5vaXIsYnJ1bWUiXSwgWyJKZSBzdWlzIG7DqSBncmFuZCBldCBqZSBtZXVycyBwZXRpdC4iLCAiYm91Z2llLGNyYXlvbixzYXZvbiJdLCBbIkonYWkgdW5lIGxhbmd1ZSBtYWlzIGplIG5lIHBhcmxlIHBhcywgZXQgamUgdmlzIHBhciBwYWlyZS4iLCAiY2hhdXNzdXJlLGJhc2tldCJdLCBbIkplIHNvbm5lIHNhbnMgw6p0cmUgdW5lIGNsb2NoZSBldCB0dSBtZSBjb2xsZXMgw6AgbCdvcmVpbGxlLiIsICJ0ZWxlcGhvbmUscG9ydGFibGUiXSwgWyJPbiBtZSBnYXJkZSBhcHLDqHMgbCdhdm9pciBkb25uw6llLiIsICJwYXJvbGUscHJvbWVzc2UiXSwgWyJKZSBzdWlzIHRyYW5zcGFyZW50LCBldCBvbiBtZSBjYXNzZSBwb3VyIGVudHJlciBxdWFuZCBvbiBhIHBlcmR1IGxhIGNsw6kuIiwgInZpdHJlLGZlbmV0cmUsdmVycmUiXSwgWyJKJ2FpIDMyIHBpw6hjZXMsIGRldXggcm9pcyBldCBhdWN1bmUgY291cm9ubmUgZW4gb3IuIiwgImVjaGVjcyxqZXUgZWNoZWNzIl0sIFsiSmUgcG9ydGUgbWEgbWFpc29uIHN1ciBtb24gZG9zLiIsICJlc2NhcmdvdCx0b3J0dWUiXSwgWyJKZSBib2lzIGR1IHNhbmcgZXQgamUgY2hhbnRlIMOgIHRvbiBvcmVpbGxlIGxhIG51aXQuIiwgIm1vdXN0aXF1ZSJdLCBbIkplIHRyYXZlcnNlIGxlIGTDqXNlcnQgYXZlYyBtYSByw6lzZXJ2ZSBzdXIgbGUgZG9zLiIsICJjaGFtZWF1LGRyb21hZGFpcmUiXSwgWyJKZSBmYWJyaXF1ZSBkdSBzdWNyw6kgc2FucyDDqnRyZSBww6J0aXNzacOocmUuIiwgImFiZWlsbGUiXSwgWyJKZSBjaGFuZ2UgZGUgY291bGV1ciBwb3VyIG1lIGNhY2hlci4iLCAiY2FtZWxlb24scGlldXZyZSxwb3VscGUiXSwgWyJOb2lyIHF1YW5kIG9uIG0nYWNow6h0ZSwgcm91Z2UgcXVhbmQgb24gbSd1dGlsaXNlLCBncmlzIHF1YW5kIG9uIG1lIGpldHRlLiIsICJjaGFyYm9uIl0sIFsiSmUgc3VpcyByb25kLCBvbiBtZSB0YXBlIGR1IHBpZWQgZXQgdG91dCBsZSBtb25kZSBtZSBjb3VydCBhcHLDqHMuIiwgImJhbGxvbixiYWxsZSJdLCBbIkRldXggY29tYmF0dGFudHMsIGRlcyBjb3JkZXMgZXQgdW5lIGNsb2NoZSA6IG/DuSBzb21tZXMtbm91cyA/IiwgInJpbmciXSwgWyJKJ2FpIGRlcyBwYWdlcyBwb3VyIGNoYXF1ZSBqb3VyIGV0IGplIG1haWdyaXMgdG91dGUgbCdhbm7DqWUuIiwgImNhbGVuZHJpZXIsZXBoZW1lcmlkZSJdLCBbIkplIHRlIG1vbnRyZSB0b24gdmlzYWdlIG1haXMgamUgbidlbiBhaSBwYXMuIiwgIm1pcm9pcixnbGFjZSJdLCBbIkonb3V2cmUgdG91dGVzIGxlcyBwb3J0ZXMgZGUgbWEgbWFpc29uLCBldCBqZSB0aWVucyBkYW5zIHRhIHBvY2hlLiIsICJjbGUsY2xlZiJdLCBbIkplIHN1aXMgZGUgbCdlYXUgcXUnb24gcGV1dCB0ZW5pciBkYW5zIGxhIG1haW4uIiwgImdsYWNvbixnbGFjZSxuZWlnZSJdLCBbIkplIG1vbnRlIG1haXMgamUgbmUgcmVkZXNjZW5kcyBqYW1haXMuIiwgImFnZSJdLCBbIlRvdWpvdXJzIGRldmFudCB0b2ksIGV0IHBvdXJ0YW50IHR1IG5lIG1lIHZvaXMgamFtYWlzLiIsICJhdmVuaXIsZnV0dXIiXSwgWyJKJ2FpIGRlcyByYWNpbmVzIHF1ZSBwZXJzb25uZSBuZSB2b2l0LCBqZSBzdWlzIHBsdXMgaGF1dGUgcXVlIGxlcyBhcmJyZXMgZXQgamUgbmUgcG91c3NlIHBhcy4iLCAibW9udGFnbmUiXSwgWyJPbiBtZSBww6hsZSBlbiBwbGV1cmFudC4iLCAib2lnbm9uIl0sIFsiSmF1bmUsIGNvdXJiw6llLCBldCBvbiBnbGlzc2Ugc3VyIG1hIHBlYXUuIiwgImJhbmFuZSJdLCBbIkonYWkgdW4gbm95YXUsIGplIHZpZW5zIGQndW4gcGFsbWllciBldCBvbiBtZSBtYW5nZSBhdSBSYW1hZGFuLiIsICJkYXR0ZSJdLCBbIkplIHByb3TDqGdlIGRlIGxhIHBsdWllIG1haXMgamUgZMOpdGVzdGUgbGUgdmVudC4iLCAicGFyYXBsdWllIl0sIFsiSmUgZGlzIGwnaGV1cmUgYXZlYyBkdSBzYWJsZS4iLCAic2FibGllciJdLCBbIkplIHN1aXMgdW5lIGJvw650ZSBxdWkgZ2FyZGUgbGUgZnJvaWQgZGFucyB0YSBjdWlzaW5lLiIsICJmcmlnbyxyZWZyaWdlcmF0ZXVyIl0sIFsiSidhaSB1bmUgdHJvbXBlIG1haXMgamUgbmUgam91ZSBwYXMgZGUgbXVzaXF1ZS4iLCAiZWxlcGhhbnQiXSwgWyJKZSBicmlsbGUgbGEgbnVpdCBldCBqZSBjaGFuZ2UgZGUgZm9ybWUgYXUgZmlsIGR1IG1vaXMuIiwgImx1bmUiXV0='),c=>c.charCodeAt(0))));
+const GRADES=[[0,'Petit fennec'],[50,'Fennec curieux'],[150,'Fennec malin'],[300,'Chasseur de sable'],[600,'Maître du désert']];
+const COULEURS=[[0,'#006233','Vert'],[150,'#8a6500','Or'],[300,'#5b2a86','Violet'],[600,'#0b4f9c','Bleu nuit']];
+let dv={pts:0,k:0,n:0,jour:0,serie:0,col:'#006233',dep:Math.floor(Math.random()*999)},dvT=0;
+try{dv=Object.assign(dv,JSON.parse(localStorage.getItem('mouns-devi2')))}catch(e){}
+const dvSave=()=>{try{localStorage.setItem('mouns-devi2',JSON.stringify(dv))}catch(e){}};
+const dvColor=()=>document.documentElement.style.setProperty('--green',dv.col);
+const dvNet=t=>t.toLowerCase().replace(/œ/g,'oe').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/^\s*(c'est |c est )?(le |la |les |l'|l’|un |une |des |du |de la )?/,'').replace(/[^a-z0-9 ]/g,'').trim().replace(/s+$/,'');
+dvColor();
+function dvHead(){
+  const g=GRADES.filter(x=>dv.pts>=x[0]).pop(),nx=GRADES.find(x=>x[0]>dv.pts);
+  $('#dvScore').innerHTML=`<b>${dv.pts} points</b> · ${g[1]}${dv.serie>1?` · série de ${dv.serie}`:''}<p class="hint">${nx?`Encore ${nx[0]-dv.pts} pour « ${nx[1]} »`:'Grade maximum !'}</p>`;
+  $('#dvCols').innerHTML=COULEURS.map(c=>`<button type="button" data-c="${c[1]}" ${dv.pts<c[0]?'disabled':''} class="${dv.col===c[1]?'on':''}" style="background:${c[1]}">${dv.pts<c[0]?'🔒 '+c[0]:c[2]}</button>`).join('');
+  $('#dvCols').querySelectorAll('button').forEach(b=>b.onclick=()=>{dv.col=b.dataset.c;dvSave();dvColor();dvHead()});
+}
+function dvNext(){
+  clearInterval(dvT);
+  const jour=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
+  if(jour>dv.jour){dv.jour=jour;dv.n=0}
+  if(dv.ouverte){dv.serie=0;dv.ouverte=false}
+  const q=$('#dvQ'),f=$('#dvForm'),msg=$('#dvMsg'),nx=$('#dvNext');msg.textContent='';nx.hidden=true;
+  if(dv.n>=5){f.hidden=true;$('#dvTime').textContent='';q.textContent='Tes 5 devinettes du jour sont faites. De nouvelles demain 🦊';dvSave();dvHead();return}
+  // ordre propre à chaque téléphone, sans répétition avant d'avoir tout vu
+  const [texte,rep]=DEVI[(dv.dep+dv.k)%DEVI.length];
+  dv.k++;dv.n++;dv.ouverte=true;dvSave();dvHead();
+  q.textContent=texte;f.hidden=false;const i=$('#dvIn');i.value='';i.focus();
+  const bonnes=rep.split(',').map(dvNet),fin=Date.now()+30000;let essais=2;
+  const stop=(txt)=>{clearInterval(dvT);dv.ouverte=false;dvSave();dvHead();f.hidden=true;msg.textContent=txt;nx.hidden=false;nx.textContent=dv.n<5?`Suivante (${5-dv.n} restantes)`:'Terminer'};
+  const rate=why=>{dv.serie=0;stop(`${why} C'était : ${rep.split(',')[0]}.`)};
+  const tick=()=>{const s=Math.ceil((fin-Date.now())/1000);$('#dvTime').textContent=s>0?`⏱ ${s} s`:'';if(!$('#devi').classList.contains('open')){clearInterval(dvT);return}if(s<=0)rate('Temps écoulé !')};
+  tick();dvT=setInterval(tick,250);
+  f.onsubmit=e=>{e.preventDefault();if(!dv.ouverte||!i.value.trim())return;if(Date.now()>fin)return rate('Temps écoulé !');
+    if(bonnes.includes(dvNet(i.value))){const g=(essais===2?10:5)+Math.min(dv.serie*2,10);dv.pts+=g;dv.serie++;stop(`✅ Bravo ! +${g} points`);return}
+    if(--essais){msg.textContent='Raté. Encore un essai.';i.select()}else rate('❌ Raté.')};
+}
+function dvOpen(){openL('#devi');dvNext()}
 function hello(){
   const n=papDue(),nm=((MEM.map(m=>m.t).join(' ')+' '+(S.about||'')).match(/(?:[Pp]rénom\s*:?\s*|m'appelle\s+)([A-ZÀ-Ý][a-zà-ÿ-]{1,20})/)||[])[1];
   const h=new Date().getHours(),salut=h<5?'Encore debout':h<18?'Bonjour':'Bonsoir';
@@ -140,13 +175,14 @@ function sugg(i){
   if(s[2]==='file'){setMode('chat');inp.value='Explique-moi ce courrier simplement et dis-moi quoi faire.';autosize();$('#fileIn').click();return}
   setMode(s[2]);inp.value=s[0]+' '+s[1];autosize();inp.focus();
 }
+$('#dvNext').onclick=()=>$('#dvNext').textContent==='Terminer'?closeL():dvNext();
 document.addEventListener('click',e=>{const m=e.target.closest('#chat .msg');if(m&&!e.target.closest('button,a,pre,img,video'))m.classList.toggle('open')});
 function render(){
   const box=$('#chat');
   if(!cur.msgs.length){
     box.innerHTML=hello();
     box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>sugg(+b.dataset.s));
-    box.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{setMode('chat');inp.value=JEUX[+b.dataset.j][1];if(b.dataset.j==='0')inp.value='Pose-moi une nouvelle devinette sur '+theme()+', et ne donne la réponse qu\'après mon essai.';autosize();send()});
+    box.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{setMode('chat');if(b.dataset.j==='0')return dvOpen();inp.value=JEUX[+b.dataset.j][1];autosize();send()});
     const k=$('#hSetup');if(k)k.onclick=()=>openSettings('Le plus simple : touche « Connecter Pollinations ». Tu peux aussi coller une clé Groq ou Google.');
     const hp=$('#hPapio');if(hp)hp.onclick=()=>{papEdit=null;papDraw();openL('#papio')};
     showHist();return;
@@ -258,7 +294,7 @@ function view(src){vwList=[...$('#chat').querySelectorAll('.pics img,.media img'
 function vwShow(){$('#vwImg').src=vwList[vwI];const n=vwList.length>1;$('#vwPrev').hidden=$('#vwNext').hidden=!n;$('#vwN').textContent=n?(vwI+1)+' / '+vwList.length:''}
 function vwGo(d){if(vwList.length<2)return;vwI=(vwI+d+vwList.length)%vwList.length;vwShow()}
 
-const LAYERS=['#plusSheet','#setSheet','#histSheet','#msgView','#papio','#mod','#runner','#voice','#viewer'];
+const LAYERS=['#devi','#plusSheet','#setSheet','#histSheet','#msgView','#papio','#mod','#runner','#voice','#viewer'];
 let lastFocus=null;
 const wide=()=>matchMedia('(min-width:1000px)').matches;
 function focusIn(id){const f=$(id).querySelector('[data-close],button,input,select,textarea');if(f)f.focus({preventScroll:true})}

@@ -463,3 +463,12 @@ body:has(#callView.mini:not([hidden])) #msgView{padding-top:80px}
 .mact .mdl{display:none}
 .jeux{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
 .jeux button{padding:10px 14px;border-radius:99px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:14px}
+
+/* Devinettes */
+#dvQ{font-size:19px;font-weight:500;margin:6px 0 14px}
+#dvTime{text-align:right;margin:4px 0;color:var(--mute);min-height:1.5em}
+#dvForm{display:flex;gap:8px}#dvForm[hidden]{display:none}
+#dvIn{flex:1;min-width:0;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:inherit}
+#dvCols{display:flex;gap:8px;flex-wrap:wrap}
+#dvCols button{padding:8px 14px;border-radius:99px;color:#fff;border:2px solid transparent;font-size:13px}
+#dvCols button.on{border-color:var(--ink)}#dvCols button:disabled{opacity:.45}

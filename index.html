@@ -105,6 +105,13 @@ s.onclick=function(){try{ctx=ctx||new A();ctx.resume().then(function(){if(!playe
   </div>
 </div></div>
 
+<div class="sheet" id="devi" role="dialog" aria-modal="true" aria-label="Devinettes"><div class="panel">
+  <div class="ph"><h2>🧩 Devinettes</h2><button class="ib" data-close aria-label="Fermer">✕</button></div>
+  <div id="dvScore"></div><p id="dvTime"></p><p id="dvQ"></p>
+  <form id="dvForm"><input id="dvIn" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Ta réponse…" aria-label="Ta réponse"><button class="tb run">Valider</button></form>
+  <p id="dvMsg" role="status"></p><button type="button" class="tb run" id="dvNext" hidden></button>
+  <p class="hint">30 secondes, 2 essais, 5 par jour. Couleurs à débloquer :</p><div id="dvCols"></div>
+</div></div>
 <div class="sheet" id="setSheet" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="panel">
   <div class="ph"><h2 id="setTitle">Réglages</h2><button class="ib" data-close aria-label="Fermer">✕</button></div>
   <p class="hint err" id="setMsg" hidden></p>
@@ -167,7 +174,7 @@ s.onclick=function(){try{ctx=ctx||new A();ctx.resume().then(function(){if(!playe
   <p class="hint">Une IA qui tourne dans ton téléphone, sans internet. Environ 2 Go à télécharger une seule fois, en Wi-Fi. Moins forte que le mode en ligne, sans recherche web, images ni vidéos.</p>
   <button class="big ghost" id="bLocal">Télécharger le cerveau hors ligne</button>
   <p class="hint" id="localInfo"></p></div>
-  <p class="hint">MOUNS AI v2.36.1 · © 2026 Mounir Ouali</p>
+  <p class="hint">MOUNS AI v2.37.0 · © 2026 Mounir Ouali</p>
 </div></div>
 
 <div id="callView" hidden><div id="kGrid"></div><video id="kLocal" autoplay playsinline muted></video><div class="cInfo"><img id="kAv" alt="" hidden><b id="kName"></b><span id="kState"></span><em id="kMsg" hidden></em></div><div class="cBtns"><button id="kMic" aria-label="Micro">🎤</button><button id="kSpk" aria-label="Haut-parleur">🔊</button><button id="kCam" aria-label="Caméra">📷</button><button id="kFlip" aria-label="Changer de caméra">🔄</button><button id="kChat" aria-label="Écrire">💬</button><button id="kAi" aria-label="Activer MOUNS dans l'appel"><img src="icon-192.png" alt=""></button><button id="kHang" class="no">Raccrocher</button><button id="kAcc" class="yes">Accepter</button></div></div>
