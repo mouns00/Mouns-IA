@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 3.7.0
+
+- Dés, devinette, action ou vérité, tu préfères : tout le monde participe, gagnant affiché.
+
 ## 3.6.0
 
 - Chifoumi : tirage au hasard pour chacun, MOUNS compris, gagnant affiché.
