@@ -182,7 +182,7 @@ function render(){
   if(!cur.msgs.length){
     box.innerHTML=hello();
     box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>sugg(+b.dataset.s));
-    box.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{setMode('chat');if(b.dataset.j==='0')return dvOpen();inp.value=JEUX[+b.dataset.j][1];autosize();send()});
+    box.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{setMode('chat');if(b.dataset.j==='0'&&UIL==='fr')return dvOpen();inp.value=JEUX[+b.dataset.j][1];autosize();send()});
     const k=$('#hSetup');if(k)k.onclick=()=>openSettings('Le plus simple : touche « Connecter Pollinations ». Tu peux aussi coller une clé Groq ou Google.');
     const hp=$('#hPapio');if(hp)hp.onclick=()=>{papEdit=null;papDraw();openL('#papio')};
     showHist();return;

@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 2.37.2
+
+- Devinettes à points réservées au français ; dans les autres langues, MOUNS pose la devinette dans le chat.
+
 ## 2.37.1
 
 - Devinettes : le champ se vide après un premier essai raté.
