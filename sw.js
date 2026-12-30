@@ -1,7 +1,7 @@
 // Service worker de MOUNS : garde l'appli disponible hors ligne.
 // La bêta (/beta/) a son propre cache, pour ne jamais effacer celui de la production.
 const P = self.registration.scope.includes('/beta/') ? 'mouns-beta-' : 'mouns-v';
-const C = P + '115';
+const C = P + '116';
 const SHELL = ['./', 'index.html', 'css/app.css', 'css/neon.css', 'js/tour.js', 'js/app.js', 'js/compte.js', 'js/vendor/nostr.bundle.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
 self.addEventListener('install', e => {
@@ -38,8 +38,10 @@ self.addEventListener('push', e => {
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => {
     // iPhone : chaque notification reçue DOIT s'afficher, sinon iOS coupe les notifications de MOUNS
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-    if (!ios && l.some(c => c.visibilityState === 'visible')) return; // l'appli ouverte s'en charge
+    if (!ios && d.type !== 'declined' && l.some(c => c.visibilityState === 'visible')) return; // l'appli ouverte s'en charge
     if (ios && d.type !== 'call' && d.type !== 'missed' && l.some(c => c.visibilityState === 'visible')) return self.registration.showNotification(d.from || 'MOUNS', { body: 'Nouveau message', tag: 'mouns-msg-' + (d.room || ''), silent: true }).then(() => self.registration.getNotifications({ tag: 'mouns-msg-' + (d.room || '') })).then(n => n.forEach(x => x.close()));
+    // L'autre a refusé depuis son écran d'appel
+    if (d.type === 'declined') { l.forEach(c => c.postMessage({ refusedRoom: d.room })); if (l.some(c => c.visibilityState === 'visible')) return; return self.registration.showNotification('Appel refusé', { tag: 'mouns-refus', silent: true, icon: 'icon-192.png', data: { room: d.room } }); }
     const call = d.type === 'call';
     // Appel terminé, ou notification d'appel arrivée trop tard : on remplace la sonnerie par une notification muette
     const late = call && d.t && Date.now() - d.t > 40000;

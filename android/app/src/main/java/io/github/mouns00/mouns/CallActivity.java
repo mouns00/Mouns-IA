@@ -8,6 +8,10 @@ import android.os.*;
 import android.view.*;
 import android.widget.*;
 import java.lang.ref.WeakReference;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 // Écran d'appel entrant, plein écran, par-dessus le verrouillage.
 public class CallActivity extends Activity {
@@ -16,9 +20,27 @@ public class CallActivity extends Activity {
   static void handled(Context c, String room) { c.getSharedPreferences("mouns", 0).edit().putLong("handled:" + room, System.currentTimeMillis()).apply(); }
   static void close() { CallActivity a = current == null ? null : current.get(); if (a != null) a.finish(); }
 
+  // prévient la personne qui appelle que l'appel est refusé
+  static void tell(String back, String room, Runnable done) {
+    new Thread(() -> {
+      try {
+        if (back != null && room != null) {
+          HttpURLConnection h = (HttpURLConnection) new URL("https://mouns-push.tupacshadow01.workers.dev/notify").openConnection();
+          h.setConnectTimeout(5000); h.setReadTimeout(5000); h.setDoOutput(true); h.setRequestProperty("Content-Type", "application/json"); h.setRequestProperty("Origin", "https://mouns00.github.io");
+          String body = new JSONObject().put("to", new JSONArray().put(back)).put("type", "declined").put("room", room).toString();
+          h.getOutputStream().write(body.getBytes("UTF-8"));
+          h.getResponseCode(); h.disconnect();
+        }
+      } catch (Exception ignored) {}
+      if (done != null) done.run();
+    }).start();
+  }
+
   public static class Decline extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
       handled(c, i.getStringExtra("room"));
+      PendingResult r = goAsync();
+      tell(i.getStringExtra("back"), i.getStringExtra("room"), r::finish);
       c.getSystemService(NotificationManager.class).cancel(7001);
       close();
     }
@@ -45,7 +67,7 @@ public class CallActivity extends Activity {
     col.addView(text(i.getStringExtra("from"), 34, Color.WHITE));
     col.addView(text(i.getBooleanExtra("video", false) ? "📹 Appel vidéo MOUNS" : "📞 Appel vocal MOUNS", 18, Color.parseColor("#B8C7BE")));
     LinearLayout row = new LinearLayout(this); row.setGravity(Gravity.CENTER); row.setPadding(0, (int) (90 * d), 0, 0);
-    row.addView(button("Refuser", "#E5484D", v -> { handled(this, i.getStringExtra("room")); getSystemService(NotificationManager.class).cancel(7001); finish(); }));
+    row.addView(button("Refuser", "#E5484D", v -> { handled(this, i.getStringExtra("room")); tell(i.getStringExtra("back"), i.getStringExtra("room"), null); getSystemService(NotificationManager.class).cancel(7001); finish(); }));
     row.addView(button("Répondre", "#30A46C", v -> answer()));
     col.addView(row);
     setContentView(col);

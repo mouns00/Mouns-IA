@@ -18,12 +18,13 @@ public class CallService extends FirebaseMessagingService {
     Map<String, String> d = m.getData();
     String type = d.get("type"), from = d.get("from"), room = d.get("room");
     boolean video = "true".equals(d.get("video"));
+    String back = d.get("back");
     long t = 0; try { t = Long.parseLong(d.get("t")); } catch (Exception ignored) {}
     NotificationManager nm = getSystemService(NotificationManager.class);
     if (from == null || from.isEmpty()) from = "MOUNS";
     if ("call".equals(type) && System.currentTimeMillis() - t < 40000) {
       // l'appelant relance la sonnerie toutes les 8 s : on l'ignore si on vient de répondre ou refuser
-      if (System.currentTimeMillis() - getSharedPreferences("mouns", 0).getLong("handled:" + room, 0) > 45000) ring(nm, from, room, video);
+      if (System.currentTimeMillis() - getSharedPreferences("mouns", 0).getLong("handled:" + room, 0) > 45000) ring(nm, from, room, video, back);
       return;
     }
     nm.cancel(7001);
@@ -31,7 +32,7 @@ public class CallService extends FirebaseMessagingService {
     if ("missed".equals(type)) missed(nm, from, room, video);
   }
 
-  private void ring(NotificationManager nm, String from, String room, boolean video) {
+  private void ring(NotificationManager nm, String from, String room, boolean video, String back) {
     Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
     if (Build.VERSION.SDK_INT >= 26) {
       NotificationChannel c = new NotificationChannel("appels", "Appels", NotificationManager.IMPORTANCE_HIGH);
@@ -39,12 +40,12 @@ public class CallService extends FirebaseMessagingService {
       c.enableVibration(true); c.setVibrationPattern(VIB); c.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
       nm.createNotificationChannel(c);
     }
-    Intent i = new Intent(this, CallActivity.class).putExtra("from", from).putExtra("room", room).putExtra("video", video)
+    Intent i = new Intent(this, CallActivity.class).putExtra("from", from).putExtra("room", room).putExtra("video", video).putExtra("back", back)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
     int f = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
     PendingIntent open = PendingIntent.getActivity(this, 1, i, f);
     PendingIntent answer = PendingIntent.getActivity(this, 2, new Intent(i).putExtra("answer", true), f);
-    PendingIntent decline = PendingIntent.getBroadcast(this, 3, new Intent(this, CallActivity.Decline.class).putExtra("room", room), f);
+    PendingIntent decline = PendingIntent.getBroadcast(this, 3, new Intent(this, CallActivity.Decline.class).putExtra("room", room).putExtra("back", back), f);
     Notification n = new NotificationCompat.Builder(this, "appels").setSmallIcon(R.drawable.ic_notification_icon)
         .setContentTitle(from).setContentText(video ? "Appel vidéo MOUNS" : "Appel vocal MOUNS")
         .setCategory(NotificationCompat.CATEGORY_CALL).setPriority(NotificationCompat.PRIORITY_MAX)

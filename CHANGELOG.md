@@ -1,5 +1,10 @@
 # Journal des versions de MOUNS
 
+## 2.35.1 (30 décembre 2026)
+- 📵 Refuser un appel prévient la personne qui appelle.
+- 🖼️ Les images créées sont gardées après un redémarrage.
+- 💬 Liste des discussions plus aérée.
+
 ## 2.35.0 (30 décembre 2026)
 - 🦊 MOUNS a son caractère : familier, franc, un vrai pote.
 - ⚙️ Réglages rangés en rubriques, sans l’ancien lien APK.

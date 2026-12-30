@@ -303,7 +303,8 @@ export default {
       }
       if (path === '/notify') {
         const to = [].concat(x.to || []).filter(p => /^[0-9a-f]{64}$/.test(p)).slice(0, 30), call = x.type === 'call';
-        const data = { type: call ? 'call' : ['end', 'missed'].includes(x.type) ? x.type : 'msg', from: String(x.from || '').slice(0, 40), video: !!x.video, room: String(x.room || '').slice(0, 2000), t: Date.now() };
+        const data = { type: call ? 'call' : ['end', 'missed', 'declined'].includes(x.type) ? x.type : 'msg', from: String(x.from || '').slice(0, 40), video: !!x.video, room: String(x.room || '').slice(0, 2000), t: Date.now() };
+        if (call && /^[0-9a-f]{64}$/.test(x.back || '')) data.back = x.back; // pour prévenir l'appelant d'un refus
         await Promise.all(to.map(async p => { try {
           // anti-spam : 1 notification de message toutes les 5 s par personne (les appels passent toujours)
           if (data.type === 'msg') { const t = Date.now(); if (t - (RL.get(p) || 0) < 5000) return; RL.set(p, t); if (RL.size > 5000) RL.clear(); }
@@ -311,7 +312,7 @@ export default {
           const dead = new Set();
           await Promise.all(subs.map(async s => {
             if (s.prefs && ((data.type === 'msg' && (!s.prefs.msg || (s.prefs.mute || []).includes(data.room))) || (data.type === 'missed' && !s.prefs.call))) return;
-            if (s.fcmId && env.GOOGLE_SA && data.type !== 'msg') { const f = await fcm(env, s.fcmId, data).catch(() => null); if (f && f.ok) return; } // jeton mort : on passe par la notification web
+            if (s.fcmId && env.GOOGLE_SA && data.type !== 'msg' && data.type !== 'declined') { const f = await fcm(env, s.fcmId, data).catch(() => null); if (f && f.ok) return; } // jeton mort : on passe par la notification web
             if (!/^https:\/\//.test(s.endpoint || '')) return;
             const r = await send(env, s, data, call || data.type === 'end' ? 30 : 86400).catch(() => null);
             if (r && (r.status === 404 || r.status === 410)) dead.add(s.endpoint);

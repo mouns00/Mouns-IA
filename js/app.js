@@ -95,8 +95,18 @@ Nous sommes le ${d}, il est ${new Date().toLocaleTimeString('fr-FR',{hour:'2-dig
 }
 
 function newChat(){const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),title:'Nouvelle conversation',msgs:[],t:Date.now()};chats.unshift(c);return c}
+const imgSeen=new Set();
+const imgStore=(mode,fn)=>new Promise((ok,ko)=>{const q=indexedDB.open('mouns-img',1);q.onupgradeneeded=()=>q.result.createObjectStore('i');q.onerror=()=>ko(q.error);q.onsuccess=()=>{const t=q.result.transaction('i',mode),r=fn(t.objectStore('i'));t.oncomplete=()=>{q.result.close();ok(r.result)};t.onerror=()=>{q.result.close();ko(t.error)}}});
+function imgKeep(d){const k='idb:'+d.length+':'+d.slice(-40);if(!imgSeen.has(k)){imgSeen.add(k);imgStore('readwrite',s=>s.put(d,k)).catch(()=>imgSeen.delete(k))}return k}
+async function imgBack(){
+  const used=new Set();
+  for(const c of chats)for(const m of c.msgs)if(m.img&&m.img.startsWith('idb:')){const k=m.img;used.add(k);imgSeen.add(k);m.img=await imgStore('readonly',s=>s.get(k)).catch(()=>'')||''}
+  for(const k of await imgStore('readonly',s=>s.getAllKeys()))if(!used.has(k)&&!imgSeen.has(k))await imgStore('readwrite',s=>s.delete(k));
+  if(used.size)render();
+}
+setTimeout(()=>imgBack().catch(()=>{}),300);
 function saveChats(){
-  const slim=chats.filter(c=>c.msgs.length).map(c=>({...c,msgs:c.msgs.map(m=>({...m,live:undefined,wait:undefined,files:(m.files||[]).map(f=>({name:f.name,mime:f.mime,...(f.txt?{txt:f.txt.slice(0,6000)}:{})})),img:m.img&&m.img.startsWith('data:')?'':m.img,video:m.video&&m.video.startsWith('blob:')?undefined:m.video}))}));
+  const slim=chats.filter(c=>c.msgs.length).map(c=>({...c,msgs:c.msgs.map(m=>({...m,live:undefined,wait:undefined,files:(m.files||[]).map(f=>({name:f.name,mime:f.mime,...(f.txt?{txt:f.txt.slice(0,6000)}:{})})),img:m.img&&m.img.startsWith('data:')?imgKeep(m.img):m.img,video:m.video&&m.video.startsWith('blob:')?undefined:m.video}))}));
   for(const n of [200,100,40,20,8,2])if(LS.set('chats',slim.slice(0,n)))return;
 }
 function status(t){const s=$('#status');s.textContent=t||'';s.hidden=!t;const k=$('#kMsg');if(k){k.textContent=t||'';k.hidden=!t}}
@@ -1529,7 +1539,7 @@ function msgDraw(){
     const ico=(k,i,t)=>`<button type="button" class="qa" data-a="${k}" aria-label="${t}">${i}</button>`;
     const row=r=>{const l=r.msgs.at(-1),o=r.members.filter(p=>p!==myPk),g=o.length>1,st=streak(r),hg=st&&!sentToday(r);
       const ty=typers(r),sub=ty.length?'✍️ '+ty.join(', ')+' écrit…':g?o.map(nameOf).join(', '):l?(l.from===myPk&&!l.sys?'Toi : ':'')+(l.ai?'MOUNS : ':'')+(l.file?(l.file.voice?'🎤 Message vocal':'📎 '+(l.file.name||'Fichier')):l.text):'Dis-lui bonjour 👋';
-      return `<div class="room${r.unread?' new':''}" data-r="${esc(r.id)}" data-hold="room:${esc(r.id)}">${!g&&okPhoto(photoOf(o[0]))?`<span class="av2${r.unread?' ring':''}"${avStyle(o[0])}></span>`:`<span class="av2${r.unread?' ring':''}" style="background:${g?'linear-gradient(135deg,#1f9d55,#0e7490)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span>`}<div class="rinfo"><b>${r.pin?'📌 ':''}${esc(roomName(r))}${r.mute?' 🔕':''}${st>1?` <i class="fire">🔥${st}${hg?'⏳':''}</i>`:''}</b><span>${esc(sub)}</span><small>${l?timeOf(l.at):''}${r.unread?` · <em>${r.unread} nouveau${r.unread>1?'x':''}</em>`:''}${r.missed?` · <i class="miss">📵 ${r.missed}</i>`:''}</small></div><div class="qas">${ico('w','💬','Écrire')}${o.length<=4?ico('a','📞','Appeler')+ico('v','📹','Appel vidéo'):''}${ico('f','📎','Envoyer un fichier')}${ico('d','🗑️','Supprimer')}</div></div>`};
+      return `<div class="room${r.unread?' new':''}" data-r="${esc(r.id)}" data-hold="room:${esc(r.id)}">${!g&&okPhoto(photoOf(o[0]))?`<span class="av2${r.unread?' ring':''}"${avStyle(o[0])}></span>`:`<span class="av2${r.unread?' ring':''}" style="background:${g?'linear-gradient(135deg,#1f9d55,#0e7490)':`hsl(${hue(o[0]||myPk)} 55% 38%)`}">${g?'👥':esc(roomName(r).slice(0,1).toUpperCase())}</span>`}<div class="rinfo"><b>${r.pin?'📌 ':''}${esc(roomName(r))}${r.mute?' 🔕':''}${st>1?` <i class="fire">🔥${st}${hg?'⏳':''}</i>`:''}</b><span>${esc(sub)}</span><small>${l?timeOf(l.at):''}${r.unread?` · <em>${r.unread} nouveau${r.unread>1?'x':''}</em>`:''}${r.missed?` · <i class="miss">📵 ${r.missed}</i>`:''}</small></div><div class="qas">${o.length<=4?ico('a','📞','Appeler')+ico('v','📹','Appel vidéo'):''}</div></div>`};
     b.innerHTML=`<div class="dcard"><div class="dtop"><b>🦊 Défi du jour</b><span class="dstreak" title="Jours d'affilée sur MOUNS">🔥 ${cs.n||1} jour${(cs.n||1)>1?'s':''}</span></div><p>${esc(ch)}</p><div class="tools">${cs.done===dd?'<p class="hint">✅ Défi relevé aujourd\'hui ! Reviens demain pour un nouveau défi.</p>':''}<button class="tb run" id="dGo">Lancer le défi à un ami</button><button class="tb" id="dAi">Demander à MOUNS</button></div><div id="dPick" hidden>${all.filter(r=>r.members.length===2).map(r=>`<button type="button" class="tb" data-dr="${esc(r.id)}">${esc(roomName(r))}</button>`).join('')||'<p class="hint">Aucun ami pour l\'instant.</p>'}<button type="button" class="tb" id="dInv">📤 Inviter un ami</button></div>${hourglass(all)}</div>
 <input id="mFind" class="mfind" placeholder="🔎 Chercher un ami ou un groupe" value="${esc(mFind||'')}" autocomplete="off">
 <div class="mtabs">${[['all','Tout'],['f','Amis'],['g','Groupes']].map(([k,t])=>`<button type="button" data-t="${k}" class="${tab===k?'on':''}">${t}</button>`).join('')}<button type="button" id="mGrp">＋ Groupe</button></div>
@@ -2108,7 +2118,7 @@ if(S.brainOn==='local')loadLocal().catch(e=>{S.brainOn=brains().find(b=>b!=='loc
 // Toucher une notification de message : ouvre la conversation.
 async function openRoomFromNotif(id){try{await $('#bMsg').onclick();if(M.rooms[id]){mRoom=id;mScreen='room';M.rooms[id].unread=0;saveM();msgDraw();msgDot()}}catch(e){}}
 let autoAcc=null,autoDec=null;
-if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.declineRoom){if(call&&call.inc&&!call.joined&&call.room.id===e.data.declineRoom)endCall(true,'Appel refusé.');else autoDec={room:e.data.declineRoom,until:Date.now()+60000};return}if(e.data&&e.data.openRoom){if(e.data.accept)autoAcc={room:e.data.openRoom,until:Date.now()+60000};openRoomFromNotif(e.data.openRoom);if(e.data.accept&&call&&call.inc&&call.room.id===e.data.openRoom)acceptCall()}});
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.refusedRoom){if(call&&!call.inc&&!call.t0&&call.room.id===e.data.refusedRoom&&call.room.members.length<=2)endCall(true,'Appel refusé.');return}if(e.data&&e.data.declineRoom){if(call&&call.inc&&!call.joined&&call.room.id===e.data.declineRoom)endCall(true,'Appel refusé.');else autoDec={room:e.data.declineRoom,until:Date.now()+60000};return}if(e.data&&e.data.openRoom){if(e.data.accept)autoAcc={room:e.data.openRoom,until:Date.now()+60000};openRoomFromNotif(e.data.openRoom);if(e.data.accept&&call&&call.inc&&call.room.id===e.data.openRoom)acceptCall()}});
 {const q=new URLSearchParams(location.search),r=q.get('room');if(q.get('decline')&&r){autoDec={room:r,until:Date.now()+60000};history.replaceState(null,'',location.pathname)}else if(r){if(q.get('accept'))autoAcc={room:r,until:Date.now()+60000};setTimeout(()=>openRoomFromNotif(r),800)}}
 
 // --- Serveur MOUNS Push : réveille le téléphone (messages, appels) même appli fermée ---
@@ -2183,13 +2193,13 @@ async function startCall(video){
   if(call){if(call.t0||call.inc){toast('Un appel est déjà en cours.');$('#callView').hidden=false;$('#callView').classList.remove('mini');return}endCall(true)}
   if(room.members.length>5){toast("Les appels de groupe marchent jusqu'à 5 personnes.");return}
   call={room,id:Math.random().toString(36).slice(2),video,peers:{},joined:1,facing:'user',state:'Connexion…'};callUI();ringback(true);
-  pushNotify(room,'call',{video}); // la notification part tout de suite, avant le micro et le réseau
+  pushNotify(room,'call',{video,back:myPk}); // la notification part tout de suite, avant le micro et le réseau
   try{
     const c=call,st=await getMedia(video);if(call!==c){st.getTracks().forEach(t=>t.stop());return}c.st=st;$('#kLocal').srcObject=call.st;
     await sig(room,{t:'ring',id:call.id,video});
     if(call&&!call.got)call.state=room.members.length>2?'On appelle le groupe…':'Appel en cours…';callUI();
     call.timer=setTimeout(()=>{if(call&&!call.t0){pushNotify(room,'missed',{video});endCall(true,'Pas de réponse.')}},45000);
-    {const c=call;c.rp=setInterval(()=>{if(call!==c||c.t0)return clearInterval(c.rp);pushNotify(room,'call',{video});if(!c.got)sig(room,{t:'ring',id:c.id,video}).catch(()=>{})},8000)}
+    {const c=call;c.rp=setInterval(()=>{if(call!==c||c.t0)return clearInterval(c.rp);pushNotify(room,'call',{video,back:myPk});if(!c.got)sig(room,{t:'ring',id:c.id,video}).catch(()=>{})},8000)}
     if(room.members.length===2)room.members.filter(p=>p!==myPk).forEach(p=>offerTo(p).catch(()=>{}));
   }catch(e){endCall(false,e.name==='NotAllowedError'?'Autorise le micro'+(video?' et la caméra':'')+' pour appeler.':'Appel impossible.')}
 }
