@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 3.10.3
+
+- MOUNS ne s'invente plus d'âge ni de ville ; la recherche web ne reste plus coupée ; recherche sur les personnalités publiques.
+
 ## 3.10.2
 
 - iPhone : MOUNS répond à voix haute.
