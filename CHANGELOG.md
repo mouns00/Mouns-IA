@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 2.34.1 (30 décembre 2026)
+- 📞 Un appel ne se perd plus vers un ancien jeton de l’appli : la notification web prend le relais.
+- 📵 Un appel annulé affiche « Appel manqué ».
+
 ## 2.34.0 (30 décembre 2026)
 - ⚖️ « Mouns, tranche » : MOUNS départage la discussion, et le verdict se partage en carte image.
 

@@ -311,7 +311,7 @@ export default {
           const dead = new Set();
           await Promise.all(subs.map(async s => {
             if (s.prefs && ((data.type === 'msg' && (!s.prefs.msg || (s.prefs.mute || []).includes(data.room))) || (data.type === 'missed' && !s.prefs.call))) return;
-            if (s.fcmId && env.GOOGLE_SA && data.type !== 'msg') { await fcm(env, s.fcmId, data).catch(() => null); return; }
+            if (s.fcmId && env.GOOGLE_SA && data.type !== 'msg') { const f = await fcm(env, s.fcmId, data).catch(() => null); if (f && f.ok) return; } // jeton mort : on passe par la notification web
             if (!/^https:\/\//.test(s.endpoint || '')) return;
             const r = await send(env, s, data, call || data.type === 'end' ? 30 : 86400).catch(() => null);
             if (r && (r.status === 404 || r.status === 410)) dead.add(s.endpoint);

@@ -1,6 +1,6 @@
 {
 const $=s=>document.querySelector(s);
-{const f=new URLSearchParams(location.search).get('fcm');if(f)try{localStorage.setItem('mouns.fcm',f)}catch(e){}}
+{const f=new URLSearchParams(location.search).get('fcm');try{if(f)localStorage.setItem('mouns.fcm',f);else if((document.referrer||'').startsWith('android-app://'))localStorage.removeItem('mouns.fcm')}catch(e){}} // ouverte par une appli sans appels natifs : on oublie l'ancien jeton
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const TWA=(()=>{try{if((document.referrer||'').startsWith('android-app://io.github.mouns00.mouns'))sessionStorage.setItem('mouns.twa','1');return sessionStorage.getItem('mouns.twa')==='1'}catch(e){return false}})();
 const LS={get(k,d){try{const v=localStorage.getItem('mouns.'+k);return v?JSON.parse(v):d}catch(e){return d}},
@@ -2240,7 +2240,7 @@ function callLog(c,msg){
 function endCall(tell,msg){
   if(!call)return;aiListen(false);duck(false);const c=call;if(tell&&c.inc&&!c.joined)c.declined=1;try{callLog(c,msg)}catch(e){}call=null;callDone.add(c.id);ring(false);ringback(false);clearTimeout(c.timer);clearInterval(callTick);
   clearInterval(c.rp);
-  if(!c.inc&&!c.t0&&msg!=='Pas de réponse.')pushNotify(c.room,'end',{});
+  if(!c.inc&&!c.t0&&msg!=='Pas de réponse.')pushNotify(c.room,msg==='Appel refusé.'||msg==='Occupé.'?'end':'missed',{video:c.video});
   if(tell){const o={t:c.joined?'leave':'decline',id:c.id};sig(c.room,o).catch(()=>{});setTimeout(()=>sig(c.room,o).catch(()=>{}),2000)}
   try{c.st&&c.st.getTracks().forEach(t=>t.stop());Object.values(c.peers).forEach(pc=>pc.close())}catch(e){}
   $('#callView').hidden=true;$('#callView').classList.remove('mini','swap');$('#kGrid').innerHTML='';$('#kLocal').srcObject=null;
