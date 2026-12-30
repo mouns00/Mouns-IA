@@ -1,5 +1,12 @@
 # Journal des versions de MOUNS
 
+## 3.0.0 (30 décembre 2026)
+
+- Nouveau design néon.
+- Raccourcis Messages, Papio, Voix et Devinettes sur l'accueil.
+- Guide de premier lancement : raccourcis, et allemand, italien, portugais.
+- Devinettes à points en anglais, espagnol et arabe.
+
 ## 2.37.2
 
 - Devinettes à points réservées au français ; dans les autres langues, MOUNS pose la devinette dans le chat.
