@@ -1,0 +1,10 @@
+<resources>
+  <string name="app_name">MOUNS</string>
+  <string name="launch_url">https://mouns00.github.io/Mouns-IA/</string>
+  <string name="asset_statements">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://mouns00.github.io\"}}]</string>
+  <string name="google_app_id" translatable="false">1:1069299164334:android:bf2a7ecef1f2857929793f</string>
+  <string name="gcm_defaultSenderId" translatable="false">1069299164334</string>
+  <string name="google_api_key" translatable="false">A_REMPLIR_console_Firebase</string>
+  <string name="project_id" translatable="false">mouns-517315</string>
+  <color name="bg">#0B120E</color>
+</resources>

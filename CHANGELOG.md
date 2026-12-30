@@ -1,5 +1,10 @@
 # Journal des versions de MOUNS
 
+## 2.35.0 (30 décembre 2026)
+- 🦊 MOUNS a son caractère : familier, franc, un vrai pote.
+- ⚙️ Réglages rangés en rubriques, sans l’ancien lien APK.
+- 🐞 Micro et caméra bien coupés après un appel ; brouillons propres à chaque discussion ; les messages supprimés ne reviennent plus ; les phrases ordinaires ne créent plus d’alarme ; thème « Automatique » et bouton retour réparés ; montants, export et messages non envoyés corrigés.
+
 ## 2.34.1 (30 décembre 2026)
 - 📞 Un appel ne se perd plus vers un ancien jeton de l’appli : la notification web prend le relais.
 - 📵 Un appel annulé affiche « Appel manqué ».

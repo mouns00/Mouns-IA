@@ -444,3 +444,16 @@ footer{border-top:0;background:transparent}
 @keyframes almP{50%{transform:scale(1.12) rotate(-6deg)}}
 
 #viewer{position:fixed}.vwnav{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:44px;height:64px;border:0;border-radius:12px;background:rgba(0,0,0,.45);color:#fff;font-size:34px;line-height:1}#vwPrev{left:6px}#vwNext{right:6px}.vwnav[hidden]{display:none}
+
+/* Réglages : une liste de rubriques qui s'ouvrent une à une */
+.grp{border-bottom:1px solid var(--line)}
+.grp>summary{display:flex;align-items:center;gap:12px;min-height:54px;cursor:pointer;font-weight:600;list-style:none}
+.grp>summary::-webkit-details-marker{display:none}
+.grp>summary::after{content:'›';margin-inline-start:auto;font-size:22px;color:var(--mute);transition:transform .15s}
+.grp[open]>summary::after{transform:rotate(90deg)}
+.grp[open]{padding-bottom:14px}
+
+body:has(#callView.mini:not([hidden])) #msgView{padding-top:80px}
+.tab{height:auto;min-height:40px;line-height:1.2;padding:4px}
+@media(max-width:400px){.ptab .pb{white-space:normal}.ptab .pb .tb{min-width:36px}}
+[data-theme=light] .hello h1{background:none;color:var(--ink);-webkit-text-fill-color:var(--ink)}
