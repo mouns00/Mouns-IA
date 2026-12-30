@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 3.10.1
+
+- Jeux : on voit le nom de la personne attendue.
+
 ## 3.10.0
 
 - Jeux : entre nous ou avec MOUNS, choix secret validé puis résultats ensemble, quiz.
