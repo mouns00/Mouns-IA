@@ -26,6 +26,10 @@
     <activity android:name="com.google.androidbrowserhelper.trusted.NotificationPermissionRequestActivity"/>
     <service android:name=".CallService" android:exported="false"><intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT"/></intent-filter></service>
     <activity android:name=".CallActivity" android:exported="false" android:launchMode="singleTop" android:excludeFromRecents="true" android:taskAffinity="" android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"/>
+    <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity">
+      <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="@string/launch_url"/>
+    </activity>
+    <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity"/>
     <activity android:name=".CrashActivity" android:exported="false" android:process=":crash" android:theme="@android:style/Theme.DeviceDefault.NoActionBar"/>
     <receiver android:name=".CallActivity$Decline" android:exported="false"/>
   </application>
