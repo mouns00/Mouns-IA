@@ -1,5 +1,11 @@
 # Journal des versions de MOUNS
 
+## 2.36.0 (30 décembre 2026)
+
+- Écran plus propre : les boutons s'affichent sur la dernière réponse ; touche un message pour les revoir.
+- Accueil vivant : bonjour ou bonsoir, phrases du fennec, devinette, blague, défi du jour.
+- Caractère plus attachant.
+
 ## 2.35.2 (30 décembre 2026)
 
 - Quand le quota gratuit de la minute est plein, MOUNS passe tout de suite au secours au lieu d'attendre.

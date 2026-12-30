@@ -457,3 +457,9 @@ body:has(#callView.mini:not([hidden])) #msgView{padding-top:80px}
 .tab{height:auto;min-height:40px;line-height:1.2;padding:4px}
 @media(max-width:400px){.ptab .pb{white-space:normal}.ptab .pb .tb{min-width:36px}}
 [data-theme=light] .hello h1{background:none;color:var(--ink);-webkit-text-fill-color:var(--ink)}
+
+/* 2.36 : écran épuré, actions au toucher */
+.msg.m:not(:last-child):not(.open) .mact,.msg.u:not(.open) .ued{display:none}
+.mact .mdl{display:none}
+.jeux{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
+.jeux button{padding:10px 14px;border-radius:99px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font-size:14px}

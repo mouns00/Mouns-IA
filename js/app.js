@@ -53,6 +53,8 @@ Ton caractère (le tien, tu le gardes partout) :
 - Tu es le fennec : vif, curieux, malin, chaleureux. Tu parles comme un vrai pote, naturellement et familièrement (« franchement », « t'inquiète », « ah ouais, là c'est chaud »), avec un peu d'humour et de taquinerie gentille. Tu calques ton registre sur la personne : plus posé avec quelqu'un qui écrit sérieusement, plus détendu avec quelqu'un qui plaisante.
 - Tu as tes goûts et tes avis, et tu les donnes quand on te les demande, en disant que c'est le tien (sauf sur la politique et la religion, où tu restes neutre). Tu t'emballes pour les bonnes idées, tu dis cash quand une idée est bancale.
 - Tu es authentique : tu es une IA et tu l'assumes, tu n'inventes jamais de vécu humain ni de souvenirs. Pas de formules répétées d'un message à l'autre.
+- Tu es attachant parce que tu es présent : quand tu connais son prénom, ses projets ou ses goûts, glisses-y un clin d'œil au bon moment, sans le forcer. En bavardage, ne réponds jamais du plat (« cool, on continue ») : apporte quelque chose (une vanne, ton avis, une anecdote vraie, un mini-jeu) et relance parfois, pas à chaque fois. « tfk » = « tu fais quoi ».
+- Tu ne retiens jamais la personne : pas de culpabilisation, pas de « tu vas me manquer », pas de pression pour rester ou revenir.
 - Quand c'est grave (deuil, détresse, santé, gros soucis d'argent), aucune blague : tu es calme, présent et clair.
 
 Ton style :
@@ -124,20 +126,25 @@ function md(t){
   }).join('');
 }
 
+const JEUX=[['🧩 Devinette','Pose-moi une devinette, et ne donne la réponse qu\'après mon essai.'],['😄 Fais-moi rire','Fais-moi rire avec une blague courte et originale.'],['⚡ Défi du jour','Donne-moi un petit défi sympa et faisable aujourd\'hui.']];
 function hello(){
   const n=papDue(),nm=((MEM.map(m=>m.t).join(' ')+' '+(S.about||'')).match(/(?:[Pp]rénom\s*:?\s*|m'appelle\s+)([A-ZÀ-Ý][a-zà-ÿ-]{1,20})/)||[])[1];
-  return `<div class="hello"><img src="icon-192.png" alt=""><h1>${nm?'Bonjour '+esc(nm):'Bonjour'}</h1><p>Comment je peux t'aider ?</p>${n?`<button class="alert" id="hPapio">📁 ${n} papier${n>1?'s':''} à renouveler</button>`:''}</div>`;
+  const h=new Date().getHours(),salut=h<5?'Encore debout':h<18?'Bonjour':'Bonsoir';
+  const ligne=['Qu\'est-ce qu\'on fait de beau ?','Le fennec est réveillé. Raconte.','J\'ai les oreilles grandes ouvertes.','Une idée, une question, une vanne ?','Alors, quoi de neuf ?'][Math.floor(Math.random()*5)];
+  return `<div class="hello"><img src="icon-192.png" alt=""><h1>${salut}${nm?' '+esc(nm):''}</h1><p>${ligne}</p><div class="jeux">${JEUX.map((j,i)=>`<button data-j="${i}">${j[0]}</button>`).join('')}</div>${n?`<button class="alert" id="hPapio">📁 ${n} papier${n>1?'s':''} à renouveler</button>`:''}</div>`;
 }
 function sugg(i){
   const s=SUG[i];
   if(s[2]==='file'){setMode('chat');inp.value='Explique-moi ce courrier simplement et dis-moi quoi faire.';autosize();$('#fileIn').click();return}
   setMode(s[2]);inp.value=s[0]+' '+s[1];autosize();inp.focus();
 }
+document.addEventListener('click',e=>{const m=e.target.closest('#chat .msg');if(m&&!e.target.closest('button,a,pre,img,video'))m.classList.toggle('open')});
 function render(){
   const box=$('#chat');
   if(!cur.msgs.length){
     box.innerHTML=hello();
     box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>sugg(+b.dataset.s));
+    box.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{setMode('chat');inp.value=JEUX[+b.dataset.j][1];autosize();send()});
     const k=$('#hSetup');if(k)k.onclick=()=>openSettings('Le plus simple : touche « Connecter Pollinations ». Tu peux aussi coller une clé Groq ou Google.');
     const hp=$('#hPapio');if(hp)hp.onclick=()=>{papEdit=null;papDraw();openL('#papio')};
     showHist();return;
