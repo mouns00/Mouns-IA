@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 3.8.0
+
+- MOUNS discute comme un ami, avec ses envies.
+
 ## 3.7.0
 
 - Dés, devinette, action ou vérité, tu préfères : tout le monde participe, gagnant affiché.
