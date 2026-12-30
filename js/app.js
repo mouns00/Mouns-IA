@@ -1259,6 +1259,7 @@ function onWrap(ev){
   if(room.msgs.some(m=>m.id===r.id))return;
   if(tag('sys')==='ttl'&&r.created_at>=(room.ttlAt||0)){room.ttl=Math.max(0,+tag('ttl')||0);room.ttlAt=r.created_at}
   const m={id:r.id,from:r.pubkey,text:String(r.content).slice(0,8000),at:r.created_at,ai:r.tags.some(t=>t[0]==='mouns')};
+  if(m.ai&&tag('tranche'))m.v=1;
   if(exp)m.exp=exp;if(tag('sys'))m.sys=1;if(tag('q'))m.q=String(tag('q')).slice(0,64);
   if(r.kind===15){const u=String(r.content);if(!/^https:\/\//.test(u)||!/^[0-9a-f]{64}$/.test(tag('decryption-key')||'')||!/^[0-9a-f]{24}$/.test(tag('decryption-nonce')||''))return;m.text='';m.file={url:u,mime:String(tag('file-type')||'').slice(0,80),key:tag('decryption-key'),nonce:tag('decryption-nonce'),x:String(tag('x')||'').slice(0,64),size:+tag('size')||0,name:String(tag('filename')||'').slice(0,80),voice:+tag('voice')||0}}
   room.msgs.push(m);
@@ -1320,6 +1321,41 @@ async function mounsReply(room){
     const hist=room.msgs.filter(m=>!m.sys).slice(-20).map(m=>`${m.ai?'MOUNS':nameOf(m.from)} : ${asText(m)}`).join('\n');
     let t=await race(groupAI(hist),60000,'');t=String(t||'').replace(/^\s*@?mouns\b\s*[:,]?\s*/i,'').trim();mWait.delete(room.id);if(t)await msgSend(room,t,true);else toast('MOUNS met trop de temps. Réessaie.');
   }finally{mWait.delete(room.id);msgDraw()}
+}
+// ⚖️ « Mouns, tranche » : verdict sur la dispute en cours, puis carte image à partager.
+const TRANCHE_SYS="Tu es MOUNS, le fennec arbitre d'une discussion entre amis. Lis les derniers messages, repère le désaccord et tranche. Donne le prénom de la personne qui a raison (ou égalité), une raison en une phrase et une petite blague gentille. Jamais d'insulte ni de moquerie sur le physique, l'origine ou la religion. S'il s'agit de santé, d'argent sérieux, de droit ou d'un conflit grave, ne désigne pas de gagnant et conseille d'en parler calmement. S'il n'y a aucun désaccord, dis-le avec humour. 220 caractères maximum, sans titre ni liste, dans la langue de la discussion.";
+async function mounsTranche(room){
+  if(mWait.has(room.id))return;
+  const hist=room.msgs.filter(m=>!m.sys&&!m.ai).slice(-12).map(m=>`${nameOf(m.from)} : ${asText(m)}`).join('\n');
+  if(!hist){toast('Écrivez d’abord vos arguments.');return}
+  mWait.add(room.id);msgDraw();
+  try{
+    const t=String(await race(quickAI(TRANCHE_SYS,hist),45000,'')||'').trim();mWait.delete(room.id);
+    if(t)await msgSend(room,t,true,{tags:[['tranche','1']]});else toast('MOUNS met trop de temps. Réessaie.');
+  }finally{mWait.delete(room.id);msgDraw()}
+}
+async function verdictCard(text){
+  const c=document.createElement('canvas'),g=c.getContext('2d'),W=c.width=1080,H=c.height=1350;
+  const bg=g.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#06452a');bg.addColorStop(1,'#06140f');g.fillStyle=bg;g.fillRect(0,0,W,H);
+  g.textAlign='center';g.fillStyle='#fff';
+  const img=new Image();img.src='icon-512.png';try{await img.decode();g.drawImage(img,W/2-130,80,260,260)}catch(e){}
+  g.font='900 80px system-ui,sans-serif';g.fillText('⚖️ MOUNS TRANCHE',W/2,460);
+  let size=64,lines;
+  do{size-=4;g.font=`600 ${size}px system-ui,sans-serif`;lines=[];let l='';
+    for(const w of text.split(/\s+/)){const n=l?l+' '+w:w;if(l&&g.measureText(n).width>920){lines.push(l);l=w}else l=n}
+    lines.push(l)}while(size>28&&lines.length*size*1.35>560);
+  lines.slice(0,14).forEach((l,i)=>g.fillText(l,W/2,570+i*size*1.35,940));
+  g.fillStyle='#7ee2a8';g.font='800 52px system-ui,sans-serif';g.fillText('Pas d’accord ? Demande ta revanche 🦊',W/2,1210,1000);
+  g.fillStyle='#fff';g.font='500 36px system-ui,sans-serif';const url=here().replace(/index\.html$/,'').replace(/beta\/$/,'');
+  g.fillText(url.replace(/^https?:\/\//,''),W/2,1280,1000);
+  return{url,blob:await new Promise(ok=>c.toBlob(ok,'image/png'))};
+}
+async function shareVerdict(text){
+  try{
+    const{url,blob}=await verdictCard(text),f=new File([blob],'mouns-verdict.png',{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],text:'MOUNS a tranché 🦊 Demande ta revanche : '+url});
+    else await dl(await toDataURL(blob),f.name,f.type);
+  }catch(e){if(e.name!=='AbortError')toast('Carte impossible à partager.')}
 }
 // --- Fichiers, photos, vidéos et messages vocaux : chiffrés dans le téléphone, puis stockés chiffrés ---
 const BLOSSOM='https://nostr.download';
@@ -1418,7 +1454,7 @@ function msgDraw(){
   if(!$('#msgView').classList.contains('open'))return;
   {const k=mScreen+'|'+(mRoom||''),st=history.state||{};if(k!==mLast){const dp=x=>!x||x==='list'||x==='setup'?0:x==='info'?2:1,d=dp(mScreen),cd=st.l==='#msgView'?dp(st.m):0,ns={l:'#msgView',m:mScreen,r:mRoom||null};if(!(st.m===mScreen&&(st.r||'')===(mRoom||''))){if(d>cd)history.pushState(ns,'');else if(d&&d===cd)history.replaceState(ns,'');else if(d<cd){mGo=d?ns:1;history.go(d-cd)}}mLast=k;if(mReply&&mScreen!=='room'){mReply=null;replyBar()}}}
   const b=$('#mBody');if(!M.nsec)mScreen='setup';
-  $('#mForm').hidden=mScreen!=='room';$('#mMe').hidden=$('#mNew').hidden=!M.nsec||mScreen==='room'||mScreen==='info';$('#mInfo').hidden=mScreen!=='room';{const r=mScreen==='room'&&M.rooms[mRoom];$('#mCallA').hidden=$('#mCallV').hidden=!(r&&r.members.length<=5)}$('#gvBar').hidden=!(gv&&mScreen==='room');
+  $('#mForm').hidden=mScreen!=='room';$('#mMe').hidden=$('#mNew').hidden=!M.nsec||mScreen==='room'||mScreen==='info';$('#mInfo').hidden=mScreen!=='room';{const r=mScreen==='room'&&M.rooms[mRoom];$('#mCallA').hidden=$('#mCallV').hidden=!(r&&r.members.length<=5)}$('#gvBar').hidden=!(gv&&mScreen==='room');{const r=mScreen==='room'&&M.rooms[mRoom];$('#mTranche').hidden=!(r&&r.msgs.some(m=>!m.sys&&!m.ai))}
   $('#mTitle').textContent=mScreen==='room'?roomName(M.rooms[mRoom]):mScreen==='info'?'Infos de la discussion':mScreen==='me'?'Mon profil':mScreen==='new'?'Nouvelle discussion':'Messages';
   if(mScreen==='setup'){
     const inv=pendingInvite();
@@ -1444,13 +1480,14 @@ function msgDraw(){
   }else if(mScreen==='room'){
     const r=M.rooms[mRoom];r.unread=0;r.missed=0;saveM();msgDot();
     const unknown=r.members.filter(p=>p!==myPk&&!M.contacts.some(c=>c.pk===p));
-    b.innerHTML='<p class="hint">Chiffré de bout en bout, photos et fichiers compris (stockés chiffrés sur nostr.download). Avec @MOUNS, les 20 derniers messages partent chez un fournisseur IA (Groq, Pollinations ou Google).</p>'+(r.ttl?`<p class="hint">⏱️ Messages éphémères : effacés après ${ttlName(r.ttl)}.</p>`:'')+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button><button class="tb" id="uRep">Signaler</button></div></div>`:'')+(r.msgs.map((m,i)=>m.sys?`<p class="msys${m.miss?' miss':''}">${esc(m.text)}${m.call?' · '+timeOf(m.at):''}</p>`:`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}" data-hold="mm:${i}">${m.from!==myPk||m.ai?`<small>${m.ai?'<img src="icon-192.png" alt="" style="width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:4px">MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}${m.q?(q=>`<div class="mq">${q?`<b>${esc(nameOf(q.from))}</b> ${esc((q.file?'📎 '+(q.file.name||'Fichier'):q.text).slice(0,90))}`:'Message supprimé'}</div>`)(r.msgs.find(x=>x.id===m.q)):''}<div class="b">${m.file?fileHtml(m,i):esc(m.text).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u.length>42?u.slice(0,42)+'…':u}</a>`)}</div>${m.re&&Object.keys(m.re).length?`<span class="mre">${Object.values(m.re).join('')}</span>`:''}${m.tr?`<div class="mtr">${esc(m.tr)}</div>`:''}<small>${timeOf(m.at)}${m.ed?' · modifié':''}${m.exp?' · ⏱️':''}${m.from===myPk&&!m.ai?tickOf(r,m):''}${m.ai?` <button type="button" class="mspk" data-say="${i}" aria-label="Écouter MOUNS">🔊</button>`:''}</small></div>`).join('')+(mWait.has(r.id)?'<div class="mm ai"><div class="b"><span class="dots"><i></i><i></i><i></i></span> MOUNS écrit…</div></div>':'')+typingHtml(r)||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
+    b.innerHTML='<p class="hint">Chiffré de bout en bout, photos et fichiers compris (stockés chiffrés sur nostr.download). Avec @MOUNS ou « Tranche », les derniers messages partent chez un fournisseur IA (Groq, Pollinations ou Google).</p>'+(r.ttl?`<p class="hint">⏱️ Messages éphémères : effacés après ${ttlName(r.ttl)}.</p>`:'')+(r.members.length>2?`<p class="hint">Groupe : ${esc(r.members.map(nameOf).join(', '))}</p>`:'')+(unknown.length?`<div class="card"><p class="hint">${esc(unknown.map(nameOf).join(', '))} n'est pas dans tes contacts.</p><div class="tools"><button class="tb" id="uAdd">Ajouter</button><button class="tb" id="uBlock">Bloquer</button><button class="tb" id="uRep">Signaler</button></div></div>`:'')+(r.msgs.map((m,i)=>m.sys?`<p class="msys${m.miss?' miss':''}">${esc(m.text)}${m.call?' · '+timeOf(m.at):''}</p>`:`<div class="mm${m.from===myPk&&!m.ai?' me':''}${m.ai?' ai':''}" data-hold="mm:${i}">${m.from!==myPk||m.ai?`<small>${m.ai?'<img src="icon-192.png" alt="" style="width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:4px">MOUNS AI · via '+esc(nameOf(m.from)):esc(nameOf(m.from))}</small>`:''}${m.q?(q=>`<div class="mq">${q?`<b>${esc(nameOf(q.from))}</b> ${esc((q.file?'📎 '+(q.file.name||'Fichier'):q.text).slice(0,90))}`:'Message supprimé'}</div>`)(r.msgs.find(x=>x.id===m.q)):''}<div class="b">${m.v?'<b>⚖️ Verdict</b><br>':''}${m.file?fileHtml(m,i):esc(m.text).replace(/https?:\/\/[^\s<]+/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u.length>42?u.slice(0,42)+'…':u}</a>`)}</div>${m.re&&Object.keys(m.re).length?`<span class="mre">${Object.values(m.re).join('')}</span>`:''}${m.tr?`<div class="mtr">${esc(m.tr)}</div>`:''}<small>${timeOf(m.at)}${m.ed?' · modifié':''}${m.exp?' · ⏱️':''}${m.from===myPk&&!m.ai?tickOf(r,m):''}${m.ai?` <button type="button" class="mspk" data-say="${i}" aria-label="Écouter MOUNS">🔊</button>`:''}</small>${m.v?`<button type="button" class="tb" data-card="${i}">📤 Carte verdict</button>`:''}</div>`).join('')+(mWait.has(r.id)?'<div class="mm ai"><div class="b"><span class="dots"><i></i><i></i><i></i></span> MOUNS écrit…</div></div>':'')+typingHtml(r)||'<p class="hint">Écris le premier message. Ajoute « @MOUNS » pour faire répondre l\'IA dans la discussion.</p>');
     const ua=$('#uAdd');if(ua)ua.onclick=()=>{for(const p of unknown){const n=(prompt('Prénom de ce contact ?',(M.names||{})[p]||'')||'').trim();if(n)M.contacts.push({pk:p,name:n})}saveM();msgDraw()};
     const ub=$('#uBlock');if(ub)ub.onclick=()=>{M.blocked.push(...unknown);delete M.rooms[mRoom];mRoom=null;mScreen='list';saveM();msgDraw()};
     const ur=$('#uRep');if(ur)ur.onclick=()=>reportUser(unknown[0],r);
     b.querySelectorAll('[data-f]').forEach(el=>{const m=r.msgs[+el.dataset.f];if(m&&m.file)getFile(m.file).then(u=>{el.src=u}).catch(()=>el.replaceWith(Object.assign(document.createElement('span'),{className:'hint',textContent:'Fichier expiré ou introuvable.'})))});
     b.onclick=async e=>{
       const hm=e.target.closest('.mm[data-hold]');if(hm&&!e.target.closest('a,button,img,video,audio')){onHold(hm);return}
+      const vc=e.target.closest('[data-card]');if(vc){const m=r.msgs[+vc.dataset.card];if(m)shareVerdict(m.text);return}
       const s=e.target.closest('[data-say]');if(s){const m=r.msgs[+s.dataset.say];if(m)speak(m.text);return}
       const o=e.target.closest('[data-fo]');if(!o)return;const m=r.msgs[+o.dataset.fo];if(!m||!m.file)return;
       o.disabled=true;o.textContent='Chargement…';
@@ -1510,6 +1547,7 @@ $('#mInfo').onclick=()=>{mScreen='info';msgDraw()};
 $('#mAtt').onclick=()=>$('#mFile').click();
 $('#mFile').onchange=async e=>{const r=M.rooms[mRoom],fs=[...e.target.files];e.target.value='';for(const f of fs)await sendFile(r,f,f.name)};
 $('#mRec').onclick=recToggle;
+$('#mTranche').onclick=()=>{const r=M.rooms[mRoom];if(r)mounsTranche(r).catch(err=>toast(err.message||'MOUNS ne peut pas répondre.'))};
 $('#mVoiceBtn').onclick=()=>gv?gvStop():gvStart();
 $('#gvStop').onclick=gvStop;
 $('#mRecX').onclick=()=>{mRecX=true;if(mRecorder)mRecorder.stop()};
@@ -1518,7 +1556,8 @@ $('#mForm').onsubmit=async e=>{
   e.preventDefault();const t=$('#mInp').value.trim(),r=M.rooms[mRoom];if(!t||!r)return;$('#mInp').value='';
   const q=mReply;mReply=null;replyBar();
   msgSend(r,t,false,q?{tags:[['q',q]]}:{}).catch(err=>toast(err.message||'Envoi impossible.'));
-  if(/@mouns\b/i.test(t))mounsReply(r).catch(err=>toast(err.message||'MOUNS ne peut pas répondre.'));
+  if(/\bmouns[\s,!:]*tranche\b/i.test(t))mounsTranche(r).catch(err=>toast(err.message||'MOUNS ne peut pas répondre.'));
+  else if(/@mouns\b/i.test(t))mounsReply(r).catch(err=>toast(err.message||'MOUNS ne peut pas répondre.'));
 };
 {let tyAt=0;$('#mInp').addEventListener('input',()=>{const r=M.rooms[mRoom];if(!r||!$('#mInp').value.trim()||Date.now()-tyAt<4000)return;tyAt=Date.now();msgSend(r,'',false,{tags:[['sys','typing']],exp:60,quiet:1}).catch(()=>{})})}
 $('#mInp').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();$('#mForm').requestSubmit()}});

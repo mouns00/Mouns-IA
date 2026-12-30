@@ -1,5 +1,8 @@
 # Journal des versions de MOUNS
 
+## 2.34.0 (30 décembre 2026)
+- ⚖️ « Mouns, tranche » : MOUNS départage la discussion, et le verdict se partage en carte image.
+
 ## 2.33.3 (29 décembre 2026)
 - 🌍 MOUNS répond dans la langue du message (question en anglais, réponse en anglais).
 
