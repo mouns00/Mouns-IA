@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 3.3.0
+
+- Papio : nouveau papier en 3 étapes, plus clair.
+
 ## 3.2.0
 
 - Accueil et menu simplifiés ; halo du fennec qui change de couleur.

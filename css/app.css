@@ -506,3 +506,25 @@ footer .box{border:1px solid transparent;background:linear-gradient(var(--panel)
 .jeux{margin-top:24px}
 #navMore{grid-column:1/-1}#navMore summary{padding:10px 4px;color:var(--mute);cursor:pointer;font-size:14px}
 @media (prefers-reduced-motion:reduce){.hello>img{animation:none!important}}
+
+/* Papio : formulaire en 3 étapes */
+.pform{max-width:520px;margin:0 auto;padding:4px 2px 24px}.pform h3{margin:4px 0 14px;font-size:22px}
+.pscan{display:flex;flex-direction:column;align-items:center;width:100%;padding:16px;border-radius:18px;border:2px dashed #00c565;background:#00c56518;font-size:17px;color:var(--ink)}.pscan span{font-size:13px;color:var(--mute)}
+.por{text-align:center;color:var(--mute);font-size:13px;margin:12px 0}
+.pform .pstep{display:flex;align-items:center;gap:10px;margin:22px 0 10px;font-size:17px;font-weight:700;color:var(--ink)}
+.pstep i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#00c565,#008a45);color:#fff;font-size:14px;box-shadow:0 0 12px #00c56588}
+.pkinds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pkinds button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 4px;border-radius:16px;border:1px solid var(--line);background:var(--panel);font-size:12.5px;line-height:1.25;color:var(--ink)}
+.pkinds i{font-style:normal;font-size:26px}
+.pkinds button.on{border:2px solid #00c565;box-shadow:0 0 16px #00c56577;background:#00c56522}
+.pform input:not([type=hidden]){width:100%;box-sizing:border-box;min-height:52px;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit}
+.pform summary{margin:16px 0 6px;color:var(--link);cursor:pointer}.pform details label{display:block;margin:10px 0 6px;color:var(--mute)}
+.pform .big{width:100%;margin-top:12px}
+
+.pform label.pstep{display:flex!important}
+.popt{margin:0 0 10px}.popt summary{color:var(--link);cursor:pointer;padding:6px 0}
+#papio .ptab,#papio .ptab tbody{display:block;width:100%}#papio .ptab thead{display:none}
+#papio .ptab tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:12px;margin:8px 0;border-radius:16px;border:1px solid var(--line);background:var(--panel)}
+#papio .ptab td{border:0;padding:0}#papio .ptab td:first-child{font-size:26px}#papio .ptab td:nth-child(2){flex:1;font-size:16px}
+#papio .ptab td:nth-child(3){color:var(--mute);font-size:13px}#papio .ptab td:nth-child(4)::after{content:' j'}
+#papio .ptab td:last-child{flex-basis:100%;display:flex;justify-content:flex-end;gap:8px}
