@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 2.37.1
+
+- Devinettes : le champ se vide après un premier essai raté.
+
 ## 2.37.0 (30 décembre 2026)
 
 - Devinettes à points : chrono de 30 s, 2 essais, 5 par jour, grades et couleurs à débloquer.

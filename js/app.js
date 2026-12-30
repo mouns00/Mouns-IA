@@ -161,7 +161,7 @@ function dvNext(){
   tick();dvT=setInterval(tick,250);
   f.onsubmit=e=>{e.preventDefault();if(!dv.ouverte||!i.value.trim())return;if(Date.now()>fin)return rate('Temps écoulé !');
     if(bonnes.includes(dvNet(i.value))){const g=(essais===2?10:5)+Math.min(dv.serie*2,10);dv.pts+=g;dv.serie++;stop(`✅ Bravo ! +${g} points`);return}
-    if(--essais){msg.textContent='Raté. Encore un essai.';i.select()}else rate('❌ Raté.')};
+    if(--essais){msg.textContent='Raté. Encore un essai.';i.value='';i.focus()}else rate('❌ Raté.')};
 }
 function dvOpen(){openL('#devi');dvNext()}
 function hello(){
