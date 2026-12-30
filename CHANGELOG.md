@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 2.36.1 (30 décembre 2026)
+
+- Devinette : un thème différent à chaque fois.
+
 ## 2.36.0 (30 décembre 2026)
 
 - Écran plus propre : les boutons s'affichent sur la dernière réponse ; touche un message pour les revoir.

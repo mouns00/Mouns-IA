@@ -127,6 +127,8 @@ function md(t){
 }
 
 const JEUX=[['🧩 Devinette','Pose-moi une devinette, et ne donne la réponse qu\'après mon essai.'],['😄 Fais-moi rire','Fais-moi rire avec une blague courte et originale.'],['⚡ Défi du jour','Donne-moi un petit défi sympa et faisable aujourd\'hui.']];
+// Un thème différent à chaque devinette, pour ne pas retomber sur la même.
+function theme(){const T=['la mer','la cuisine','les animaux','l\'espace','le sport','la maison','l\'école','la météo','le corps','la musique','les métiers','la ville','le désert','les fruits','les transports','la nuit','les outils','le temps','la forêt','les vêtements'];let n;try{n=+localStorage.getItem('mouns-devi')||Math.floor(Math.random()*T.length);localStorage.setItem('mouns-devi',n+1)}catch(e){n=Math.floor(Math.random()*T.length)}return T[n%T.length]}
 function hello(){
   const n=papDue(),nm=((MEM.map(m=>m.t).join(' ')+' '+(S.about||'')).match(/(?:[Pp]rénom\s*:?\s*|m'appelle\s+)([A-ZÀ-Ý][a-zà-ÿ-]{1,20})/)||[])[1];
   const h=new Date().getHours(),salut=h<5?'Encore debout':h<18?'Bonjour':'Bonsoir';
@@ -144,7 +146,7 @@ function render(){
   if(!cur.msgs.length){
     box.innerHTML=hello();
     box.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>sugg(+b.dataset.s));
-    box.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{setMode('chat');inp.value=JEUX[+b.dataset.j][1];autosize();send()});
+    box.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{setMode('chat');inp.value=JEUX[+b.dataset.j][1];if(b.dataset.j==='0')inp.value='Pose-moi une nouvelle devinette sur '+theme()+', et ne donne la réponse qu\'après mon essai.';autosize();send()});
     const k=$('#hSetup');if(k)k.onclick=()=>openSettings('Le plus simple : touche « Connecter Pollinations ». Tu peux aussi coller une clé Groq ou Google.');
     const hp=$('#hPapio');if(hp)hp.onclick=()=>{papEdit=null;papDraw();openL('#papio')};
     showHist();return;
