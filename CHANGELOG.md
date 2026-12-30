@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 3.10.2
+
+- iPhone : MOUNS répond à voix haute.
+
 ## 3.10.1
 
 - Jeux : on voit le nom de la personne attendue.
