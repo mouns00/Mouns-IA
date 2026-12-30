@@ -1,5 +1,17 @@
 # Journal des versions de MOUNS
 
+## 3.2.0
+
+- Accueil et menu simplifiés ; halo du fennec qui change de couleur.
+
+## 3.1.1
+
+- Retour aux couleurs de l'Algérie en néon (vert, blanc, rouge).
+
+## 3.1.0
+
+- Devinettes à points et guide de démarrage en 19 langues.
+
 ## 3.0.0 (30 décembre 2026)
 
 - Nouveau design néon.

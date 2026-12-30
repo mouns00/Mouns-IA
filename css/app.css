@@ -474,28 +474,35 @@ body:has(#callView.mini:not([hidden])) #msgView{padding-top:80px}
 #dvCols button.on{border-color:var(--ink)}#dvCols button:disabled{opacity:.45}
 
 /* 3.0 « néon » */
-:root{--n1:#7b4dff;--n2:#ff3ec8;--n3:#22e4ff;--bg:#06061a;--panel:#0e0e2a;--panel2:#171740;--line:#2b2b62;--ink:#f2f1ff;--mute:#a3a2d4;--green:#3b23a8;--red:#c4197f;--link:#5ff2ff;--card:linear-gradient(135deg,#1c0f3a,#07223a);--glass:rgba(9,9,32,.72)}
-:root[data-theme=light]{--bg:#f4f3ff;--panel:#fff;--panel2:#eae8ff;--line:#d5d0ff;--ink:#100d33;--mute:#565288;--link:#4a22d6;--card:linear-gradient(135deg,#fbeaff,#e6f8ff);--glass:rgba(244,243,255,.78)}
+:root{--n1:#00c565;--n2:#ff2d55;--n3:#00c565;--bg:#030806;--panel:#0a1711;--panel2:#10251a;--line:#1f4a33;--ink:#f4fff9;--mute:#9fbcad;--green:#006233;--red:#d21034;--link:#6dffb0;--card:linear-gradient(135deg,#1b0f13,#0d1a13);--glass:rgba(3,8,6,.74)}
+:root[data-theme=light]{--bg:#f5f9f6;--panel:#fff;--panel2:#eaf3ed;--line:#cfe0d5;--ink:#0d1611;--mute:#56635b;--link:#0b7a43;--card:linear-gradient(135deg,#fff3f5,#eef8f2);--glass:rgba(245,249,246,.8)}
 body,#msgView,#papio,#mod{background:radial-gradient(90% 55% at 0% 0%,color-mix(in srgb,var(--n1) 24%,transparent),transparent 70%),radial-gradient(80% 50% at 100% 35%,color-mix(in srgb,var(--n3) 13%,transparent),transparent 70%),radial-gradient(90% 55% at 40% 108%,color-mix(in srgb,var(--n2) 20%,transparent),transparent 70%),var(--bg)}
 header{border-bottom:1px solid transparent;border-image:linear-gradient(90deg,transparent,var(--n3),var(--n2),transparent) 1}
-#bMode b{background:linear-gradient(90deg,var(--n3),var(--n1),var(--n2));-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.22em}
+#bMode b{background:linear-gradient(90deg,var(--n3),var(--ink),var(--n2));-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.22em}
 .hello>img{width:72px;height:72px;border-radius:50%;box-shadow:0 0 0 2px var(--n3),0 0 24px var(--n1),0 0 48px color-mix(in srgb,var(--n2) 55%,transparent);animation:halo 4s ease-in-out infinite alternate}
 @keyframes halo{to{box-shadow:0 0 0 2px var(--n2),0 0 34px var(--n2),0 0 70px color-mix(in srgb,var(--n3) 55%,transparent)}}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:420px;margin:18px 0 4px}
-.tiles button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;padding:12px 14px;border-radius:20px 6px 20px 6px;border:1px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,linear-gradient(135deg,var(--n3),var(--n1),var(--n2)) border-box;box-shadow:0 0 18px color-mix(in srgb,var(--n1) 28%,transparent);transition:transform .15s}
+.tiles button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;padding:12px 14px;border-radius:20px 6px 20px 6px;border:1px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,linear-gradient(135deg,var(--n3),var(--ink),var(--n2)) border-box;box-shadow:0 0 18px color-mix(in srgb,var(--n1) 28%,transparent);transition:transform .15s}
 .tiles button:active{transform:scale(.96)}
 .tiles i{font-style:normal;font-size:24px}.tiles b{font-size:15px}.tiles small{font-size:12px;line-height:1.3;color:var(--mute)}
 .jeux button{border-color:var(--line);background:var(--panel)}
-footer .box{border:1px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,linear-gradient(90deg,var(--n3),var(--n1),var(--n2)) border-box;box-shadow:0 0 22px color-mix(in srgb,var(--n1) 35%,transparent)}
+footer .box{border:1px solid transparent;background:linear-gradient(var(--panel),var(--panel)) padding-box,linear-gradient(90deg,var(--n3),var(--ink),var(--n2)) border-box;box-shadow:0 0 22px color-mix(in srgb,var(--n1) 35%,transparent)}
 .send,.tb.run{background:linear-gradient(135deg,var(--n1),var(--n2));border-color:transparent;color:#fff;box-shadow:0 0 16px color-mix(in srgb,var(--n2) 55%,transparent)}
 .send:active{background:var(--n1)}
 .msg.u .bub,.mm.me .b{background:linear-gradient(135deg,var(--n1),color-mix(in srgb,var(--n2) 80%,#000));color:#fff;border:0;border-radius:20px 20px 4px 20px;box-shadow:0 0 16px color-mix(in srgb,var(--n1) 45%,transparent)}
 .mm .b{border-radius:20px 20px 20px 4px}.mm.me .b{border-radius:20px 20px 4px 20px}
 .mm:not(.me) .b{border:1px solid color-mix(in srgb,var(--n3) 45%,transparent)}
 .mm.ai .b{border-color:var(--n2)}
-[data-theme=light] :is(#msgView,#papio,#mod) .bar{background:var(--glass);color:var(--ink);border-bottom:1px solid transparent;border-image:linear-gradient(90deg,var(--n3),var(--n1),var(--n2)) 1}
+[data-theme=light] :is(#msgView,#papio,#mod) .bar{background:var(--glass);color:var(--ink);border-bottom:1px solid transparent;border-image:linear-gradient(90deg,var(--n3),var(--ink),var(--n2)) 1}
 #msgView .bar .ib,#msgView .bar .ib svg,#papio .bar .ib svg,#mod .bar .ib svg{color:var(--ink);stroke:var(--ink)}
 .panel{border-top:1px solid var(--n1);box-shadow:0 -8px 40px color-mix(in srgb,var(--n1) 40%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--n1) 12%,var(--panel)),var(--panel) 45%)}
 .room{margin:4px 0;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 80%,transparent)}
 .room .av2{box-shadow:0 0 12px color-mix(in srgb,var(--n3) 60%,transparent)}
 @media (prefers-reduced-motion:reduce){.hello>img{animation:none}}
+
+/* 3.2 : accueil et menu simples, halo du fennec qui change de couleur */
+.hello>img,:root:not([data-theme=light]) .hello>img{width:112px;height:112px;border-radius:50%;animation:drapeau 6s linear infinite}
+@keyframes drapeau{0%,100%{box-shadow:0 0 0 3px #00c565,0 0 40px #00c565,0 0 80px #00c56555}33%{box-shadow:0 0 0 3px #f4fff9,0 0 40px #f4fff9,0 0 80px #f4fff944}66%{box-shadow:0 0 0 3px #ff2d55,0 0 40px #ff2d55,0 0 80px #ff2d5555}}
+.jeux{margin-top:24px}
+#navMore{grid-column:1/-1}#navMore summary{padding:10px 4px;color:var(--mute);cursor:pointer;font-size:14px}
+@media (prefers-reduced-motion:reduce){.hello>img{animation:none!important}}

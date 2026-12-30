@@ -8,7 +8,7 @@ de:'Überspringen|Weiter|Verstanden|Hier: Nachrichten, Papio (deine Unterlagen),
 it:'Salta|Avanti|Capito|Qui: Messaggi, Papio (i tuoi documenti), voce e indovinelli.|Scrivi qui la tua domanda, MOUNS risponde.|Non vuoi scrivere? Tocca il microfono.|Qui parli con MOUNS a voce alta.|Aggiungi foto o file, o crea un’immagine.|Chat, strumenti e impostazioni sono qui.',
 pt:'Saltar|Seguinte|Entendi|Aqui: Mensagens, Papio (os teus papéis), voz e adivinhas.|Escreve aqui a tua pergunta e o MOUNS responde.|Sem vontade de escrever? Toca no micro.|Aqui falas com o MOUNS em voz alta.|Junta uma foto ou ficheiro, ou cria uma imagem.|Conversas, ferramentas e definições estão aqui.',
 tr:'Geç|İleri|Tamam|Burada: Mesajlar, Papio (belgelerin), ses ve bilmeceler.|Sorunu buraya yaz, MOUNS cevaplasın.|Yazmak istemiyor musun? Mikrofona dokun ve söyle.|Burada MOUNS ile sesli konuşursun.|Fotoğraf veya dosya ekle ya da görsel oluştur.|Sohbetlerin, araçların ve ayarların burada.'};
-const ids=['tuiles','inp','bMic','bVoice','bPlus','bMenu'],$=i=>i==='tuiles'?document.querySelector('.tiles'):document.getElementById(i);
+const ids=['inp','bMic','bVoice','bPlus','bMenu'],$=i=>i==='tuiles'?document.querySelector('.tiles'):document.getElementById(i);
 if(localStorage.getItem('mouns.tour3'))return;
 const box=document.createElement('div');box.id='tour';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.hidden=true;
 box.innerHTML='<div id="beam"></div><div id="spot"></div><div id="tip"><span id="thead" dir="ltr"></span><p></p><div><button id="tskip"></button><div id="tnum" dir="ltr"></div><button id="tnext"></button></div></div>';
@@ -29,5 +29,5 @@ addEventListener('resize',place);addEventListener('keydown',e=>e.key==='Escape'&
 // attend la fin de l'écran d'entrée et que l'accueil soit libre
 const wait=setInterval(()=>{const s=$('splash');if(s&&s.offsetParent!==null&&!s.classList.contains('out')&&getComputedStyle(s).display!=='none')return;
  if(document.querySelector('.sheet.open')||!ids.every(i=>$(i)&&$(i).offsetWidth))return;
- clearInterval(wait);const l=((typeof UIL!=='undefined'&&UIL)||navigator.language).slice(0,2);w=(T[l]||T.en).split('|');setTimeout(()=>step(0),600)},500);
+ clearInterval(wait);const l=((typeof UIL!=='undefined'&&UIL)||navigator.language).slice(0,2);w=(T[l]||TOURPLUS[l]||T.en).split('|');w.splice(3,1);setTimeout(()=>step(0),600)},500);
 })();
