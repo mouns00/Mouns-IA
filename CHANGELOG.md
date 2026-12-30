@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 3.6.0
+
+- Chifoumi : tirage au hasard pour chacun, MOUNS compris, gagnant affiché.
+
 ## 3.5.0
 
 - MOUNS plus ouvert, avec ses avis ; reconnaissance du créateur par code.

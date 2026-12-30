@@ -537,3 +537,7 @@ footer .box{border:1px solid transparent;background:linear-gradient(var(--panel)
 
 #mForm{gap:4px;padding-left:6px;padding-right:6px}#mForm .ib{width:38px;min-width:38px;flex:none}#mForm #mInp{flex:1;min-width:0}
 #navMore>.nav2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+.chi{margin:12px auto;padding:12px 14px;width:min(100%,300px);box-sizing:border-box;border-radius:18px;border:1px solid #00c56566;background:var(--panel);text-align:center;flex:none}
+.chi div{display:flex;justify-content:space-between;align-items:center;padding:4px 10px;border-radius:10px}.chi i{font-style:normal;font-size:24px}
+.chi div.w{background:#00c56533;box-shadow:0 0 12px #00c56566}.chi b{display:block;margin:10px 0 8px}
