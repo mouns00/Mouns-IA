@@ -86,7 +86,7 @@ s.onclick=function(){try{ctx=ctx||new A();ctx.resume().then(function(){if(!playe
   <div class="nav2" id="navTools">
     <button id="bMsg">💬 Messages<i id="msgDot" hidden></i></button>
     <button id="bPapio">📁 Papio</button>
-    <details id="navMore"><summary>Plus d'outils</summary><div class="nav2">
+    <details id="navMore" open><summary>Plus d'outils</summary><div class="nav2">
     <button id="bVie">🧭 Plan de vie</button>
     <button id="bSante">🩺 Santé</button>
     <button id="bAlm">⏰ Alarmes</button>
@@ -95,12 +95,14 @@ s.onclick=function(){try{ctx=ctx||new A();ctx.resume().then(function(){if(!playe
     <button data-mod="travail">💼 Travail</button>
     </div></details>
   </div>
+  <details id="navConv"><summary>💬 Mes conversations</summary>
   <div class="tabs" id="navTabs" role="tablist">
     <button class="tab on" data-v="hist" role="tab" aria-selected="true">Conversations</button>
     <button class="tab" data-v="crea" role="tab" aria-selected="false">Créations</button>
   </div>
   <div id="vHist"><input id="hSearch" type="search" placeholder="Rechercher" aria-label="Rechercher une conversation" style="margin-bottom:8px"><div id="hist"></div></div>
   <div id="vCrea" hidden></div>
+  </details>
   <div class="nav2 foot">
     <button id="bSet">⚙️ Réglages</button>
     <button id="bShare">📤 Partager MOUNS</button>
@@ -176,7 +178,7 @@ s.onclick=function(){try{ctx=ctx||new A();ctx.resume().then(function(){if(!playe
   <p class="hint">Une IA qui tourne dans ton téléphone, sans internet. Environ 2 Go à télécharger une seule fois, en Wi-Fi. Moins forte que le mode en ligne, sans recherche web, images ni vidéos.</p>
   <button class="big ghost" id="bLocal">Télécharger le cerveau hors ligne</button>
   <p class="hint" id="localInfo"></p></div>
-  <p class="hint">MOUNS AI v3.3.0 · © 2026 Mounir Ouali</p>
+  <p class="hint">MOUNS AI v3.4.0 · © 2026 Mounir Ouali</p>
 </div></div>
 
 <div id="callView" hidden><div id="kGrid"></div><video id="kLocal" autoplay playsinline muted></video><div class="cInfo"><img id="kAv" alt="" hidden><b id="kName"></b><span id="kState"></span><em id="kMsg" hidden></em></div><div class="cBtns"><button id="kMic" aria-label="Micro">🎤</button><button id="kSpk" aria-label="Haut-parleur">🔊</button><button id="kCam" aria-label="Caméra">📷</button><button id="kFlip" aria-label="Changer de caméra">🔄</button><button id="kChat" aria-label="Écrire">💬</button><button id="kAi" aria-label="Activer MOUNS dans l'appel"><img src="icon-192.png" alt=""></button><button id="kHang" class="no">Raccrocher</button><button id="kAcc" class="yes">Accepter</button></div></div>
@@ -185,7 +187,7 @@ s.onclick=function(){try{ctx=ctx||new A();ctx.resume().then(function(){if(!playe
   <div id="mBody"></div>
   <button type="button" class="tb" id="mTranche" style="align-self:center;margin:4px" hidden>⚖️ Mouns, tranche !</button>
   <div id="gvBar" hidden><span id="gvTxt"></span><button type="button" class="tb" id="gvStop">Arrêter</button></div>
-  <form id="mForm" hidden><button type="button" class="ib" id="mAtt" aria-label="Envoyer une photo, une vidéo ou un fichier"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="ib" id="mRecX" aria-label="Annuler l'enregistrement" hidden>✕</button><textarea id="mInp" rows="1" placeholder="Message…" aria-label="Message"></textarea><button type="button" class="ib" id="mRec" aria-label="Message vocal"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button type="button" class="ib" id="mVoiceBtn" aria-label="Mode vocal du groupe"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></button><button class="ib send" aria-label="Envoyer"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button><input type="file" id="mFile" multiple hidden></form>
+  <form id="mForm" hidden><button type="button" class="ib" id="mAtt" aria-label="Envoyer une photo, une vidéo ou un fichier"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="ib" id="mJeu" aria-label="Jouer ensemble">🎮</button><button type="button" class="ib" id="mRecX" aria-label="Annuler l'enregistrement" hidden>✕</button><textarea id="mInp" rows="1" placeholder="Message…" aria-label="Message"></textarea><button type="button" class="ib" id="mRec" aria-label="Message vocal"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button type="button" class="ib" id="mVoiceBtn" aria-label="Mode vocal du groupe"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></button><button class="ib send" aria-label="Envoyer"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button><input type="file" id="mFile" multiple hidden></form>
 </div>
 <div id="papio" role="dialog" aria-modal="true" aria-label="Papio">
   <div class="bar"><button class="ib" id="pBack" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b>Papio</b><span class="sub2">tes papiers sous contrôle</span></div>

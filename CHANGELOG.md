@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 3.4.0
+
+- Menu : conversations repliées. Messagerie : jeux et défis entre amis, rappel du chiffrement.
+
 ## 3.3.0
 
 - Papio : nouveau papier en 3 étapes, plus clair.

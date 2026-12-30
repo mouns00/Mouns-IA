@@ -528,3 +528,12 @@ footer .box{border:1px solid transparent;background:linear-gradient(var(--panel)
 #papio .ptab td{border:0;padding:0}#papio .ptab td:first-child{font-size:26px}#papio .ptab td:nth-child(2){flex:1;font-size:16px}
 #papio .ptab td:nth-child(3){color:var(--mute);font-size:13px}#papio .ptab td:nth-child(4)::after{content:' j'}
 #papio .ptab td:last-child{flex-basis:100%;display:flex;justify-content:flex-end;gap:8px}
+
+/* Conversations repliées, jeux entre amis */
+#navConv>summary{padding:14px 4px;cursor:pointer;color:var(--mute);font-weight:600}
+.e2e{margin:8px auto;padding:7px 14px;width:max-content;max-width:92%;border-radius:20px;border:1px solid #00c56566;background:#00c56518;font-size:12.5px;color:var(--ink);text-align:center}
+.jouer{display:block;margin:6px auto 10px;padding:11px 18px;border-radius:22px;border:1px solid var(--line);border-left:3px solid #00c565;background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 0 14px #00c56544}
+#mJeu{font-size:20px}
+
+#mForm{gap:4px;padding-left:6px;padding-right:6px}#mForm .ib{width:38px;min-width:38px;flex:none}#mForm #mInp{flex:1;min-width:0}
+#navMore>.nav2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
