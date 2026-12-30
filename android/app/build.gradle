@@ -3,7 +3,7 @@ android {
   lint { checkReleaseBuilds false }
   namespace 'io.github.mouns00.mouns'
   compileSdk 36
-  defaultConfig { applicationId 'io.github.mouns00.mounsai'; minSdk 24; targetSdk 36; versionCode 10; versionName '1.1.0' }
+  defaultConfig { applicationId 'io.github.mouns00.mounsai'; minSdk 24; targetSdk 36; versionCode 11; versionName '1.1.1' }
   signingConfigs { release { storeFile file(System.getenv('KS')); storePassword System.getenv('KSPW'); keyAlias 'mouns'; keyPassword System.getenv('KSPW') } }
   buildTypes { release { signingConfig signingConfigs.release } }
   compileOptions { sourceCompatibility 17; targetCompatibility 17 }
