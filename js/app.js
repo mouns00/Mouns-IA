@@ -210,7 +210,7 @@ function hello(){
   const h=new Date().getHours(),n=prenom(),salut=h<5?'Encore debout':h<18?'Bonjour':'Bonsoir',r=resume();
   const mot=['Qu’est-ce qu’on fait de beau ?','Une idée, une question, une vanne ?','J’ai les oreilles grandes ouvertes.','Alors, quoi de neuf ?','Raconte-moi tout.'][dayN()%5];
   return `<div class="hello"><img src="icon-192.png" alt=""><h1>${esc(salut)}${n?` <span data-notr>${esc(n)}</span>`:''}</h1><p>${esc(mot)}</p>
-<button type="button" class="day${r.pap?' due':''}" data-o="journee"><i>${r.wx?WIC(r.wx.c):h<6||h>=20?'🌙':'☀️'}</i><div><b>Ma journée</b><small data-notr>${esc(r.ligne.join(' · ')||(r.pap?'':trad('Météo, papiers et infos en un coup d’œil')))}${r.pap?`${r.ligne.length?' · ':''}<em>${esc(trad(nb(r.pap,'papier')+' à renouveler'))}</em>`:''}</small></div>${ic('next')}</button>
+<button type="button" class="day${r.pap?' due':''}" data-o="journee"><i>${r.wx?WIC(r.wx.c,h<7||h>=19):h<6||h>=20?'🌙':'☀️'}</i><div><b>Ma journée</b><small data-notr>${esc(r.ligne.join(' · ')||(r.pap?'':trad('Météo, papiers et infos en un coup d’œil')))}${r.pap?`${r.ligne.length?' · ':''}<em>${esc(trad(nb(r.pap,'papier')+' à renouveler'))}</em>`:''}</small></div>${ic('next')}</button>
 ${fil?`<div class="lst" style="margin-bottom:12px"><button type="button" data-o="encours">${ic('pen')}<span><b>MOUNS répond encore…</b><small data-notr>${esc(fil.title)}</small></span></button></div>`:''}<div class="tiles">${idees().map(tuile).join('')}</div><button type="button" class="autres" data-o="autres">${ic('redo')}<span>Autres idées</span></button></div>`;
 }
 const pret=(t,sel)=>{setMode('chat');inp.value=t;autosize();inp.focus();try{inp.setSelectionRange(t.length,t.length)}catch(e){}};
@@ -668,7 +668,7 @@ async function askFree(a,upd,signal){
 const NOWEB=/(n.ai pas (d.)?acc[eè]s|pas acc[eè]s (à|a) (internet|la m[ée]t[ée]o|des donn[ée]es|aux? (infos|informations|donn[ée]es))|en temps r[ée]el|ne (peux|suis) pas (en mesure de )?(consulter|v[ée]rifier|naviguer|chercher|acc[ée]der|me connecter)|mes (connaissances|donn[ée]es) (s.arr[eê]tent|datent|ne sont pas)|date de (coupure|mise à jour)|don.t have (access|real-time)|no tengo acceso|habe keinen zugriff)/i;
 const json=async(u,ms)=>{const r=await fetchT(u,{},ms||8000);if(!r.ok)throw new Error(r.status);return r.json()};
 const WMO=c=>c===0?'ciel dégagé':c<=2?'éclaircies':c===3?'couvert':c<=48?'brouillard':c<=57?'bruine':c<=67?'pluie':c<=77?'neige':c<=82?'averses':c<=86?'averses de neige':'orages';
-const WIC=c=>c===0?'☀️':c<=2?'🌤️':c===3?'☁️':c<=48?'🌫️':c<=67?'🌧️':c<=77?'❄️':c<=82?'🌦️':c<=86?'🌨️':'⛈️';
+const WIC=(c,nuit)=>nuit&&c<=2?'🌙':c===0?'☀️':c<=2?'🌤️':c===3?'☁️':c<=48?'🌫️':c<=67?'🌧️':c<=77?'❄️':c<=82?'🌦️':c<=86?'🌨️':'⛈️';
 // La ville connue. Jamais « Saint » tout seul : la météo répondait Saint Paul, aux États-Unis.
 const maVille=()=>[S.city,VIE.p.ville,LS.get('sanCity',''),AIG.ville((MEM.map(x=>x.t).join('\n').match(/(?:vit|vis|habite|habites?)\s+(?:à|au|en)\s+[^\n.,;:!?()]+/iu)||[''])[0])].find(v=>v&&!/^(saint|sainte|st|ste|sait)$/i.test(v.trim()))||'';
 // Nom écrit à la va-vite (« st saturnin les avignon ») : le nom entier, puis sans les derniers mots. Chez soi, on préfère le même fuseau que le téléphone.
@@ -690,8 +690,8 @@ async function meteo(v,ask){
   else if(ask&&navigator.geolocation){const p=await new Promise(ok=>navigator.geolocation.getCurrentPosition(x=>ok(x.coords),()=>ok(null),{timeout:8000,maximumAge:36e5}));if(p)c={latitude:p.latitude.toFixed(2),longitude:p.longitude.toFixed(2),name:'Là où tu es'}}
   if(!c)return null;
   let m;try{
-    const w=await json(`https://api.open-meteo.com/v1/forecast?latitude=${c.latitude}&longitude=${c.longitude}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`);
-    m={t:Math.round(w.current.temperature_2m),r:Math.round(w.current.apparent_temperature),v:Math.round(w.current.wind_speed_10m),c:w.current.weather_code,j:w.daily.time.map((d,i)=>({d,c:w.daily.weather_code[i],a:Math.round(w.daily.temperature_2m_min[i]),b:Math.round(w.daily.temperature_2m_max[i]),p:(w.daily.precipitation_probability_max[i]||0)+' %'}))};
+    const w=await json(`https://api.open-meteo.com/v1/forecast?latitude=${c.latitude}&longitude=${c.longitude}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=7`);
+    m={t:Math.round(w.current.temperature_2m),r:Math.round(w.current.apparent_temperature),v:Math.round(w.current.wind_speed_10m),c:w.current.weather_code,n:w.current.is_day===0,j:w.daily.time.map((d,i)=>({d,c:w.daily.weather_code[i],a:Math.round(w.daily.temperature_2m_min[i]),b:Math.round(w.daily.temperature_2m_max[i]),p:(w.daily.precipitation_probability_max[i]||0)+' %'}))};
   }catch(e){m=await metno(c)} // service plein : l'institut météo norvégien prend le relais
   return meteoCache[k]=meteoCache[c.name.toLowerCase()]={at:Date.now(),lieu:c.name,pays:c.country||'',...m};
 }
@@ -701,7 +701,7 @@ async function metno(c){
   for(const x of T){const h=new Date(x.time),d=dayOf(h),i=x.data.instant.details.air_temperature,n1=x.data.next_1_hours,n=n1||x.data.next_6_hours,o=J[d]=J[d]||{d,a:99,b:-99,mm:0,c:0,m:24};
     o.a=Math.min(o.a,i);o.b=Math.max(o.b,i);if(n){o.mm+=n.details.precipitation_amount||0;const e=Math.abs(h.getHours()-13);if(e<o.m){o.m=e;o.c=code(n.summary.symbol_code)}}}
   const f=T[0].data,i=f.instant.details;
-  return{t:Math.round(i.air_temperature),r:Math.round(i.air_temperature),v:Math.round(i.wind_speed*3.6),c:code((f.next_1_hours||f.next_6_hours).summary.symbol_code),j:Object.values(J).slice(0,7).map(o=>({d:o.d,c:o.c,a:Math.round(o.a),b:Math.round(o.b),p:o.mm<.2?'0 mm':(o.mm<10?o.mm.toFixed(1).replace('.',','):Math.round(o.mm))+' mm'}))};
+  return{t:Math.round(i.air_temperature),r:Math.round(i.air_temperature),v:Math.round(i.wind_speed*3.6),c:code((f.next_1_hours||f.next_6_hours).summary.symbol_code),n:/_night/.test((f.next_1_hours||f.next_6_hours).summary.symbol_code),j:Object.values(J).slice(0,7).map(o=>({d:o.d,c:o.c,a:Math.round(o.a),b:Math.round(o.b),p:o.mm<.2?'0 mm':(o.mm<10?o.mm.toFixed(1).replace('.',','):Math.round(o.mm))+' mm'}))};
 }
 const jourNom=(d,i)=>i===0?"aujourd'hui":i===1?'demain':new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric'});
 const meteoTxt=m=>`\n\nMÉTÉO EN DIRECT (vraie, à l'instant) pour ${m.lieu}${m.pays?', '+m.pays:''} : maintenant ${m.t} °C (ressenti ${m.r}), ${WMO(m.c)}, vent ${m.v} km/h. ${m.j.map((x,i)=>`${jourNom(x.d,i)} : ${WMO(x.c)}, ${x.a} à ${x.b} °C, pluie ${x.p}`).join(' ; ')}. L'appli affiche déjà ces chiffres : réponds à la question en une ou deux phrases, avec un conseil utile.`;
@@ -709,7 +709,7 @@ const meteoTxt=m=>`\n\nMÉTÉO EN DIRECT (vraie, à l'instant) pour ${m.lieu}${m
 function meteoPhrase(m,t){const x=AIG.net(t),J=['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];let i=/apres[- ]demain/.test(x)?2:/demain/.test(x)?1:0;const k=J.findIndex(j=>x.includes(j));if(k>=0)i=(k-new Date().getDay()+7)%7;const d=m.j[i]||m.j[0];
   const jr=i<2?trad(i?'Demain':"Aujourd'hui"):new Date(d.d+'T12:00:00').toLocaleDateString(UIL,{weekday:'long',day:'numeric'}).replace(/^./,x=>x.toUpperCase());
   return avec('{} à {} : {}, de {} à {} °C, pluie : {}.',jr,m.lieu,trad(WMO(d.c)),d.a,d.b,d.p)+' '+trad((/%/.test(d.p)?parseInt(d.p)>=50:parseFloat(d.p)>=1)||d.c>=51?'Prends un parapluie ☔':d.b<=8?'Couvre-toi bien 🧣':d.b>=30?'Pense à boire 🥤':'Rien de méchant 👌')}
-const meteoCarte=m=>`<div class="wx"><div class="wxn"><i>${WIC(m.c)}</i><div><b>${m.t}°</b><span>${esc(m.lieu)}</span></div><small>Ressenti ${m.r}°<br>Vent ${m.v} km/h</small></div><div class="wxj" data-notr>${m.j.slice(0,5).map((x,i)=>`<div><span>${esc(new Date(x.d+'T12:00:00').toLocaleDateString(UIL,{weekday:'short'}).replace('.',''))}</span><i>${WIC(x.c)}</i><b>${x.b}°</b><small>${x.a}°</small><em>${x.p}</em></div>`).join('')}</div></div>`;
+const meteoCarte=m=>`<div class="wx"><div class="wxn"><i>${WIC(m.c,m.n)}</i><div><b>${m.t}°</b><span>${esc(m.lieu)}</span></div><small>Ressenti ${m.r}°<br>Vent ${m.v} km/h</small></div><div class="wxj" data-notr>${m.j.slice(0,5).map((x,i)=>`<div><span>${esc(new Date(x.d+'T12:00:00').toLocaleDateString(UIL,{weekday:'short'}).replace('.',''))}</span><i>${WIC(x.c)}</i><b>${x.b}°</b><small>${x.a}°</small><em>${x.p}</em></div>`).join('')}</div></div>`;
 const actus=async q=>((await json(PUSH+'/news?q='+encodeURIComponent(q),8000)).items||[]).filter(z=>z.titre&&/^https?:/.test(z.url)).slice(0,6);
 const sujetActu=t=>AIG.net(t).replace(/\b(donne|dis|montre|fais|moi|nous|les?|la|des?|du|d'|actualites?|actus?|news|infos?|informations?|du jour|aujourd'hui|en ce moment|quoi de neuf|sur|dans|en|au|aux|resume|stp|svp|que se passe[- ]t[- ]il|s'il te plait|mouns|quelles?|sont|est|dernieres?|nouvelles?)\b/g,' ').replace(/[?!.,']/g,' ').replace(/(^|\s)[a-z](?=\s|$)/g,' ').replace(/\s+/g,' ').trim();
 // Sans recherche web disponible : Wikipédia et la presse, plutôt qu'une réponse inventée.

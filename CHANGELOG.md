@@ -1,5 +1,9 @@
 # Journal des versions de MOUNS
 
+## 4.0.3
+
+- Météo : une lune, et plus un soleil, quand le ciel est dégagé la nuit.
+
 ## 4.0.2
 
 - Météo : « Saint saturnin » écrit avec une minuscule n'est plus lu « Saint » (qui affichait Saint Paul, aux États-Unis). Les noms de villes écrits vite (« st », sans traits d'union) sont compris, et la ville de chez toi est d'abord cherchée près de toi.
