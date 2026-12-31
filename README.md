@@ -1,32 +1,47 @@
 # MOUNS
 
-L’intelligence artificielle de Mouns, avec son petit tigre aux couleurs de l’Algérie.
+L’intelligence artificielle de Mouns, avec son fennec aux couleurs de l’Algérie.
 
-Appli web installable sur téléphone : discussion, recherche web avec sources, lecture de photos et documents, images, vidéos, applis et jeux, mode vocal et mode hors ligne.
+Appli web installable sur téléphone (et ouverte par l’appli Android) : discussion avec recherche web et sources, photos et documents lus, images, applis et jeux, mode vocal, messagerie chiffrée avec appels, et outils du quotidien (papiers, argent, alarmes, démarches, santé).
 
 © 2026 Mounir Ouali. Tous droits réservés.
 
 ## Développement
 
-- `gh-pages` : production, servie sur https://mouns00.github.io/Mouns-IA/
-- `dev` : travail en cours, publié pour essai sur https://mouns00.github.io/Mouns-IA/beta/
-- `main` : sources validées ; `stable-v2.1` : version de secours.
-- Tests : `python tests/run_tests.py` (Playwright, aucune vraie clé). Historique : `CHANGELOG.md`.
+- `gh-pages` : production, servie sur https://mouns00.github.io/Mouns-IA/ ; un envoi sur cette branche met à jour le site, et le serveur si `serveur/` a changé.
+- `beta/` : version d’essai sur https://mouns00.github.io/Mouns-IA/beta/ ; `stable-v3.11.1` : version de secours.
+- Tests, sans clé ni appel réseau : `node tests/aiguillage.test.js` et `node tests/serveur.test.mjs`. Historique : `CHANGELOG.md`.
 
-## Données envoyées aux services tiers
+| Fichier | Rôle |
+|---|---|
+| `index.html`, `css/mouns.css` | Écrans et apparence |
+| `js/app.js` | Toute l’appli |
+| `js/aiguillage.js` | Comprend la demande : météo, actualité, recherche, image, alarme… |
+| `js/jeux.js`, `js/devi.js` | Questions des jeux et devinettes |
+| `js/langues/` | Interface traduite (en, ar, es, de, it, pt, tr) ; les autres langues sont traduites par l’IA à la première ouverture |
+| `js/tour.js`, `js/compte.js` | Visite de la première ouverture ; compte Google facultatif |
+| `sw.js` | Hors ligne, notifications, rappels |
+| `serveur/mouns-push.js` | Serveur : IA, dictée, recherche, lecture de pages, notifications, alarmes, appels, signalements |
 
-MOUNS n'a pas de base de données : conversations, mémoire, Papio et budget restent dans le téléphone (stockage du navigateur). Ne partent que les données nécessaires à chaque demande :
+Après un changement de l’appli, augmenter le numéro du cache dans `sw.js`.
+
+## Données envoyées aux services
+
+Conversations, mémoire, papiers, dépenses et rendez-vous restent dans le téléphone. Ne part que ce qu’il faut pour répondre :
 
 | Service | Quand | Ce qui part |
 |---|---|---|
-| Serveur MOUNS (Cloudflare Worker, `mouns.tupacshadow01.workers.dev`) | Cerveau Génie, images, voix naturelle (par défaut) | Le message et l'historique de la conversation, la demande d'image, le texte à lire. Relayé à Pollinations avec la clé de Mouns ; l'adresse IP sert seulement à limiter à 30 demandes par minute ; le code du serveur n'enregistre rien. |
-| Pollinations (`gen.`, `text.`, `image.pollinations.ai`) | Génie, mode Gratuit, images, voix | Mêmes données (via le serveur MOUNS, ou directement si le compte personnel est branché ou en secours). |
-| Google Gemini | Cerveau Google (clé de l'utilisateur) | Messages, photos et documents joints. |
-| Groq | Cerveau Turbo (clé de l'utilisateur) | Messages. |
-| OpenStreetMap Nominatim, Wikipédia, Open-Meteo, GDELT, r.jina.ai | Recherches automatiques | Les mots recherchés, le nom d'un lieu ou l'adresse d'une page à lire. |
-| Wikipédia, Wikimedia Commons, Openverse | Vraies photos (personne, lieu, objet réel) | Le nom du sujet cherché. Les photos affichées sont libres de droits, avec auteur et licence. Le lien Google Images ne s'ouvre que si l'utilisateur le touche. |
-| Relais Nostr (`relay.damus.io`, `nos.lol`, `relay.primal.net`) | Messagerie | Messages chiffrés de bout en bout (NIP-17) ; les relais ne peuvent pas les lire. |
-| Blossom `nostr.download` | Photos, vidéos, fichiers et vocaux de la messagerie | Fichiers chiffrés dans le téléphone (AES-GCM) avant l'envoi. |
-| jsDelivr, Google Fonts, Hugging Face | Chargement de l'appli et du cerveau hors ligne | Rien de personnel : simples téléchargements de fichiers. |
+| Serveurs MOUNS (Cloudflare Workers `mouns-push`, `mouns-turbo`, `mouns`) | Presque chaque demande | La demande, relayée aux services ci-dessous avec les clés de Mouns. L’adresse IP sert seulement à limiter le nombre de demandes. |
+| Groq, puis Cloudflare AI, Mistral ou Pollinations en secours | Réponses, dictée, lecture de photos | La conversation en cours, la photo ou l’enregistrement. |
+| Pollinations | Images, voix naturelle | La description de l’image, le texte à lire. |
+| Google Gemini, Groq ou Pollinations en direct | Seulement si l’utilisateur met sa propre clé | Messages, photos et documents. |
+| Tavily, DuckDuckGo, Bing, Google Actualités, Wikipédia, r.jina.ai | Recherche web et actualité | Les mots cherchés ou l’adresse de la page à lire. |
+| Open-Meteo, MET Norway | Météo | La ville ou la position arrondie. |
+| Wikimedia Commons, Openverse | Vraies photos | Le sujet cherché. |
+| Relais Nostr (`relay.damus.io`, `nos.lol`, `relay.primal.net`) | Messagerie | Messages chiffrés de bout en bout (NIP-17). |
+| `nostr.download` | Photos et fichiers de la messagerie | Fichiers chiffrés dans le téléphone avant l’envoi. |
+| Metered, Google Firebase | Appels et notifications | Flux chiffré des appels ; jeton de l’appareil. |
+| Supabase | Compte Google, facultatif | Adresse e-mail et état de l’abonnement. |
+| jsDelivr | Lecture des PDF et du texte des photos | Rien : téléchargement de pdf.js et Tesseract. |
 
-Aucune clé secrète n'est dans le code public : la clé Pollinations du serveur est rangée dans Cloudflare (secret `POLLEN_KEY`), et les clés personnelles restent dans le téléphone de l'utilisateur.
+Gardés sur `mouns-push` : le jeton de notification (60 jours), l’heure et le numéro des rappels et alarmes jusqu’à leur envoi, et les signalements (6 mois). Aucune clé secrète n’est dans le code public : elles sont dans GitHub et Cloudflare.

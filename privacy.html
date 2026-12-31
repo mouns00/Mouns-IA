@@ -12,7 +12,7 @@ a{color:#0b6b3a}
 </head>
 <body>
 <h1>Politique de confidentialité — MOUNS AI</h1>
-<p>Dernière mise à jour : 10 décembre 2026</p>
+<p>Dernière mise à jour : 31 décembre 2026</p>
 
 <p>Cette politique explique quelles données l'application MOUNS AI (identifiant <code>io.github.mouns00.mouns</code>, site <a href="https://mouns00.github.io/Mouns-IA/">mouns00.github.io/Mouns-IA</a>) utilise, pourquoi, et avec qui elles sont partagées.</p>
 
@@ -21,16 +21,18 @@ a{color:#0b6b3a}
 Contact : <a href="mailto:mounir.ouali.1987@gmail.com">mounir.ouali.1987@gmail.com</a></p>
 
 <h2>2. Données gardées sur votre téléphone</h2>
-<p>Vos conversations avec MOUNS, vos contacts de messagerie, vos rappels, alarmes, documents, réglages et les informations que vous saisissez dans les modules (Plan de vie, Santé, dépenses…) sont enregistrés <strong>uniquement sur votre appareil</strong>. Nous n'avons pas de base de données qui les stocke. Désinstaller l'appli ou effacer ses données les supprime.</p>
+<p>Vos conversations avec MOUNS, vos contacts de messagerie, vos rappels, alarmes, documents, réglages et les informations que vous saisissez dans les modules (Plan de vie, Santé, dépenses…) sont enregistrés <strong>uniquement sur votre appareil</strong>. Nous n'en gardons aucune copie. Désinstaller l'appli ou effacer ses données les supprime.</p>
 
 <h2>3. Données envoyées pour faire fonctionner l'appli</h2>
 <ul>
-<li><strong>Questions à l'IA</strong> : le texte, les images ou fichiers que vous envoyez à MOUNS passent par nos relais (Cloudflare) vers des services d'intelligence artificielle (Groq, Pollinations) pour produire la réponse, les images ou la voix. Ils ne servent pas à la publicité.</li>
-<li><strong>Recherche et infos en direct</strong> : pour répondre, MOUNS peut envoyer votre recherche à DuckDuckGo, Wikipédia, Jina (lecture de pages web) et Open-Meteo (météo).</li>
-<li><strong>Position</strong> : seulement si vous l'autorisez, pour la météo ou trouver des soignants et services proches (OpenStreetMap). Elle n'est pas conservée par nous.</li>
-<li><strong>Messagerie</strong> : les messages sont chiffrés de bout en bout et transitent par des relais publics Nostr (nos.lol, relay.damus.io, relay.primal.net). Les relais ne peuvent pas lire leur contenu.</li>
+<li><strong>Questions à l'IA</strong> : le texte, les images ou fichiers que vous envoyez à MOUNS passent par nos relais (Cloudflare) vers des services d'intelligence artificielle (Groq, Cloudflare, Mistral, Pollinations) pour produire la réponse, les images ou la voix. Si vous ajoutez votre propre clé (Google, Groq, Pollinations), vos demandes partent directement vers ce service. Ils ne servent pas à la publicité.</li>
+<li><strong>Recherche et infos en direct</strong> : pour répondre, MOUNS peut envoyer les mots cherchés à Tavily, DuckDuckGo, Bing, Google Actualités, Wikipédia, Wikimedia Commons, Openverse, et lire une page web dont vous donnez l'adresse (notre serveur ou Jina), et la ville ou la position arrondie à Open-Meteo et MET Norway (météo).</li>
+<li><strong>Position</strong> : seulement si vous l'autorisez, pour la météo. Elle n'est pas conservée par nous.</li>
+<li><strong>Messagerie</strong> : les messages sont chiffrés de bout en bout et transitent par des relais publics Nostr (nos.lol, relay.damus.io, relay.primal.net). Les photos, vocaux et fichiers sont chiffrés sur votre téléphone, puis déposés sur nostr.download. Ni les relais ni nous ne pouvons lire leur contenu.</li>
 <li><strong>Appels vocaux et vidéo</strong> : chiffrés, en direct entre les appareils ; si le réseau l'exige, ils passent par un relais Metered qui ne peut pas les écouter.</li>
-<li><strong>Notifications</strong> : notre serveur de notifications (Cloudflare) garde le jeton technique de votre appareil pour vous prévenir d'un message, d'un appel ou d'un rappel.</li>
+<li><strong>Notifications</strong> : notre serveur de notifications (Cloudflare) garde le jeton technique de votre appareil (60 jours sans utilisation) pour vous prévenir d'un message, d'un appel ou d'un rappel. Pour un rappel ou une alarme, il connaît seulement l'heure et un numéro : le texte reste sur votre téléphone.</li>
+<li><strong>Signalements</strong> : si vous signalez une réponse de MOUNS ou un utilisateur, la raison et le texte signalé sont envoyés à l'éditeur et gardés 6 mois.</li>
+<li><strong>Compte Google (facultatif)</strong> : si vous vous connectez, votre adresse e-mail et l'état de votre abonnement sont gardés chez Supabase. MOUNS marche sans compte.</li>
 <li><strong>Micro, caméra, photos et fichiers</strong> : utilisés uniquement quand vous lancez vous-même un appel, une dictée ou un envoi.</li>
 </ul>
 

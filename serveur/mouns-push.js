@@ -7,7 +7,7 @@
 const OK_ORIGINS = ['https://mouns00.github.io'];
 const RL = new Map(), ICE = {}; // ICE : identifiants du relais d'appel gardés 1 h (ils valent 24 h) // anti-spam des notifications, en mémoire (aucune écriture KV : le quota gratuit est de 1000 par jour)
 // Limite par personne (adresse IP) et par minute, pour que personne ne vide le quota Groq gratuit des autres. En mémoire : aucune écriture KV.
-const LIMITES = { '/rappels': 20, '/alarme': 30, '/test': 6, '/chat': 30, '/vision': 10, '/transcribe': 6, '/stt': 40 }, COMPTE = new Map();
+const LIMITES = { '/rappels': 20, '/alarme': 30, '/test': 6, '/chat': 30, '/vision': 10, '/transcribe': 6, '/stt': 40, '/signaler': 5, '/signalements': 10, '/lire': 15 }, COMPTE = new Map();
 function tropDeDemandes(ip, path) {
   const max = LIMITES[path]; if (!max) return false;
   const k = path + ip, m = Math.floor(Date.now() / 60e3), c = COMPTE.get(k);
@@ -20,6 +20,8 @@ const b64u = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,
 const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
 const cat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
 const te = new TextEncoder();
+// Empreinte du code créateur (la même que dans js/app.js) : seul Mouns peut lire les signalements.
+const CREA_H = 'b21931b8a8e3efe0a051b6fb7875d01b474b819fe26730d587403ce716a8aad6';
 const hmac = async (k, d) => new Uint8Array(await crypto.subtle.sign('HMAC', await crypto.subtle.importKey('raw', k, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']), d));
 
 async function vapid(env) {
@@ -74,6 +76,16 @@ async function fcm(env, token, data) {
 }
 
 const unx = t => t.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).trim();
+// Page web → titre et texte lisible, sans menus ni scripts.
+const ENT = { nbsp: ' ', eacute: 'é', egrave: 'è', ecirc: 'ê', agrave: 'à', acirc: 'â', ccedil: 'ç', ocirc: 'ô', ucirc: 'û', ugrave: 'ù', icirc: 'î', oelig: 'œ', rsquo: '’', lsquo: '‘', laquo: '«', raquo: '»', hellip: '…', ndash: '–', mdash: '—', euro: '€', deg: '°' };
+function lisible(h) {
+  const net = t => unx(t.replace(/&([a-z]+);/gi, (x, n) => ENT[n] ?? x).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))).replace(/[ \t\u00a0]+/g, ' ');
+  const titre = net((h.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').replace(/\s+/g, ' ').trim();
+  h = h.replace(/<(script|style|noscript|svg|nav|footer|header|aside|form|iframe|template)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ');
+  const m = h.match(/<(article|main)\b[\s\S]*<\/\1>/i); if (m && m[0].length > 1500) h = m[0];
+  const t1 = h.search(/<h1\b/i); if (t1 > 0 && h.length - t1 > 1500) h = h.slice(t1); // le texte commence au grand titre
+  return { titre, texte: net(h.replace(/<(h[1-6]|li|p|br|tr|div|section|dt|dd)\b[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ')).replace(/ ?: titleContent/g, '').replace(/ *\n[ \n]*/g, '\n').trim().slice(0, 9000) };
+}
 async function veille(env) {
   const parts = await Promise.all(Object.entries(FEEDS).map(async ([cat, q]) => {
     const r = await fetch('https://news.google.com/rss' + q + (q.includes('?') ? '&' : '?') + 'hl=fr&gl=FR&ceid=FR:fr').catch(() => null);
@@ -166,9 +178,9 @@ export default {
       if (path === '/stt') {
         // Transcrit une phrase dite pendant un appel (pour « Mouns, … »). L'audio n'est pas gardé.
         if (!env.GROQ_KEY) return out({ err: 'pas de clé' }, 501);
-        const f = (await req.formData()).get('file');
+        const fd = await req.formData(), f = fd.get('file'), lang = /^[a-z]{2}$/.test(fd.get('lang') || '') ? fd.get('lang') : 'fr';
         if (!f || f.size > 2e6) return out({ err: 'audio invalide' }, 400);
-        const g = new FormData(); g.append('file', f, 'voix.webm'); g.append('model', 'whisper-large-v3-turbo'); g.append('language', 'fr'); g.append('prompt', 'Mouns, MOUNS.'); g.append('response_format', 'json');
+        const g = new FormData(); g.append('file', f, 'voix.webm'); g.append('model', 'whisper-large-v3-turbo'); g.append('language', lang); g.append('prompt', 'Mouns, MOUNS.'); g.append('response_format', 'json');
         const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY }, body: g });
         const j = await r.json().catch(() => ({}));
         return out({ text: j.text || '' }, r.ok ? 200 : 502);
@@ -219,15 +231,19 @@ export default {
         if (items.length) return out({ items: items.slice(0, 8), src: 'ddg' });
         const b = await get('https://www.bing.com/search?format=rss&setlang=fr-FR&cc=FR&count=15&q=' + encodeURIComponent(q));
         items = [...b.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(m => { const g = t => strip((m[1].match(new RegExp('<' + t + '>([\\s\\S]*?)</' + t + '>')) || [])[1]); return { titre: g('title'), url: g('link'), extrait: g('description') }; }).filter(i => i.titre && /^https?:/.test(i.url) && fits(i)).sort((a, c) => score(c) - score(a));
-        if (!items.length && env.GROQ_KEY) {
-          // DuckDuckGo et Bing ne répondent pas au serveur : recherche intégrée de Groq (clé gratuite déjà en place).
-          const t = await get('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', ms: 15000, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + env.GROQ_KEY }, body: JSON.stringify({ model: 'openai/gpt-oss-20b', reasoning_effort: 'low', max_completion_tokens: 1500, tool_choice: 'required', tools: [{ type: 'browser_search' }], messages: [{ role: 'user', content: 'Cherche sur le web puis donne les faits trouvés, en français, sans rien inventer : ' + q }] }) });
-          try {
-            const m = JSON.parse(t).choices[0].message, u = JSON.stringify(m.executed_tools || []).match(/https?:\/\/[^\s"\\)\]】]+/);
-            if (m.content) return out({ items: [{ titre: q, url: u ? u[0] : 'https://duckduckgo.com/?q=' + encodeURIComponent(q), extrait: String(m.content).slice(0, 3000) }], src: 'groq' });
-          } catch (e) {}
-        }
         return out({ items: items.slice(0, 8), src: 'bing', dbg });
+      }
+      if (path === '/lire') {
+        // Lit une page pour MOUNS (« résume ce lien », fiche officielle).
+        let u; try { u = new URL(new URL(req.url).searchParams.get('u') || ''); } catch (e) {}
+        if (!u || !/^https?:$/.test(u.protocol) || !/\.[a-z]{2,}$/i.test(u.hostname)) return out({ err: 'adresse invalide' }, 400);
+        const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 8000);
+        try {
+          const r = await fetch(u.href, { headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0 Mobile Safari/537.36', 'Accept-Language': 'fr-FR,fr;q=0.9,en;q=0.6' }, signal: ac.signal }), type = r.headers.get('content-type') || '';
+          if (!r.ok || !/html|text\/plain/.test(type)) return out({ err: 'page illisible', status: r.status }, 502);
+          let cs = (type.match(/charset=["']?([\w-]+)/i) || [])[1] || 'utf-8', dec; try { dec = new TextDecoder(cs); } catch (e) { dec = new TextDecoder(); }
+          return out(lisible(dec.decode((await r.arrayBuffer()).slice(0, 6e5))));
+        } catch (e) { return out({ err: 'page illisible' }, 502); } finally { clearTimeout(tm); }
       }
       const x = await req.json();
       if (path === '/chat') {
@@ -237,7 +253,7 @@ export default {
         for (const k of ['tools', 'tool_choice', 'stream', 'reasoning_effort', 'reasoning_format', 'temperature', 'seed']) if (x[k] !== undefined) body[k] = x[k];
         let r = env.GROQ_KEY ? await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { Authorization: 'Bearer ' + env.GROQ_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) : null;
         // Groq saturé (quota gratuit) : relais Mistral gratuit (clé MISTRAL_KEY), pour que MOUNS réponde toujours.
-        if ((!r || r.status === 429 || r.status >= 500) && env.MISTRAL_KEY) {
+        if ((!r || r.status === 413 || r.status === 429 || r.status >= 500) && env.MISTRAL_KEY) {
           const id9 = i => (String(i || '').replace(/[^a-zA-Z0-9]/g, '') + '000000000').slice(-9);
           const mb = { messages: body.messages.map(m => ({ role: m.role, content: m.content ?? '', ...(m.tool_calls ? { tool_calls: m.tool_calls.map(c => ({ ...c, id: id9(c.id) })) } : {}), ...(m.tool_call_id ? { tool_call_id: id9(m.tool_call_id) } : {}) })), max_tokens: body.max_tokens };
           for (const k of ['tools', 'tool_choice', 'stream', 'temperature']) if (body[k] !== undefined) mb[k] = body[k];
@@ -249,7 +265,7 @@ export default {
         // Dernier secours : l'IA gratuite de Cloudflare (10 000 neurones par jour), sans clé. Pas pour les recherches avec outils.
         if ((!r || r.status === 413 || r.status === 429 || r.status >= 500) && env.AI && !x.tools) {
           try {
-            const o = await env.AI.run('@cf/openai/gpt-oss-120b', { messages: body.messages.map(m => ({ role: m.role, content: String(m.content || '') })), max_tokens: Math.min(body.max_tokens, 2000) });
+            const o = await env.AI.run('@cf/openai/gpt-oss-120b', { messages: body.messages.map(m => ({ role: m.role, content: String(m.content || '') })), max_tokens: body.max_tokens });
             const text = o.response || o.choices?.[0]?.message?.content || [].concat(o.output || []).filter(i => i.type === 'message').flatMap(i => i.content || []).map(c => c.text || '').join('');
             if (text) {
               const model = 'gpt-oss-120b · secours';
@@ -277,7 +293,26 @@ export default {
           if (r.ok) return out({ text: ((j.choices || [])[0] || {}).message?.content || '' });
           last = model + ' : ' + ((j.error || {}).message || String(r.status));
         }
+        // Groq saturé : la vision gratuite de Cloudflare prend le relais.
+        if (env.AI) try {
+          const o = await env.AI.run('@cf/meta/llama-4-scout-17b-16e-instruct', { messages: [{ role: 'user', content }], max_tokens: 1500 });
+          const t = o.response ?? ((o.choices || [])[0] || {}).message?.content;
+          if (t) return out({ text: typeof t === 'string' ? t : JSON.stringify(t), secours: 1 });
+        } catch (e) { last += ' ; secours : ' + e.message; }
         return out({ err: last, tried: cand }, 502);
+      }
+      if (path === '/signaler') {
+        // Contenu choquant ou utilisateur signalé depuis l'appli. Gardé 6 mois, lu par Mouns seulement.
+        const t = Date.now(), r = { t, type: String(x.type || '').slice(0, 40), raison: String(x.raison || '').slice(0, 300), txt: String(x.txt || '').slice(0, 3000) };
+        if (!r.txt) return out({ err: 'vide' }, 400);
+        await env.KV.put('rep:' + (1e13 - t) + Math.random().toString(36).slice(2, 6), JSON.stringify(r), { expirationTtl: 180 * 86400 }); // clé inversée : les plus récents d'abord
+        return out({ ok: 1 });
+      }
+      if (path === '/signalements') {
+        const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', te.encode(String(x.code || ''))))].map(b => b.toString(16).padStart(2, '0')).join('');
+        if (h !== (env.CREA_H || CREA_H)) return out({ err: 'refusé' }, 403);
+        const k = (await env.KV.list({ prefix: 'rep:', limit: 50 })).keys;
+        return out({ l: (await Promise.all(k.map(e => env.KV.get(e.name, 'json')))).filter(Boolean) });
       }
       if (path === '/alarme' || path === '/test') {
         if (!x.sub || !/^https:\/\//.test(x.sub.endpoint || '') || !x.sub.keys) return out({ err: 'invalide' }, 400);

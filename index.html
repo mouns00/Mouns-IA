@@ -5,16 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="theme-color" content="#030806">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="description" content="MOUNS AI — Une IA. Plusieurs intelligences. Des résultats concrets.">
+<meta name="description" content="MOUNS : ton IA, ta messagerie chiffrée et tes papiers dans une seule appli gratuite.">
 <title>MOUNS AI</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>try{const s=JSON.parse(localStorage.getItem('mouns.settings')||'{}');document.documentElement.dataset.theme=s.theme==='light'||s.theme==='dark'?s.theme:matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}catch(e){}</script>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
-<link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/neon.css">
+<link rel="stylesheet" href="css/mouns.css">
 </head>
 <body>
 <div id="splash" aria-label="MOUNS AI, touche pour entrer"><div class="spf"></div><i class="spb b1"><svg viewBox="0 0 60 200"><path d="M38 0 8 92h22L14 200l40-120H32L48 0z"/></svg></i><i class="spb b2"><svg viewBox="0 0 60 200"><path d="M38 0 8 92h22L14 200l40-120H32L48 0z"/></svg></i><i class="spb b3"><svg viewBox="0 0 60 200"><path d="M38 0 8 92h22L14 200l40-120H32L48 0z"/></svg></i><i class="spb b4"><svg viewBox="0 0 60 200"><path d="M38 0 8 92h22L14 200l40-120H32L48 0z"/></svg></i><img src="icon-512.png" alt=""><b>MOUNS <span>AI</span></b><small>Touche pour entrer</small></div>
@@ -40,18 +37,18 @@
 @keyframes spShake{0%,100%{transform:none}20%{transform:translate(-8px,4px)}40%{transform:translate(7px,-5px)}60%{transform:translate(-5px,3px)}80%{transform:translate(4px,-2px)}}
 @media (prefers-reduced-motion:reduce){#splash *,#splash{animation:none!important}}
 </style>
-<script>(function(){var s=document.getElementById('splash'),d=0,played=0,A=window.AudioContext||window.webkitAudioContext,ctx;
+<script>(function(){var s=document.getElementById('splash');if(/[?&](room|open|decline|accept)=/.test(location.search)||/^#(ami|access_token)=/.test(location.hash)){s.remove();return}var d=0,played=0,A=window.AudioContext||window.webkitAudioContext,ctx;
 function boom(t0,vol){var sr=ctx.sampleRate,n=sr*2,buf=ctx.createBuffer(1,n,sr),x=buf.getChannelData(0);for(var i=0;i<n;i++)x[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
 var src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=buf;f.type='lowpass';f.frequency.setValueAtTime(2500,t0);f.frequency.exponentialRampToValueAtTime(120,t0+1.6);
 g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+.02);g.gain.exponentialRampToValueAtTime(.001,t0+1.9);src.connect(f).connect(g).connect(ctx.destination);src.start(t0);
 var o=ctx.createOscillator(),og=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(70,t0);o.frequency.exponentialRampToValueAtTime(35,t0+1.2);og.gain.setValueAtTime(vol*.8,t0);og.gain.exponentialRampToValueAtTime(.001,t0+1.3);o.connect(og).connect(ctx.destination);o.start(t0);o.stop(t0+1.4)}
 function thunder(full){if(played||!A)return;try{ctx=ctx||new A();ctx.resume();if(ctx.state!=='running'&&!full)return;played=1;var t=ctx.currentTime+.05;boom(t,.9);if(full)boom(t+1,.6)}catch(e){}}
 function end(){if(d)return;d=1;s.classList.add('out');setTimeout(function(){s.remove()},400)}
-s.onclick=function(){try{ctx=ctx||new A();ctx.resume().then(function(){if(!played){played=1;boom(ctx.currentTime+.02,.8)}})}catch(e){}end()};try{ctx=new A();ctx.resume().then(function(){if(ctx.state==='running')setTimeout(function(){thunder(1)},300)})}catch(e){}setTimeout(end,2800)})()</script>
+s.onclick=function(){try{ctx=ctx||new A();ctx.resume().then(function(){if(!played){played=1;boom(ctx.currentTime+.02,.8)}})}catch(e){}end()};try{ctx=new A();ctx.resume().then(function(){if(ctx.state==='running')setTimeout(function(){thunder(1)},300)})}catch(e){}setTimeout(end,1900)})()</script>
 <header>
-  <button class="ib" id="bMenu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg><i id="menuDot" hidden></i></button>
-  <button class="pill" id="bMode" aria-label="MOUNS"><b>MOUNS</b><span id="modeTxt" hidden></span><span id="betaTag" hidden>BÊTA</span></button>
-  <button class="ib" id="bNew2" aria-label="Nouvelle conversation"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+  <button class="ib" id="bMenu" aria-label="Mes conversations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+  <button class="mark" id="bMode" aria-label="Accueil"><b data-notr>MOUNS</b><span id="betaTag" hidden data-notr>BÊTA</span></button>
+  <button class="ib" id="bNew2" aria-label="Nouvelle conversation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.500 3.500a2.100 2.100 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
 </header>
 <div id="status" role="status" hidden></div>
 <main id="scroller"><div id="chat" aria-live="polite"></div></main>
@@ -62,107 +59,94 @@ s.onclick=function(){try{ctx=ctx||new A();ctx.resume().then(function(){if(!playe
   <div id="files"></div>
   <div class="box">
     <button class="ib" id="bPlus" aria-label="Ajouter : photo, image, appli, vidéo"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
-    <textarea id="inp" rows="1" placeholder="Demande-moi n'importe quoi…" aria-label="Message"></textarea>
+    <textarea id="inp" rows="1" placeholder="Demande à MOUNS…" aria-label="Message"></textarea>
     <button class="ib" id="bMic" aria-label="Dicter"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button class="ib send" id="bVoice" aria-label="Mode vocal"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></button>
     <button class="ib send" id="bSend" aria-label="Envoyer" hidden></button>
   </div>
-  <input type="file" id="fileIn" accept="image/*,audio/*,video/*,application/pdf,text/*,.md,.csv,.json" multiple hidden>
+  <input type="file" id="fileIn" accept="image/*,audio/*,video/*,application/pdf,text/*,.md,.csv,.json,.docx,.xlsx,.pptx" multiple hidden>
   <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
 </div></footer>
+<nav id="dock" aria-label="Navigation">
+  <button data-go="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3c-.6 4 0 7.500 2 10.200 1.400 2 3.400 4.300 6 7.300 2.600-3 4.600-5.300 6-7.300 2-2.700 2.600-6.200 2-10.200l-4.700 4.400a9 9 0 0 0-6.600 0zM9 12.300l1.600 1M15 12.300l-1.600 1"/></svg><span data-notr>MOUNS</span></button>
+  <button data-go="msg" id="bMsg"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg><span>Messages</span><i id="msgDot" hidden></i></button>
+  <button data-go="hub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM15 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM5 14h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM17 14v6M14 17h6"/></svg><span>Outils</span></button>
+  <button data-go="moi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c1-3.800 4-5.500 7.500-5.500s6.500 1.700 7.500 5.500"/></svg><span>Moi</span></button>
+</nav>
 
 <div class="sheet" id="plusSheet" role="dialog" aria-modal="true" aria-label="Ajouter"><div class="panel plus">
-  <button data-p="cam"><span>📸</span>Prendre une photo</button>
-  <button data-p="file"><span>📎</span>Photo ou fichier</button>
-  <button data-m="image"><span>🖼️</span>Créer une image</button>
-  <button data-m="app"><span>🎮</span>Créer une appli ou un jeu</button>
-  <button data-m="video"><span>🎬</span>Créer une vidéo</button>
-  <button id="bDeep"><span>💡</span>Réflexion approfondie<i class="ck"></i></button>
-  <button id="bWeb"><span>🌐</span>Recherche web<i class="ck"></i></button>
+  <div class="pgrid">
+  <button data-p="cam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.500-2.500h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z"/></svg><span>Appareil photo</span></button>
+  <button data-p="file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.500l-8 8a5 5 0 0 1-7-7l8.500-8.500a3.300 3.300 0 0 1 4.700 4.700L9.700 17.200a1.700 1.700 0 0 1-2.400-2.400l7.700-7.700"/></svg><span>Photo ou fichier</span></button>
+  <button data-m="image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 16l4.500-4.500 3.500 3.500 3-3L20 16M15.500 9h.01"/></svg><span>Créer une image</span></button>
+  <button data-m="video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10.500l5-3v9l-5-3"/></svg><span>Créer une vidéo</span></button>
+  <button data-m="app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h10a4.500 4.500 0 0 1 4.400 5.500l-.7 3a2.300 2.300 0 0 1-4 .9L15 15.500H9l-1.700 1.900a2.300 2.300 0 0 1-4-.9l-.7-3A4.500 4.500 0 0 1 7 8zM8 10.500v3M6.500 12h3M15.500 11h.01M17.500 13h.01"/></svg><span>Créer une appli ou un jeu</span></button>
+  </div>
+  <button class="tog" id="bWeb" role="switch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.500 2.500 3.800 5.500 3.800 9s-1.300 6.500-3.800 9c-2.500-2.500-3.800-5.500-3.800-9S9.500 5.500 12 3z"/></svg><span><b>Recherche web</b><small>MOUNS vérifie sur internet ce qui change</small></span><i class="ck"></i></button>
+  <button class="tog" id="bDeep" role="switch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.6.500 1 1.200 1 2.100h5c0-.9.400-1.600 1-2.100A6 6 0 0 0 12 3z"/></svg><span><b>Réflexion approfondie</b><small>Plus lent, pour les questions difficiles</small></span><i class="ck"></i></button>
 </div></div>
 <div class="sheet drawer" id="histSheet" role="dialog" aria-modal="true" aria-labelledby="navTitle"><div class="panel">
-  <div class="ph"><img class="dlogo" src="icon-192.png" alt=""><h2 id="navTitle">MOUNS</h2><button class="ib" data-close aria-label="Fermer">✕</button></div>
+  <div class="ph"><h2 id="navTitle">Conversations</h2><button class="ib" data-close aria-label="Fermer">✕</button></div>
   <button class="big" id="bNew">Nouvelle conversation</button>
-  <div class="nav2" id="navTools">
-    <button id="bMsg">💬 Messages<i id="msgDot" hidden></i></button>
-    <button id="bPapio">📁 Papio</button>
-    <details id="navMore" open><summary>Plus d'outils</summary><div class="nav2">
-    <button id="bVie">🧭 Plan de vie</button>
-    <button id="bSante">🩺 Santé</button>
-    <button id="bAlm">⏰ Alarmes</button>
-    <button id="bBudget">💶 Budget</button>
-    <button data-mod="demarches">🏛️ Démarches</button>
-    <button data-mod="travail">💼 Travail</button>
-    </div></details>
-  </div>
-  <details id="navConv"><summary>💬 Mes conversations</summary>
-  <div class="tabs" id="navTabs" role="tablist">
-    <button class="tab on" data-v="hist" role="tab" aria-selected="true">Conversations</button>
-    <button class="tab" data-v="crea" role="tab" aria-selected="false">Créations</button>
-  </div>
-  <div id="vHist"><input id="hSearch" type="search" placeholder="Rechercher" aria-label="Rechercher une conversation" style="margin-bottom:8px"><div id="hist"></div></div>
-  <div id="vCrea" hidden></div>
-  </details>
-  <div class="nav2 foot">
-    <button id="bSet">⚙️ Réglages</button>
-    <button id="bShare">📤 Partager MOUNS</button>
-  </div>
+  <input id="hSearch" type="search" placeholder="Rechercher" aria-label="Rechercher une conversation"><div id="hist"></div>
 </div></div>
 
 <div class="sheet" id="devi" role="dialog" aria-modal="true" aria-label="Devinettes" data-notr><div class="panel">
-  <div class="ph"><h2>🧩 Devinettes</h2><button class="ib" data-close aria-label="Fermer">✕</button></div>
-  <div id="dvScore"></div><p id="dvTime"></p><p id="dvQ"></p>
+  <div class="ph"><h2>Devinettes</h2><button class="ib" data-close aria-label="Fermer">✕</button></div>
+  <div id="dvScore"></div><div id="dvBar"><i></i></div><p id="dvTime"></p><p id="dvQ"></p>
   <form id="dvForm"><input id="dvIn" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Ta réponse…" aria-label="Ta réponse"><button class="tb run">Valider</button></form>
   <p id="dvMsg" role="status"></p><button type="button" class="tb run" id="dvNext" hidden></button>
-  <p class="hint">30 secondes, 2 essais, 5 par jour. Couleurs à débloquer :</p><div id="dvCols"></div>
+  <p class="hint">30 secondes, 2 essais, 5 par jour. Couleurs à débloquer :</p><div id="dvCols" class="cols"></div>
 </div></div>
 <div class="sheet" id="setSheet" role="dialog" aria-modal="true" aria-labelledby="setTitle"><div class="panel">
   <div class="ph"><h2 id="setTitle">Réglages</h2><button class="ib" data-close aria-label="Fermer">✕</button></div>
   <p class="hint err" id="setMsg" hidden></p>
-  <div class="card" id="acct"><b>Mon compte</b><p class="hint" id="acctTxt">Connecte-toi pour garder ton compte et ton abonnement sur tous tes téléphones.</p><button type="button" class="tb run" id="acctBtn">Se connecter avec Google</button> <button type="button" class="tb" id="acctBuy" hidden>⭐ Passer Premium · 5 €/mois</button></div>
-  <details class="grp" name="set" id="gPerso"><summary><span>🧠</span>Personnalisation</summary>
+  <details class="grp" name="set" id="gPerso"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c1-3.800 4-5.500 7.500-5.500s6.500 1.700 7.500 5.500"/></svg><span>Toi</span></summary>
+  <div class="row2"><div><label for="sNom">Ton prénom</label><input id="sNom" maxlength="30" autocomplete="given-name" placeholder="Ex. : Sam"></div><div><label for="sCity2">Ta ville</label><input id="sCity2" maxlength="50" placeholder="Ex. : Lyon"></div></div>
   <label for="sAbout">Ce que MOUNS doit savoir sur toi</label>
-  <textarea id="sAbout" placeholder="Ex. : je m'appelle Sam, je vis à Lyon, j'aime la boxe et la cuisine…"></textarea>
+  <textarea id="sAbout" placeholder="Ex. : j'aime la boxe et la cuisine, je préfère les réponses courtes…"></textarea>
   <label class="check"><input type="checkbox" id="sMem"> MOUNS se souvient de toi d'une conversation à l'autre</label>
   <div id="memList"></div>
   </details>
-  <details class="grp" name="set" id="gLook"><summary><span>🎨</span>Apparence et langue</summary>
+  <details class="grp" name="set" id="gLook"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.500-2s0-2.500 1.500-2.500h2A4 4 0 0 0 21 12.500C21 7 17 3 12 3zM7.500 11h.01M10 7.500h.01M14.500 7.500h.01"/></svg><span>Apparence et langue</span></summary>
   <label for="sTheme">Thème</label>
   <select id="sTheme"><option value="auto">Automatique</option><option value="dark">Sombre</option><option value="light">Clair</option></select>
   <label for="sUi">Langue de l'appli</label>
   <select id="sUi"><option value="">Automatique (langue du téléphone)</option><option value="fr" data-notr>Français</option><option value="en" data-notr>English</option><option value="ar" data-notr>العربية</option><option value="es" data-notr>Español</option><option value="de" data-notr>Deutsch</option><option value="it" data-notr>Italiano</option><option value="pt" data-notr>Português</option><option value="tr" data-notr>Türkçe</option><option value="nl" data-notr>Nederlands</option><option value="ru" data-notr>Русский</option><option value="zh" data-notr>中文</option><option value="ja" data-notr>日本語</option><option value="hi" data-notr>हिन्दी</option><option value="pl" data-notr>Polski</option><option value="ro" data-notr>Română</option><option value="uk" data-notr>Українська</option><option value="fa" data-notr>فارسی</option><option value="id" data-notr>Bahasa Indonesia</option><option value="sw" data-notr>Kiswahili</option></select>
   </details>
-  <details class="grp" name="set" id="gVoice"><summary><span>🔊</span>Voix</summary>
-  <label for="sLang">Langue de la voix</label>
-  <select id="sLang"><option value="fr-FR">Français</option><option value="ar-DZ">العربية (الجزائر)</option><option value="en-US">English</option><option value="es-ES">Español</option><option value="de-DE">Deutsch</option><option value="it-IT">Italiano</option><option value="pt-PT">Português</option><option value="tr-TR">Türkçe</option></select>
+  <details class="grp" name="set" id="gVoice"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h3l4.500 4V6L7 10zM15.500 9.500a4 4 0 0 1 0 5M18 7a7.500 7.500 0 0 1 0 10"/></svg><span>Voix</span></summary>
   <label for="sVoice">Voix de MOUNS</label>
-  <div class="row2"><select id="sVoice"><option value="fr-FR-Soleil">Soleil (femme, naturelle)</option><option value="fr-FR-Harper">Harper (femme, posée)</option><option value="fr-FR-Marc">Marc (homme, naturel)</option><option value="fr-FR-Grant">Grant (homme, grave)</option><option value="browser">Voix du téléphone</option></select><button class="tb" id="bVoiceTest" type="button">Écouter</button></div>
-  <p class="hint">Les voix naturelles demandent Pollinations connecté. En arabe, MOUNS utilise la voix du téléphone.</p>
+  <div class="row2"><select id="sVoice"></select><button class="tb" id="bVoiceTest" type="button">Écouter</button></div>
+  <label for="sLang">Langue que tu parles à MOUNS</label>
+  <select id="sLang"><option value="fr-FR" data-notr>Français</option><option value="ar-DZ" data-notr>العربية (الجزائر)</option><option value="en-US" data-notr>English</option><option value="es-ES" data-notr>Español</option><option value="de-DE" data-notr>Deutsch</option><option value="it-IT" data-notr>Italiano</option><option value="pt-PT" data-notr>Português</option><option value="tr-TR" data-notr>Türkçe</option></select>
   <label class="check"><input type="checkbox" id="sRead"> Lire toutes les réponses à voix haute</label>
   </details>
-  <details class="grp" name="set" id="gNotif"><summary><span>🔔</span>Notifications</summary>
+  <details class="grp" name="set" id="gNotif"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500h4"/></svg><span>Notifications</span></summary>
   <p class="hint" id="sPush"></p>
-  <label class="check"><input type="checkbox" id="sNMsg"> 💬 Notifications des messages</label>
-  <label class="check"><input type="checkbox" id="sNCall"> 📵 Notifications des appels manqués (vocal et vidéo)</label>
-  <label class="check"><input type="checkbox" id="sNRap"> ⏰ Rappels : rendez-vous médicaux, papiers qui expirent (1 mois, 15 j, 7 j, la veille), France Travail, plan de vie</label>
-  <button class="big ghost" id="bNTest" type="button">🔔 Tester les notifications</button>
+  <label class="check"><input type="checkbox" id="sNMsg"> Messages de tes amis</label>
+  <label class="check"><input type="checkbox" id="sNCall"> Appels manqués</label>
+  <label class="check"><input type="checkbox" id="sNRap"> Rappels : rendez-vous, papiers qui expirent, démarches</label>
+  <label class="check"><input type="checkbox" id="sNotif"> Quand MOUNS a fini de répondre et que j'ai quitté l'appli</label>
+  <button class="big ghost" id="bNTest" type="button">Tester les notifications</button>
   <p class="hint" id="nTestMsg"></p>
-  <label class="check"><input type="checkbox" id="sNotif"> Me prévenir quand MOUNS a fini, si je quitte l'appli</label>
   </details>
-  <details class="grp" name="set" id="gData"><summary><span>🔒</span>Données et confidentialité</summary>
-  <button class="big ghost" id="bExport">Exporter mes données</button>
-  <p class="hint">Un fichier avec tes conversations, ta mémoire et tes réglages, sans tes clés API. Garde-le en sécurité.</p>
+  <details class="grp" name="set" id="gData"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"/></svg><span>Données et confidentialité</span></summary>
+  <p class="hint">Tes conversations, tes papiers et tes dépenses restent dans ce téléphone. Seul ce que tu demandes à MOUNS part vers les services d'IA qui lui répondent (Groq, Cloudflare ou Pollinations). Tes messages entre amis sont chiffrés de bout en bout. <a href="privacy.html" target="_blank" rel="noopener">Politique de confidentialité</a></p>
+  <button class="big ghost" id="bExport">Sauvegarder mes données</button>
+  <button class="big ghost" id="bImport">Restaurer une sauvegarde</button>
   <button class="big red" id="bWipe">Effacer toutes les conversations</button>
-  <p class="hint">Tes clés et tes conversations restent dans ce téléphone. Chaque message part seulement vers le service qui y répond : le serveur MOUNS (relais vers Pollinations), ou Google et Groq si tu les choisis. Ta clé personnelle ne quitte jamais le téléphone, sauf vers son propre service.</p>
   </details>
-  <details class="grp" name="set" id="gAdv"><summary><span>🛠️</span>Avancé</summary>
-  <p class="hint">MOUNS marche déjà sans rien configurer, en mode gratuit. Ces options le rendent plus rapide et plus intelligent.</p>
-  <label>Pollinations : le Génie (GPT-6.2), les belles images et la voix naturelle</label>
+  <details class="grp" name="set" id="gAcct"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0M12 8v4l2.500 2"/></svg><span>Compte Google</span></summary>
+  <div id="acct"><p class="hint" id="acctTxt">Facultatif : MOUNS marche sans compte. Il servira à retrouver ton abonnement Premium sur tous tes téléphones, quand il sortira.</p><button type="button" class="big ghost" id="acctBtn">Se connecter avec Google</button> <button type="button" class="tb" id="acctBuy" hidden>⭐ Passer Premium · 5 €/mois</button></div>
+  </details>
+  <details class="grp" name="set" id="gAdv"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM9 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z"/></svg><span>Clés personnelles</span></summary>
+  <p class="hint">Facultatif : MOUNS marche sans rien régler. Tes propres clés passent devant tout le monde et ne quittent pas ce téléphone.</p>
+  <label>Pollinations : grandes IA, belles images, voix naturelles</label>
   <button class="big" id="bPolConnect">Connecter Pollinations</button>
   <p class="hint" id="polInfo">Un seul bouton, sans clé à copier : connecte-toi avec GitHub, accepte, et tu reviens ici. Des crédits gratuits sont offerts chaque jour. La connexion est plafonnée et dure un an.</p>
   <details class="adv"><summary>Clé Pollinations manuelle (avancé)</summary><input id="sPol" type="password" autocomplete="off" spellcheck="false" placeholder="Clé secrète sk_…"></details>
   <button class="big ghost" id="bPaste">Coller une clé copiée (Groq ou Google)</button>
-  <label for="sGroq">Clé Groq : mode Turbo ultra rapide (gratuite)</label>
+  <label for="sGroq">Clé Groq (gratuite)</label>
   <input id="sGroq" type="password" autocomplete="off" spellcheck="false" placeholder="Colle ta clé Groq ici (gsk_…)">
   <p class="hint">Sur <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>, connecte-toi avec Google puis touche « Create API Key ».</p>
   <label for="sOll">API perso (optionnel, compatible OpenAI)</label>
@@ -173,30 +157,30 @@ s.onclick=function(){try{ctx=ctx||new A();ctx.resume().then(function(){if(!playe
   <label for="sKey">Clé Google Gemini : photos et documents (gratuite)</label>
   <input id="sKey" type="password" autocomplete="off" spellcheck="false" placeholder="Colle ta clé Google ici (AIza…)">
   <p class="hint">Sur <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Avec la facturation activée, tu débloques aussi la recherche web Google, les images Google et les vidéos.</p>
+
   </details>
-  <div hidden><label>Cerveau hors ligne</label>
-  <p class="hint">Une IA qui tourne dans ton téléphone, sans internet. Environ 2 Go à télécharger une seule fois, en Wi-Fi. Moins forte que le mode en ligne, sans recherche web, images ni vidéos.</p>
-  <button class="big ghost" id="bLocal">Télécharger le cerveau hors ligne</button>
-  <p class="hint" id="localInfo"></p></div>
-  <p class="hint">MOUNS AI v3.11.1 · © 2026 Mounir Ouali</p>
+  <button type="button" class="hint ver" id="bVer">MOUNS AI <span data-notr>v4.0.0</span> · © 2026 Mounir Ouali</button>
 </div></div>
 
 <div id="callView" hidden><div id="kGrid"></div><video id="kLocal" autoplay playsinline muted></video><div class="cInfo"><img id="kAv" alt="" hidden><b id="kName"></b><span id="kState"></span><em id="kMsg" hidden></em></div><div class="cBtns"><button id="kMic" aria-label="Micro">🎤</button><button id="kSpk" aria-label="Haut-parleur">🔊</button><button id="kCam" aria-label="Caméra">📷</button><button id="kFlip" aria-label="Changer de caméra">🔄</button><button id="kChat" aria-label="Écrire">💬</button><button id="kAi" aria-label="Activer MOUNS dans l'appel"><img src="icon-192.png" alt=""></button><button id="kHang" class="no">Raccrocher</button><button id="kAcc" class="yes">Accepter</button></div></div>
-<div id="msgView" role="dialog" aria-modal="true" aria-label="Messages">
+<div id="msgView" class="page" role="dialog" aria-modal="true" aria-label="Messages">
   <div class="bar"><button class="ib" id="mBack" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="mTitle">Messages</b><button class="ib" id="mCallA" aria-label="Appel vocal" hidden><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/></svg></button><button class="ib" id="mCallV" aria-label="Appel vidéo" hidden><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg></button><button class="ib" id="mInfo" aria-label="Infos de la discussion" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button><button class="ib" id="mMe" aria-label="Mon profil"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></button><button class="ib" id="mNew" aria-label="Nouvelle discussion"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
   <div id="mBody"></div>
-  <button type="button" class="tb" id="mTranche" style="align-self:center;margin:4px" hidden>⚖️ Mouns, tranche !</button>
   <div id="gvBar" hidden><span id="gvTxt"></span><button type="button" class="tb" id="gvStop">Arrêter</button></div>
-  <form id="mForm" hidden><button type="button" class="ib" id="mAtt" aria-label="Envoyer une photo, une vidéo ou un fichier"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="ib" id="mJeu" aria-label="Jouer ensemble">🎮</button><button type="button" class="ib" id="mRecX" aria-label="Annuler l'enregistrement" hidden>✕</button><textarea id="mInp" rows="1" placeholder="Message…" aria-label="Message"></textarea><button type="button" class="ib" id="mRec" aria-label="Message vocal"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button type="button" class="ib" id="mVoiceBtn" aria-label="Mode vocal du groupe"><svg viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg></button><button class="ib send" aria-label="Envoyer"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button><input type="file" id="mFile" multiple hidden></form>
+  <div id="mChips" hidden><button type="button" id="mTranche">⚖️ <span>Mouns, tranche !</span></button><button type="button" id="mJeu">🎮 <span>Jouer</span></button><button type="button" id="mAsk">🦊 <span>Demander à MOUNS</span></button><button type="button" id="mVoiceBtn">🎙️ <span>Parler en direct</span></button></div>
+  <form id="mForm" hidden><button type="button" class="ib" id="mAtt" aria-label="Envoyer une photo, une vidéo ou un fichier"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" class="ib" id="mRecX" aria-label="Annuler l'enregistrement" hidden>✕</button><textarea id="mInp" rows="1" placeholder="Message…" aria-label="Message"></textarea><button type="button" class="ib" id="mRec" aria-label="Message vocal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button class="ib send" id="mSend" aria-label="Envoyer" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button><input type="file" id="mFile" multiple hidden></form>
 </div>
-<div id="papio" role="dialog" aria-modal="true" aria-label="Papio">
-  <div class="bar"><button class="ib" id="pBack" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b>Papio</b><span class="sub2">tes papiers sous contrôle</span></div>
-  <div id="pBody"></div>
+<div id="hub" class="page" role="dialog" aria-label="Outils"><div class="bar"><b>Outils</b></div><div class="pb" id="hubBody"></div></div>
+<div id="moi" class="page" role="dialog" aria-label="Moi"><div class="bar"><b>Moi</b><button class="ib" id="bSet" aria-label="Réglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12c0-.5 0-.9-.1-1.300l2-1.500-2-3.400-2.300.9a7 7 0 0 0-2.200-1.300L14 3h-4l-.4 2.400a7 7 0 0 0-2.200 1.300l-2.300-.9-2 3.400 2 1.500a7.700 7.700 0 0 0 0 2.600l-2 1.500 2 3.400 2.300-.9a7 7 0 0 0 2.200 1.300L10 21h4l.4-2.400a7 7 0 0 0 2.200-1.300l2.300.9 2-3.400-2-1.500c.1-.4.1-.8.1-1.300z"/></svg></button></div><div class="pb" id="moiBody"></div></div>
+<dialog id="dlg"></dialog>
+<div id="papio" class="page" role="dialog" aria-modal="true" aria-label="Papio">
+  <div class="bar"><button class="ib" id="pBack" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b data-notr>Papio</b></div>
+  <div class="pb" id="pBody"></div>
   <input type="file" id="pFile" accept="image/*,application/pdf" hidden>
 </div>
-<div id="mod" role="dialog" aria-modal="true" aria-label="Module">
+<div id="mod" class="page" role="dialog" aria-modal="true" aria-label="Module">
   <div class="bar"><button class="ib" id="modBack" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><b id="modTitle"></b></div>
-  <div id="modBody"></div>
+  <div class="pb" id="modBody"></div>
   <input type="file" id="uFile" accept="image/*,application/pdf" hidden>
 </div>
 <div id="runner" role="dialog" aria-modal="true" aria-label="Appli créée par MOUNS">
@@ -211,9 +195,11 @@ s.onclick=function(){try{ctx=ctx||new A();ctx.resume().then(function(){if(!playe
   <button class="big red" id="vStop">Arrêter</button>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script src="js/vendor/marked.min.js"></script>
+<script src="js/vendor/purify.min.js"></script>
 <script src="js/devi.js"></script>
+<script src="js/aiguillage.js"></script>
+<script src="js/jeux.js"></script>
 <script src="js/app.js"></script>
 <script src="js/compte.js"></script>
 <script src="js/tour.js"></script>

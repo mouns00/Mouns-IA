@@ -1,1 +1,4 @@
 nostr-tools 2.26.1 (licence dans nostr-tools.LICENSE)
+marked 12.0.2 (licence MIT, https://github.com/markedjs/marked)
+DOMPurify 3.5.3 (licences Apache-2.0 et MPL-2.0, https://github.com/cure53/DOMPurify)
+Polices Rubik et Unbounded (licence SIL OFL 1.1, Google Fonts), dans fonts/

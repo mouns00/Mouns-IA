@@ -1,5 +1,32 @@
 # Journal des versions de MOUNS
 
+## 4.0.0
+
+Réponses
+- MOUNS suit la conversation : « et samedi ? » après la météo garde la ville et le sujet, une question courte n'est plus prise pour autre chose.
+- Il ne cherche sur internet que quand c'est utile, avec le bon sujet, et dit franchement quand il n'a rien trouvé au lieu d'inventer.
+- Il continue de répondre si on quitte la discussion ; l'accueil dit où il en est.
+- Sa mémoire garde ce qui dure (prénom, ville, goûts) ; elle ne retient ni l'humeur du jour ni le contenu des papiers envoyés.
+- Photos, papiers et PDF lus sans clé ; Word, Excel et PowerPoint acceptés.
+- Un lien collé dans la discussion est vraiment lu (serveur MOUNS) ; pour un passeport, une carte d'identité ou un permis, MOUNS lit d'abord la fiche officielle.
+
+Interface
+- Quatre onglets fixes : MOUNS, Messages, Outils, Moi. Le bouton retour du téléphone revient toujours à l'écran d'avant.
+- L'accueil propose ce qui sert vraiment aujourd'hui (rendez-vous, papier qui expire, alarme, message non lu) et « Ma journée ».
+- Fenêtres MOUNS à la place de celles du navigateur ; corbeille visible au bout de chaque ligne.
+- Interface traduite d'avance dans 7 langues (anglais, arabe, espagnol, allemand, italien, portugais, turc), notifications comprises, avec l'arabe de droite à gauche.
+- Vie privée : seuls les textes de l'appli sont traduits, plus jamais un message, un nom ou un papier.
+
+Fonctions
+- Applis et jeux créés par MOUNS : ils démarrent à la bonne taille d'écran (certains restaient vides).
+- Alarmes répétées (tous les jours, jours de semaine, chaque semaine).
+- Argent : dépenses du mois et dépenses fixes au même endroit, dans la monnaie du pays.
+- Papio, Plan de vie et Santé adaptés au pays ; liens officiels vérifiés, Doctolib et carte d'identité réparés.
+- Messagerie : renvoi d'un message non parti, jeux rangés sous la question et affichés dans la langue de chacun, photos et vocaux qui ne se rechargent plus.
+- Demandes prêtes (résilier, payer moins cher, renouveler…) : une phrase courte dans la discussion, la demande complète part à MOUNS.
+- Signalements envoyés directement à Mouns, sans passer par l'e-mail.
+- Bouton Premium affiché seulement quand l'abonnement est en vente dans le Play Store.
+
 ## 3.11.1
 
 - Photo d'un livre ou d'un film : MOUNS lit le titre et cherche sur internet avant de résumer.
