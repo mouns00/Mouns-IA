@@ -17,6 +17,7 @@ Appli web installable sur téléphone (et ouverte par l’appli Android) : discu
 | `index.html`, `css/mouns.css` | Écrans et apparence |
 | `js/app.js` | Toute l’appli |
 | `js/aiguillage.js` | Comprend la demande : météo, actualité, recherche, image, alarme… |
+| `js/fiches.json` | Titres des fiches officielles de service-public.gouv.fr (DILA, Licence Ouverte) : MOUNS y retrouve la bonne fiche, puis la lit en direct |
 | `js/jeux.js`, `js/devi.js` | Questions des jeux et devinettes |
 | `js/langues/` | Interface traduite (en, ar, es, de, it, pt, tr) ; les autres langues sont traduites par l’IA à la première ouverture |
 | `js/tour.js`, `js/compte.js` | Visite de la première ouverture ; compte Google facultatif |

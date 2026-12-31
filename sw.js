@@ -1,7 +1,7 @@
 // Service worker de MOUNS : garde l'appli disponible hors ligne.
 // La bêta (/beta/) a son propre cache, pour ne jamais effacer celui de la production.
 const P = self.registration.scope.includes('/beta/') ? 'mouns-beta-' : 'mouns-v';
-const C = P + '400';
+const C = P + '401';
 const SHELL = ['./', 'index.html', 'css/mouns.css', 'js/app.js', 'js/aiguillage.js', 'js/jeux.js', 'js/devi.js', 'js/compte.js', 'js/tour.js', 'js/vendor/marked.min.js', 'js/vendor/purify.min.js', 'js/vendor/nostr.bundle.js', 'fonts/rubik-latin.woff2', 'fonts/unbounded-latin.woff2', 'manifest.json', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
 self.addEventListener('install', e => {

@@ -1,5 +1,14 @@
 # Journal des versions de MOUNS
 
+## 4.0.1
+
+- Démarches en France (papiers, Caf, travail, logement, famille, impôts…) : MOUNS retrouve la bonne fiche parmi 2 910 fiches officielles de service-public.gouv.fr, la lit et répond d'après elle, avec le lien. Plus de prix, de délais ou de papiers inventés ; « et ça coûte combien ? » garde la même fiche.
+- Longue page ou lien collé : MOUNS garde les passages qui parlent de la question au lieu de s'arrêter au début.
+- Une recherche web qui n'a pas eu lieu n'est plus affichée comme une réponse.
+- Météo comprise même avec des fautes (« quel temp il fait ») ; MOUNS sait quel jour sera demain et tient compte de l'heure.
+- Lien d'invitation : il marche aussi quand MOUNS est déjà ouvert.
+- Source des titres de fiches : service-public.gouv.fr (DILA, Licence Ouverte), js/fiches.json.
+
 ## 4.0.0
 
 Réponses

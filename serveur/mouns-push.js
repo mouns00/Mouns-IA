@@ -84,7 +84,7 @@ function lisible(h) {
   h = h.replace(/<(script|style|noscript|svg|nav|footer|header|aside|form|iframe|template)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<!--[\s\S]*?-->/g, ' ');
   const m = h.match(/<(article|main)\b[\s\S]*<\/\1>/i); if (m && m[0].length > 1500) h = m[0];
   const t1 = h.search(/<h1\b/i); if (t1 > 0 && h.length - t1 > 1500) h = h.slice(t1); // le texte commence au grand titre
-  return { titre, texte: net(h.replace(/<(h[1-6]|li|p|br|tr|div|section|dt|dd)\b[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ')).replace(/ ?: titleContent/g, '').replace(/ *\n[ \n]*/g, '\n').trim().slice(0, 9000) };
+  return { titre, texte: net(h.replace(/<(h[1-6]|li|p|br|tr|div|section|dt|dd)\b[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ')).replace(/ ?: titleContent/g, '').replace(/ *\n[ \n]*/g, '\n').trim().slice(0, 60000) }; // l'appli garde les passages utiles
 }
 async function veille(env) {
   const parts = await Promise.all(Object.entries(FEEDS).map(async ([cat, q]) => {
