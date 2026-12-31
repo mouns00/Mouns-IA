@@ -98,10 +98,10 @@ const AIG=(()=>{
   }
   // Ville citée dans une question météo (« il fera beau demain à Avignon ? » → « Avignon »).
   function ville(t){
-    const m=String(t).match(/(?:^|\s)(?:à|a|sur|pour|en|au|aux|vers|in|en|für|per)\s+((?:(?:la|le|les|saint|sainte|st|ste)[\s-])?[\p{L}][\p{L}'’-]+(?:[\s-](?:sur|sous|en|de|du|des|les|lès|la|le|d['’]|[A-ZÀ-Ý])[\p{L}'’-]*(?:\s[A-ZÀ-Ý][\p{L}'’-]+)?)*)/u);
+    const m=String(t).match(/(?:^|\s)(?:à|a|sur|pour|en|au|aux|vers|in|en|für|per)\s+((?:(?:[Ll]a|[Ll]e|[Ll]es|[Ss]aint|[Ss]ainte|[Ss]t|[Ss]te|[Ss]ait)[\s-])?[\p{L}][\p{L}'’-]+(?:[\s-](?:(?:sur|sous|en|de|du|des|les|lès|lez|la|le)(?![\p{L}])(?:[\s-][\p{L}'’]+)?|d['’][\p{L}]+|[A-ZÀ-Ý][\p{L}'’-]*))*)/u);
     let v=m?m[1]:'';
     if(!v){const r=String(t).match(/m[ée]t[ée]o\s+(?:de\s+|du\s+|d['’])?([\p{L}][\p{L}'’ -]+)/iu);v=r?r[1]:''}
-    v=v.replace(/\b(aujourd['’]hui|demain|apr[èe]s-demain|ce|cette|soir|matin|semaine|week-?end|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|maintenant|prochaine?|en direct|stp|svp|moi|chez|l['’]ext[ée]rieur|dehors)\b.*$/iu,'').trim();
+    v=v.replace(/\b(aujourd['’]hui|demain|apr[èe]s-demain|ce|cette|soir|matin|semaine|week-?end|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|maintenant|prochaine?|en direct|stp|svp|moi|chez|l['’]ext[ée]rieur|dehors|depuis|avec|et|mais)(?![\p{L}]).*$/iu,'').trim().replace(/(\s+(sur|sous|en|de|du|des|les|lès|lez|la|le))+$/iu,'');
     return/^(la|le|les|quel|quelle|mon|ma|partir|cause|pied|faire|propos|midi|minuit)$/i.test(v)?'':v;
   }
   // Calcul simple, juste à tous les coups et sans IA. Renvoie {expr,val} ou null.

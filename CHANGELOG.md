@@ -1,5 +1,10 @@
 # Journal des versions de MOUNS
 
+## 4.0.2
+
+- Météo : « Saint saturnin » écrit avec une minuscule n'est plus lu « Saint » (qui affichait Saint Paul, aux États-Unis). Les noms de villes écrits vite (« st », sans traits d'union) sont compris, et la ville de chez toi est d'abord cherchée près de toi.
+- « Non, je suis à … » après une météo corrige la ville.
+
 ## 4.0.1
 
 - Démarches en France (papiers, Caf, travail, logement, famille, impôts…) : MOUNS retrouve la bonne fiche parmi 2 910 fiches officielles de service-public.gouv.fr, la lit et répond d'après elle, avec le lien. Plus de prix, de délais ou de papiers inventés ; « et ça coûte combien ? » garde la même fiche.

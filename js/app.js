@@ -669,13 +669,24 @@ const NOWEB=/(n.ai pas (d.)?acc[eè]s|pas acc[eè]s (à|a) (internet|la m[ée]t[
 const json=async(u,ms)=>{const r=await fetchT(u,{},ms||8000);if(!r.ok)throw new Error(r.status);return r.json()};
 const WMO=c=>c===0?'ciel dégagé':c<=2?'éclaircies':c===3?'couvert':c<=48?'brouillard':c<=57?'bruine':c<=67?'pluie':c<=77?'neige':c<=82?'averses':c<=86?'averses de neige':'orages';
 const WIC=c=>c===0?'☀️':c<=2?'🌤️':c===3?'☁️':c<=48?'🌫️':c<=67?'🌧️':c<=77?'❄️':c<=82?'🌦️':c<=86?'🌨️':'⛈️';
-const maVille=()=>S.city||VIE.p.ville||LS.get('sanCity','')||((MEM.map(x=>x.t).join('\n').match(/(?:vit|vis|habite|habites?)\s+(?:à|au|en)\s+([A-ZÀ-Ý][\p{L}'’-]+(?:[ -][A-ZÀ-Ý][\p{L}'’-]+)*)/u)||[])[1]||'');
+// La ville connue. Jamais « Saint » tout seul : la météo répondait Saint Paul, aux États-Unis.
+const maVille=()=>[S.city,VIE.p.ville,LS.get('sanCity',''),AIG.ville((MEM.map(x=>x.t).join('\n').match(/(?:vit|vis|habite|habites?)\s+(?:à|au|en)\s+[^\n.,;:!?()]+/iu)||[''])[0])].find(v=>v&&!/^(saint|sainte|st|ste|sait)$/i.test(v.trim()))||'';
+// Nom écrit à la va-vite (« st saturnin les avignon ») : le nom entier, puis sans les derniers mots. Chez soi, on préfère le même fuseau que le téléphone.
+async function lieuMeteo(v,chez){
+  const n=v.trim().replace(/^(st|sait)(?=[\s-])/i,'Saint').replace(/^ste(?=[\s-])/i,'Sainte').split(/\s+/);
+  for(;n.length;n.pop()){
+    const q=n.join(' ');if(/^(saint|sainte|st|ste|la|le|les)$/i.test(q))continue;
+    const r=(await json('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(q)+'&count=10&language='+UIL)).results||[];
+    if(r.length)return chez&&r.find(x=>x.timezone===Intl.DateTimeFormat().resolvedOptions().timeZone)||r[0];
+  }
+  return null;
+}
 const meteoCache={};
 // v = ville demandée ; sinon la ville connue ; sinon la position du téléphone (si la personne l'accepte et si ask).
 async function meteo(v,ask){
-  v=v||maVille();const k=(v||'ici').toLowerCase();if(meteoCache[k]&&Date.now()-meteoCache[k].at<18e5)return meteoCache[k];
+  const chez=!v||v===maVille();v=v||maVille();const k=(v||'ici').toLowerCase();if(meteoCache[k]&&Date.now()-meteoCache[k].at<18e5)return meteoCache[k];
   let c=null;
-  if(v){const g=await json('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(v)+'&count=1&language='+UIL);c=g.results&&g.results[0];if(!c)return null}
+  if(v){c=await lieuMeteo(v,chez);if(!c)return null}
   else if(ask&&navigator.geolocation){const p=await new Promise(ok=>navigator.geolocation.getCurrentPosition(x=>ok(x.coords),()=>ok(null),{timeout:8000,maximumAge:36e5}));if(p)c={latitude:p.latitude.toFixed(2),longitude:p.longitude.toFixed(2),name:'Là où tu es'}}
   if(!c)return null;
   let m;try{
@@ -993,6 +1004,9 @@ async function respond(opts={},c0=cur){
       // Après une fiche officielle : « et ça coûte combien ? » garde la fiche, « et pour le passeport ? » garde le reste de la question.
       if(avant.fiche&&!b.url&&!b.meteo&&!b.actu&&(b.fiche?t.length<70&&/^(et|pareil|idem|m[êe]me chose|sinon)\b/i.test(t.trim()):AIG.suiteFiche(t))){b.av={...avant.fiche,seul:!b.fiche};b.fiche=1}
       // « Avignon » en réponse à « dis-moi ta ville »
+      // « non, je suis à … » après une météo : on corrige la ville et on la redonne.
+      const ici=avant.mlieu&&/^(?:(?:non|nan|mais|moi)[ ,]+)*(j['’]habite|je vis|je suis)\s+(?:à|a)\s+/i.exec(t),vi=ici&&AIG.ville(t);
+      if(vi&&(ici[1].toLowerCase()!=='je suis'||/^(saint|sainte|st|ste|sait|\p{Lu})/iu.test(vi)&&/^(saint|sainte|st|ste|sait)[\s-]|^\p{Lu}/u.test(vi))){S.city=vi;saveS();LS.set('wx',null);b.meteo=1;delete b.web}
       if(c0.attVille){delete c0.attVille;if(t.length<40&&!/\?/.test(t)&&!b.web){S.city=t.replace(/^(je suis |j'habite |c'est )?((à|a|au|en) )?/i,'').trim();saveS();b.meteo=1}}
       // Livre ou film pris en photo : on cherche son titre au lieu de le deviner.
       if(talk&&/r[ée]sum|livre|roman|film|auteur|de quoi.{0,20}parle|l.histoire/i.test(t)&&c0.msgs.slice(-7).some(m=>(m.files||[]).some(f=>/^image\//.test(f.mime||''))))b.web=1;
